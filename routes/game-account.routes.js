@@ -2299,7 +2299,12 @@ router.get('/leaderboard', async (req, res, next) => {
     const orez = (l) => l.slice(0, ZEB_TOP).map((x, i) => ({ poradi: i + 1, id: x.id, nick: x.nick,
       firma: x.firma || (x.nick + ' s.r.o.'), znak: x.znak || null, zeme: x.zeme || [],
       // Hodnost jde ven s každým řádkem — v žebříčku ji hra ukazuje místo nicku.
-      hodnota: x.hodnota, hodnost: x.hodnost || null, ja: !!(p && x.id === p.id) }));
+      hodnota: x.hodnota, hodnost: x.hodnost || null, ja: !!(p && x.id === p.id),
+      // Kdy se hráči naposledy uložil stav. Zisk se z něj počítá, takže u toho,
+      // kdo zrovna nehraje, je to číslo z té doby — a hra to u řádku napíše.
+      // Ořez tady řádek staví znovu, takže co se tu nevyjmenuje, ven nejde:
+      // tudy se to ztrácelo a server to posílal do prázdna.
+      naposledy: x.naposledy || null }));
     res.json({ ok: true,
       pradlomaty: orez(z.pradlomaty), zisk: orez(z.zisk), pozvanky: orez(z.pozvanky),
       jmeni: orez(z.jmeni), hvezdy: orez(z.hvezdy), zeme: zeme,

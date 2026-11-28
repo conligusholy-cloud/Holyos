@@ -142,6 +142,11 @@ ma(/jmeni\.push\(\{[\s\S]{0,300}naposledy: h\.state_at/.test(srvZeb),
 const kat = JSON.parse(fs.readFileSync(path.join(KOREN, 'services/game/texty/cs.json'), 'utf8'));
 ma((kat['veta.co_hraci_mesicne_zbyde_po_splatkach'] || '').indexOf('posledního uložení') > 0,
   'a nad žebříčkem je napsáno, odkud to číslo je');
+// Řádek se na cestě ven staví ZNOVU — co se v ořezu nevyjmenuje, do hry
+// nedojde. Přesně tudy se to ztrácelo: server posílal do prázdna.
+const orez = (srv.match(/const orez = \(l\) =>[\s\S]*?\}\)\);/) || [''])[0];
+ma(orez.length > 100, 'ořez žebříčku se našel');
+ma(/naposledy: x\.naposledy/.test(orez), 'a pouští „naposledy" ven');
 
 // Vlastní řádek musí být čerstvý: hráč porovnává právě ten s hlavičkou.
 ma(/return syncState\(true\)\.catch\(function \(\) \{\}\)\n    \.then\(function \(\) \{ return api\('\/leaderboard'\); \}\)/.test(hra),
