@@ -2166,7 +2166,11 @@ async function zebricky() {
     const fi = h.company || (h.nick + ' s.r.o.');
     const zm = zemeMap[h.id] || [];
     const hd = hodnostHrace.get(h.id) || hodnost(jmeniHrace(h, st)).id;
-    if (mesicne > 0) zisk.push({ id: h.id, nick: h.nick, firma: fi, znak: h.emblem || null, zeme: zm, hodnota: Math.round(mesicne), hodnost: hd });
+    // Kdy byl stav naposledy uložený. Zisk se počítá z něj, takže u hráče,
+    // který hru zavřel před půl dnem, je to číslo z té doby — mezitím se
+    // mohla otočit sezóna i krize. Bez téhle značky to vypadá, že žebříček
+    // lže, a hráč to tak i hlásil. Jmění to vedle v seznamu dělá odjakživa.
+    if (mesicne > 0) zisk.push({ id: h.id, nick: h.nick, firma: fi, znak: h.emblem || null, zeme: zm, hodnota: Math.round(mesicne), hodnost: hd, naposledy: h.state_at });
     if (st.refs > 0) pozvanky.push({ id: h.id, nick: h.nick, firma: fi, znak: h.emblem || null, zeme: zm, hodnota: st.refs, hodnost: hd });
     // Do žebříčku jmění patří i ten, kdo je v minusu — právě to je vidět.
     if (st.profile) {

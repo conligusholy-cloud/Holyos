@@ -9051,7 +9051,11 @@ function loadZeb() {
   // na „Načítám…" a hráč by nevěděl, že se něco pokazilo.
   var prazdny = { pradlomaty: [], zisk: [], pozvanky: [], jmeni: [], hvezdy: [], fondy: [], zeme: [],
     uzemi: [], ja: null, hracu: 0, chyba: true };
-  return api('/leaderboard')
+  // Vlastní řádek se počítá z uloženého stavu. Když se napřed neuloží, dívá
+  // se hráč na svoje číslo z minula, zatímco v hlavičce mu svítí dnešní — a
+  // právem to hlásí jako rozpor.
+  return syncState(true).catch(function () {})
+    .then(function () { return api('/leaderboard'); })
     .then(function (r) { ZEB = r.ok ? r.j : prazdny; })
     .catch(function () { ZEB = prazdny; });
 }
@@ -9157,6 +9161,18 @@ function vlajkyHtml(zeme) {
     + z.map(function (k) { return '<i>' + vlajka(k) + '</i>'; }).join('') + '</i>';
 }
 // Čeština má tři tvary — jeden hráč, dva hráči, pět hráčů.
+// Jak dávno. Používá se u žebříčku zisku: číslo je z posledního uložení
+// hráče a bez téhle značky vypadá starý údaj jako chyba výpočtu.
+function jakDavno(kdy) {
+  var t = kdy ? new Date(kdy).getTime() : 0;
+  if (!t || isNaN(t)) return '';
+  var min = Math.floor((Date.now() - t) / 60000);
+  if (min < 10) return '';
+  if (min < 60) return tx('veta.pred_minutami', { p1: min });
+  var hod = Math.floor(min / 60);
+  if (hod < 48) return tx('veta.pred_hodinami', { p1: hod });
+  return tx('veta.pred_dny', { p1: Math.floor(hod / 24) });
+}
 function hracuSlovy(n) {
   return n + (n === 1 ? ' ' + esc(tx('hra.hrac_4')) : (n >= 2 && n <= 4 ? ' ' + esc(tx('hra.hraci_4')) : ' ' + esc(tx('hra.hracu_4'))));
 }
@@ -9346,7 +9362,8 @@ function paintZeb() {
             + '<span class="nick">' + zlocinJmeno(x.id, x.firma || x.nick)
             // Pod firmou je hodnost místo nicku: v žebříčku je zajímavější,
             // jak velký ten soupeř je, než jak si říká. Hodnost počítá server.
-            + '<i>' + esc(x.hodnost ? hodnostNazev(x.hodnost) || x.nick : x.nick) + '</i></span>'
+            + '<i>' + esc(x.hodnost ? hodnostNazev(x.hodnost) || x.nick : x.nick)
+            + (jakDavno(x.naposledy) ? ' · ' + esc(jakDavno(x.naposledy)) : '') + '</i></span>'
             + vlajkyHtml(x.zeme)
             + '<b>' + popis.jed(x.hodnota) + '</b></div>';
         }).join('') + '</div>'
