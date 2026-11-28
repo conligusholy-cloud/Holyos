@@ -3902,8 +3902,15 @@ function initMap() {
   // Změna přiblížení rozhoduje, jestli se volná místa kreslí — překreslíme.
   // A kdo se oddálí až na doraz, dostane místo rozložené mapy glóbus.
   map.on('zoomend', function () {
-    drawMap();
     if (map.getZoom() <= GLOBUS_ZOOM && !G.on) globusOtevri();
+  });
+  // Když se kreslí jen to, co je vidět, musí se překreslit i po posunu —
+  // jinak zůstane kus mapy prázdný. Chvilka čekání sloučí doběh setrvačnosti
+  // a dvojí událost ze zoomu do jednoho překreslení.
+  var cekaKresba = null;
+  map.on('moveend', function () {
+    clearTimeout(cekaKresba);
+    cekaKresba = setTimeout(function () { drawMap(); drawAuta(); }, 120);
   });
   addBasemap();
   L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -4412,10 +4419,28 @@ function uzemiNaMapeSheet(u) {
   $('uzemi-do-site').onclick = function () { closeSheet(); switchTab('net'); netZalozka('unie'); };
 }
 
+// ─── Kreslí se jen to, co je vidět ───────────────────────────────────────────
+// Leaflet kreslí každý špendlík, který mu dáš, ať je na obrazovce, nebo na
+// druhém konci zeměkoule. Hráč s tisícem prozkoumaných míst tak platil za
+// celý svět pokaždé, když popojel o ulici nebo si přiblížil — mapa se sekala
+// a hledat místa se nedalo.
+//
+// Rám je o třetinu větší než obrazovka: kdo popojede kousek, má špendlíky
+// nakreslené dřív, než je uvidí.
+function vidiRam() {
+  if (!map || !map.getBounds) return null;
+  try { return map.getBounds().pad(0.35); } catch (e) { return null; }
+}
+function vRamu(ram, lat, lon) {
+  if (!ram) return true;
+  if (lat == null || lon == null) return false;
+  try { return ram.contains([lat, lon]); } catch (e) { return true; }
+}
 function drawMap() {
   if (!layer) return;
   layer.clearLayers();
   kresliUzemi();
+  var ram = vidiRam();
   var any = false, zname = {}, skryto = 0, skrytoCizi = 0, kusy = [];
   var blizko = !map || map.getZoom() >= MISTA_OD_ZOOMU;
   var moje = MAPA_MOJE;
@@ -4432,7 +4457,11 @@ function drawMap() {
   pozemky().forEach(function (z) { if (z && z.spotId) mojePozemky[z.spotId] = 1; });
   Object.keys(S.areas).forEach(function (aid) {
     S.areas[aid].spots.forEach(function (sp) {
+      // „Mám vůbec něco?" a seznam známých míst se počítají ze všeho —
+      // nápověda pod mapou i cizí zábory níž se jinak rozsypou, když hráč
+      // popojede jinam.
       any = true; zname[sp.id] = 1;
+      if (!vRamu(ram, sp.lat, sp.lon)) return;
       var unit = strojNaMiste[sp.id];
       var rival = !unit && CLAIMS[sp.id] && !CLAIMS[sp.id].mine ? CLAIMS[sp.id] : null;
       // V pohledu „jen moje“ mizí konkurence. Prozkoumaná i volná místa zůstávají
@@ -4481,6 +4510,7 @@ function drawMap() {
     var c = CLAIMS[sid];
     if (c.mine || zname[sid] || c.lat == null) return;
     any = true;
+    if (!vRamu(ram, c.lat, c.lon)) return;
     if (moje && !naProdej[sid]) { skrytoCizi++; return; }
     var zem = c.pozemek && !c.model;
     var nab = naProdej[sid] || null;
@@ -4495,6 +4525,7 @@ function drawMap() {
   // zábor a hlavně musí být na mapě vidět.
   S.units.forEach(function (u) {
     if (!u.spotId || String(u.spotId).indexOf('#') < 0 || u.lat == null) return;
+    if (!vRamu(ram, u.lat, u.lon)) return;
     kusy.push({ lat: u.lat, lon: u.lon, moje: true, kresli: function () {
       L.marker([u.lat, u.lon], { icon: unitIcon(u) })
         .addTo(layer).on('click', function () { unitSheet(u); });

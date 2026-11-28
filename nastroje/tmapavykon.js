@@ -97,9 +97,10 @@ const ctx = {
 };
 ctx.window = ctx;
 vm.createContext(ctx);
-vm.runInContext(telo(zdroj, 'shlukuj') + '\n' + telo(zdroj, 'vykresliShluky') + '\n'
-  + telo(zdroj, 'uzemiStred') + '\n'
-  + telo(zdroj, 'kresliUzemi') + '\n' + telo(zdroj, 'drawMap'), ctx);
+const KOD = telo(zdroj, 'shlukuj') + '\n' + telo(zdroj, 'vykresliShluky') + '\n'
+  + telo(zdroj, 'uzemiStred') + '\n' + telo(zdroj, 'kresliUzemi') + '\n'
+  + telo(zdroj, 'vidiRam') + '\n' + telo(zdroj, 'vRamu') + '\n' + telo(zdroj, 'drawMap');
+vm.runInContext(KOD, ctx);
 
 console.log('\nPřekreslení mapy u sítě o ' + (MEST * MIST) + ' místech a ' + STROJU + ' strojích');
 const start = Date.now();
@@ -161,6 +162,74 @@ ma(!/S\.units\.filter/.test(vnitrek), 'drawMap nehledá stroje filtrem');
 ma(/var strojNaMiste = \{\}/.test(vnitrek), 'místo toho si je srovná podle místa');
 ma(!/mamPozemek\(sp\.id\)/.test(vnitrek), 'a stejně tak koupené pozemky');
 ma(/icon: dejIkonu\(\)/.test(vnitrek), 'ikona se staví až při kreslení');
+
+// ─── Kreslí se jen to, co je vidět ──────────────────────────────────────────
+// Leaflet nakreslí každý špendlík, který dostane — i ten na druhém konci
+// zeměkoule. Přiblížený hráč s tisícem míst tak platil za celý svět pokaždé,
+// když popojel o ulici. Hlásil to jako „nejde hledat místa".
+console.log('\nPřiblížená mapa kreslí jen to, co je v rámu');
+// Rám se umí roztáhnout stejně jako v Leafletu: pad(k) přidá k × velikost
+// na každou stranu.
+function ramecek(jih, zapad, sever, vychod) {
+  return {
+    contains: (ll) => ll[0] >= jih && ll[0] <= sever && ll[1] >= zapad && ll[1] <= vychod,
+    pad: function (k) {
+      const dl = (sever - jih) * k, dn = (vychod - zapad) * k;
+      return ramecek(jih - dl, zapad - dn, sever + dl, vychod + dn);
+    },
+  };
+}
+function prikresli(mapStub, claims) {
+  let kresleno = 0;
+  const c = Object.assign({}, ctx, {
+    map: mapStub,
+    CLAIMS: claims || {},
+    L: { marker: () => { kresleno++; return { addTo: () => ({ on: () => {} }) }; },
+      circle: () => ({ addTo: () => ({ bindTooltip: () => ({ on: () => {} }) }) }),
+      polygon: () => ({ addTo: () => ({ bindTooltip: () => ({ on: () => {} }) }) }),
+      divIcon: () => ({}) },
+    S: Object.assign({}, ctx.S, { units: [] }),
+  });
+  c.window = c;
+  vm.createContext(c);
+  vm.runInContext(KOD, c);
+  c.drawMap();
+  return kresleno;
+}
+// Přiblížení nad práh shluků: každé místo je svůj špendlík — přesně stav,
+// ve kterém si hráč místa prohlíží.
+const BLIZKO = { getZoom: () => 15, latLngToContainerPoint: (ll) => ({ x: ll[1] * 100, y: ll[0] * 100 }) };
+const vse = prikresli(BLIZKO);
+ma(vse === MEST * MIST, 'bez rámu se nakreslí celý svět', vse + ' špendlíků');
+// Obrazovka na deseti městech ze sta.
+const vyrez = prikresli(Object.assign({}, BLIZKO,
+  { getBounds: () => ramecek(50.00, 15.00, 50.10, 15.20) }));
+ma(vyrez < vse / 4, 'v rámu se nakreslí jen zlomek', vyrez + ' z ' + vse);
+ma(vyrez > 0, 'ale něco se nakreslí vždycky', vyrez + ' špendlíků');
+// Rám je o třetinu větší než obrazovka, takže kousek za okrajem je špendlík
+// hotový dřív, než ho hráč uvidí. Deset měst na obrazovce (50,00–50,10)
+// znamená s okrajem zhruba sedmnáct.
+// Deset měst na obrazovce (50,00–50,10) je dvě stě míst; s třetinovým
+// okrajem na každé straně jich musí být aspoň o tři města víc.
+ma(vyrez >= 13 * MIST, 'a kousek za okrajem je nakreslený dopředu',
+  vyrez + ' ≥ ' + (13 * MIST));
+// Cizí zábory v neprozkoumaných městech jdou do mapy zvlášť — a musí se
+// ořezávat stejně, jinak hráč s tisícem konkurentů po světě nic nezískal.
+const cizi = {};
+for (let i = 0; i < 400; i++) cizi['c' + i] = { lat: 60 + i * 0.001, lon: 20, model: 'flex' };
+const sCizimi = prikresli(Object.assign({}, BLIZKO,
+  { getBounds: () => ramecek(50.00, 15.00, 50.10, 15.20) }), cizi);
+ma(sCizimi === vyrez, 'cizí zábory mimo obrazovku se taky nekreslí',
+  sCizimi + ' vs ' + vyrez);
+// Mapa daleko od všeho nesmí kreslit nic — a nesmí spadnout.
+const prazdno = prikresli(Object.assign({}, BLIZKO,
+  { getBounds: () => ramecek(10.0, 10.0, 10.1, 10.1) }));
+ma(prazdno === 0, 'mimo síť se nekreslí nic', prazdno + ' špendlíků');
+// Posun mapy musí překreslit, jinak zůstane kus mapy prázdný.
+ma(/map\.on\('moveend'/.test(zdroj), 'po posunu se překresluje');
+ma(/clearTimeout\(cekaKresba\);/.test(zdroj), 'a doběh setrvačnosti se sloučí do jednoho');
+ma(!/map\.on\('zoomend', function \(\) \{\n    drawMap\(\);/.test(zdroj),
+  'zoom nekreslí dvakrát — stačí moveend');
 
 console.log(chyb ? '\nNEPROŠLO: ' + chyb + ' chyb' : '\nVšechno sedí.');
 process.exit(chyb ? 1 : 0);
