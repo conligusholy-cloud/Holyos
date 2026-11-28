@@ -53,7 +53,9 @@ ma(prvni.length === 2, 'nic navíc', String(prvni.length));
 console.log('\nI ve fondu se firmy jmenují jménem');
 ma(/firma_nazev: f\.nazev \|\| r\.firma_nick/.test(trade),
   'server posílá u držených podílů jméno firmy');
-ma(/select: \{ state: true, dividenda_pct: true, nick: true, company: true \}/.test(trade),
+// (state_at k tomu přibylo kvůli stropu návštěvnosti — zbyde-měsíčně podle
+// něj pozná, jestli je boost ve stavu už zastropovaný hrou.)
+ma(/select: \{ state: true, state_at: true, dividenda_pct: true, nick: true, company: true \}/.test(trade),
   'a bere ho z firmy, ne z equity řádku');
 ma(/nazev: x\.firma_nazev \|\| x\.firma_nick/.test(hra),
   'výběr firmy pro dividendu ukazuje jméno firmy');

@@ -96,6 +96,10 @@ router.use((req, res, next) => {
 
 // Stav hry hráče — sklad a postavené prádlomaty jsou v něm.
 const stavu = (p) => (p && p.state) || {};
+// Kdy byl stav uložený. Zbyde-měsíčně to potřebuje, aby poznalo, jestli je
+// v něm boost už zastropovaný hrou, nebo ještě ne — bez toho se starý stav
+// krátí a nový se krátí podruhé.
+const ulozeno = (p) => (p && p.state_at) || null;
 const skladu = (st) => {
   const out = {};
   MODELY.forEach((m) => { out[m] = Math.max(0, Math.round((st.stock && st.stock[m]) || 0)); });
@@ -133,7 +137,7 @@ async function oceneniPro(oc, firmaId, divakId) {
     zkracene: true, prah_pct: Math.round(PRAH_FINANCE * 100) };
 }
 
-function oceneni(st) {
+function oceneni(st, kdyUlozeno) {
   const units = Array.isArray(st.units) ? st.units : [];
   const hotovost = Math.max(0, Math.round(Number(st.cash) || 0));
   const dluh = Math.max(0, Math.round(Number(st.loan) || 0));
@@ -142,7 +146,7 @@ function oceneni(st) {
   // i na cestě, pozemky, pobočky a četa, plus hotovost, minus dluh.
   const jmeni = Math.round(acct._cisteJmeni(st) || 0);
   const majetek = jmeni - hotovost + dluh;
-  const zbyde = Math.round(acct._zbydeMesicne(st) || 0);
+  const zbyde = Math.round(acct._zbydeMesicne(st, kdyUlozeno) || 0);
   // Druhý pohled: co firma vydělává. Tržní cena provozovny je čtyřnásobek
   // jejího ročního zisku, u celé firmy to funguje stejně.
   const podleZisku = Math.max(0, Math.round(zbyde * 12 * CENA_NASOBEK));
@@ -156,7 +160,7 @@ function oceneni(st) {
 router.get('/trade/assets/:id', hrac, api(async (req, res) => {
   const id = parseInt(req.params.id, 10);
   const p = await prisma.gamePlayer.findUnique({ where: { id },
-    select: { id: true, nick: true, company: true, state: true, disabled: true } });
+    select: { id: true, nick: true, company: true, state: true, state_at: true, disabled: true } });
   if (!p || p.disabled) return res.status(404).json({ error: stx(req)('server.takovy_hrac_tu_neni') });
   const st = stavu(p);
   const [mista, karty] = await Promise.all([
@@ -196,7 +200,7 @@ router.get('/trade/assets/:id', hrac, api(async (req, res) => {
     //
     // Cena samotná zůstává všem schválně: bez ní by se podíl nedal koupit
     // ani prodat a práh by místo informační výhody udělal slepou burzu.
-    oceneni: await oceneniPro(oceneni(st), id, req.player.id),
+    oceneni: await oceneniPro(oceneni(st, ulozeno(p)), id, req.player.id),
     prodany_podil: await prodanyPodil(id),
     karty: k });
 }));
@@ -282,7 +286,7 @@ async function dopisMista(trades) {
   if (!claims.length) return;
   const [majitele, pujcky] = await Promise.all([
     prisma.gamePlayer.findMany({ where: { id: { in: [...new Set(claims.map((c) => c.player_id))] } },
-      select: { id: true, state: true } }),
+      select: { id: true, state: true, state_at: true } }),
     prisma.gameLoan.findMany({ where: { zastava_spot: { in: idy }, stav: 'bezi' } }),
   ]);
   const stavy = new Map(majitele.map((h) => [h.id, h.state || {}]));
@@ -1619,8 +1623,8 @@ router.get('/trade/aliance/fond', hrac, api(async (req, res) => {
   for (const e of drzene) {
     if (firmyFondu.has(e.firma_id)) continue;
     const f = await prisma.gamePlayer.findUnique({ where: { id: e.firma_id },
-      select: { state: true, dividenda_pct: true, nick: true, company: true } }).catch(() => null);
-    firmyFondu.set(e.firma_id, { zbyde: Math.round(acct._zbydeMesicne(stavu(f)) || 0),
+      select: { state: true, state_at: true, dividenda_pct: true, nick: true, company: true } }).catch(() => null);
+    firmyFondu.set(e.firma_id, { zbyde: Math.round(acct._zbydeMesicne(stavu(f), ulozeno(f)) || 0),
       pct: f ? f.dividenda_pct : null,
       // Jméno firmy, ne přezdívka majitele. V zábor koupeném přes equity je
       // uložený nick, takže se v nabídkách svítilo „Josef" u firmy, kterou
@@ -1849,7 +1853,7 @@ const DRUHY = {
 async function cenaPodiluDnes(e) {
   const VLAST = require('../services/game/vlastnictvi');
   const firma = await prisma.gamePlayer.findUnique({ where: { id: e.firma_id },
-    select: { id: true, state: true } }).catch(() => null);
+    select: { id: true, state: true, state_at: true } }).catch(() => null);
   const jm = new Map();
   if (firma) {
     jm.set(firma.id, Math.max(0, await JMENI.proHrace(firma.id, firma.state || {}).catch(() => 0)));
@@ -2063,7 +2067,7 @@ router.post('/trade/aliance/fond/navrh', hrac, api(async (req, res) => {
     }
     const pct = DIVIDENDA.platna(b.pct);
     const minChce = DIVIDENDA.platnyMin(b.min);
-    const stropMin = DIVIDENDA.stropMin(acct._zbydeMesicne(stavu(firma)) || 0);
+    const stropMin = DIVIDENDA.stropMin(acct._zbydeMesicne(stavu(firma), ulozeno(firma)) || 0);
     if (minChce > stropMin) {
       return res.status(409).json({ error: stx(req)('server.minimum_nad_zisk', { p1: stropMin }) });
     }
@@ -2428,7 +2432,7 @@ router.post('/trade/aliance/fond/navrh/:id/protinavrh', hrac, api(async (req, re
     // a na co má majitel. Hotovost se bere k dnešku — od podání návrhu mohl
     // majitel utratit, a hlasovat den o ceně, kterou nemá, nemá smysl.
     const majitel = await prisma.gamePlayer.findUnique({ where: { id: firmaId },
-      select: { state: true } }).catch(() => null);
+      select: { state: true, state_at: true } }).catch(() => null);
     const hotovost = Math.round(stavu(majitel).cash || 0);
     kontrola = FONDNAB.zkontrolujZpet(podil, cena, drzi, hotovost);
     if (!kontrola.ok) {
@@ -2626,7 +2630,7 @@ router.post('/trade/aliance/fond/navrh/:id/provest', hrac, api(async (req, res) 
     }
     const pct = DIVIDENDA.platna(d.pct);
     const minChce = DIVIDENDA.platnyMin(d.min);
-    const stropMin = DIVIDENDA.stropMin(acct._zbydeMesicne(stavu(firma)) || 0);
+    const stropMin = DIVIDENDA.stropMin(acct._zbydeMesicne(stavu(firma), ulozeno(firma)) || 0);
     if (minChce > stropMin) {
       return res.status(409).json({ error: stx(req)('server.minimum_nad_zisk', { p1: stropMin }) });
     }
@@ -2751,7 +2755,7 @@ router.post('/trade/aliance/fond/navrh/:id/provest', hrac, api(async (req, res) 
     const na = FONDNAB.naStole(d);
     const firmaId = parseInt(d.firma_id, 10) || 0;
     const majitel = await prisma.gamePlayer.findUnique({ where: { id: firmaId },
-      select: { id: true, nick: true, company: true, state: true } }).catch(() => null);
+      select: { id: true, nick: true, company: true, state: true, state_at: true } }).catch(() => null);
     if (!majitel) return res.status(404).json({ error: stx(req)('server.takovy_hrac_tu_neni') });
     const hotovost = Math.round(stavu(majitel).cash || 0);
     const drzi = await fondDrziVeFirme(moje.aliance_id, firmaId);
@@ -2989,7 +2993,7 @@ router.post('/trade/dividenda', hrac, api(async (req, res) => {
   // nad tím by to nebyla dividendová politika, ale způsob, jak majiteli
   // nasbírat nedoplatek, který nemůže splatit, a tím mu zavřít obchod.
   const minChce = DIVIDENDA.platnyMin(b.min != null ? b.min : firma.dividenda_min);
-  const stropMin = DIVIDENDA.stropMin(acct._zbydeMesicne(stavu(firma)) || 0);
+  const stropMin = DIVIDENDA.stropMin(acct._zbydeMesicne(stavu(firma), ulozeno(firma)) || 0);
   if (minChce > stropMin) {
     return res.status(409).json({ error: stx(req)('server.minimum_nad_zisk', { p1: stropMin }) });
   }
@@ -3755,8 +3759,8 @@ router.get('/trade/finance', hrac, api(async (req, res) => {
     const kdo = e.firma_id;
     if (firmy.has(kdo)) continue;
     const f = await prisma.gamePlayer.findUnique({ where: { id: kdo },
-      select: { state: true, dividenda_pct: true, dividenda_kdo: true, dividenda_at: true } });
-    firmy.set(kdo, Math.round(acct._zbydeMesicne(stavu(f)) || 0));
+      select: { state: true, state_at: true, dividenda_pct: true, dividenda_kdo: true, dividenda_at: true } });
+    firmy.set(kdo, Math.round(acct._zbydeMesicne(stavu(f), ulozeno(f)) || 0));
     politiky.set(kdo, f || {});
   }
   // Práva podílníků ve firmě: kdo určuje výplatu zisku a kdo blokuje

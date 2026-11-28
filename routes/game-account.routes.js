@@ -567,15 +567,25 @@ const POBOCKA_MESICNE = 15000, CETA_MZDY = 80000, SHANEC_MZDA = 50000;
 // v prohlížeči, takže žebříček ukazoval o pojistku vyšší zisk, než hráč sám
 // viděl, a čísla si odporovala.
 const POJISTNE_PODIL = 0.004;     // měsíční pojistné = 0,4 % ceny stroje
-// Uložený stav mohl být spočítaný s boostem nad stropem — hra ho přepočítá
-// až při dalším otevření, ale žebříček a Velín se na něj dívají hned. Dokud
-// se hráč nepřihlásí, by tam svítil zisk, který už neplatí. Tržba je
-// návštěvnosti přímo úměrná, takže stačí poměr obou návštěvností; pověst
-// i sezóna se v něm vykrátí.
-function korekceBoostu(st) {
+// Stav uložený PŘED stropem mohl být spočítaný s boostem nad ním — hra ho
+// přepočítá až při dalším otevření, ale žebříček a Velín se na něj dívají
+// hned. Dokud se hráč nepřihlásí, svítil by tam zisk, který už neplatí.
+// Tržba je návštěvnosti přímo úměrná, takže stačí poměr obou návštěvností;
+// pověst i sezóna se v něm vykrátí.
+//
+// Stav uložený POTOM už zastropovaný je — hra si boost stropem prožene sama
+// (boostHry() v game.js). Krátit ho tady podruhé znamenalo, že hráč se
+// třiceti kartami viděl v žebříčku třetinu toho, co měl v hlavičce. Přesně
+// tak to taky hlásil. Proto se korekce pouští jen na stavy starší než strop.
+const BOOST_STROP_OD = Date.parse('2026-11-22T00:00:00Z');
+function korekceBoostu(st, ulozeno) {
   const NAV = require('../services/game/navstevnost');
   const b = Math.max(0, Number((st || {}).boost) || 0);
   if (!(b > NAV.BOOST_MAX + 1e-9)) return 1;
+  // Bez data se neví, čím byl stav počítaný. Krátí se tedy jako dřív —
+  // raději ukázat míň než cizí číslo nafouknout.
+  const kdy = ulozeno ? new Date(ulozeno).getTime() : 0;
+  if (kdy && kdy >= BOOST_STROP_OD) return 1;
   const refs = Math.max(0, Math.min(NAV.REF_MAX, Number(st.refs) || 0));
   const kam = (st.kampan && Number(st.kampan.do) > Date.now() && Number(st.kampan.add) > 0)
     ? Number(st.kampan.add) : 0;
@@ -584,10 +594,10 @@ function korekceBoostu(st) {
   const stary = t(b);
   return stary > 0 ? t(NAV.BOOST_MAX) / stary : 1;
 }
-function zbydeMesicne(st) {
+function zbydeMesicne(st, ulozeno) {
   if (!st) return 0;
   const units = Array.isArray(st.units) ? st.units : [];
-  const kor = korekceBoostu(st);
+  const kor = korekceBoostu(st, ulozeno);
   const provozni = units.reduce((a, u) => {
     const e = (u && u.eco) || {};
     if (kor >= 1) return a + (e.profit || 0);
@@ -2047,7 +2057,7 @@ function dopoctiStav(st, naposledy) {
   const od = Math.max(0, Date.now() - new Date(naposledy).getTime());
   // Kdo hraje teď, má stav čerstvý — není co dopočítávat.
   if (od < 60000) return { st, odhad: false, od, pridano: 0 };
-  const mesicne = zbydeMesicne(st);
+  const mesicne = zbydeMesicne(st, naposledy);
   if (!mesicne) return { st, odhad: false, od, pridano: 0 };
   const pridej = Math.round(mesicne * (Math.min(od, DOPOCET_MAX_MS) / MESIC_MS));
   if (!pridej) return { st, odhad: false, od, pridano: 0 };
@@ -2162,7 +2172,7 @@ async function zebricky() {
   hraci.forEach((h) => {
     const st = h.state || {};
     // To, co hráči opravdu zbyde — stejně jako mu to svítí v hlavičce hry.
-    const mesicne = zbydeMesicne(st);
+    const mesicne = zbydeMesicne(st, h.state_at);
     const fi = h.company || (h.nick + ' s.r.o.');
     const zm = zemeMap[h.id] || [];
     const hd = hodnostHrace.get(h.id) || hodnost(jmeniHrace(h, st)).id;

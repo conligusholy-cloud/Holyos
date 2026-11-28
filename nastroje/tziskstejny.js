@@ -51,7 +51,7 @@ function vHre(st) {
 }
 
 // ─── Vzorec ze serveru ───────────────────────────────────────────────────────
-function naServeru(st) {
+function naServeru(st, ulozeno) {
   const ctx = {
     POBOCKA_MESICNE: 15000, CETA_MZDY: 80000, SHANEC_MZDA: 50000, POJISTNE_PODIL: 0.004,
     CENY_STROJU: { mini: Math.round(35000 * 24.35 * 1.25), flex: Math.round(52000 * 24.35 * 1.25),
@@ -70,9 +70,12 @@ function naServeru(st) {
     Math, Date, Number, Array, Object,
   };
   vm.createContext(ctx);
+  // Datum, od kterého hra boost stropuje sama. Bere se z kódu, ne z opisu —
+  // kdyby se v routách změnilo, test musí jít s ním.
+  vm.runInContext((srv.match(/const BOOST_STROP_OD = [^;]+;/) || [''])[0], ctx);
   ['urokMesicne', 'splatkyMesicne', 'korekceBoostu', 'zbydeMesicne']
     .forEach((j) => vm.runInContext(telo(srv, j), ctx));
-  return ctx.zbydeMesicne(st);
+  return ctx.zbydeMesicne(st, ulozeno);
 }
 
 // ─── Stavy, na kterých se to porovnává ───────────────────────────────────────
@@ -102,7 +105,7 @@ console.log('\nŽebříček a hlavička musí ukazovat totéž');
 Object.keys(pripady).forEach((jmeno) => {
   const st = pripady[jmeno];
   const a = Math.round(vHre(st));
-  const b = Math.round(naServeru(st));
+  const b = Math.round(naServeru(st, new Date().toISOString()));
   ma(a === b, jmeno, a === b ? String(a) : 'hra ' + a + ' · server ' + b
     + ' (rozdíl ' + (a - b) + ')');
 });
@@ -128,6 +131,44 @@ konst.forEach(([j, v]) => {
   const vSrv = new RegExp(j + ' = ' + String(v).replace('.', '\\.')).test(srv);
   ma(vHre2 && vSrv, j + ' je na obou stranách stejná', String(v));
 });
+
+// ─── Strop se nesmí započítat dvakrát ───────────────────────────────────────
+// Hra si boost prožene stropem sama (boostHry()), takže v uloženém eco už je
+// zastropovaný. Server ho přesto krátil podruhé podle toho, co stojí ve
+// stavu — a hráč se třiceti kartami viděl v žebříčku třetinu toho, co měl
+// v hlavičce. Přesně tak to taky hlásil.
+console.log('\nStrop jen jednou');
+// Zisk musí sedět s tržbou: energie 9 %, servis 13 %, nájem. Korekce totiž
+// zisk nepřepočítává ze zisku, ale z tržby — na nesmyslné dvojici by test
+// měřil nesmysl.
+const stroj900 = stroj('max', Math.round(900000 * 0.78) - 8000, 900000, 8000);
+const sKartami = { boost: 4.5, refs: 2, units: [stroj900], pobocky: [], loans: [] };
+const ted = new Date().toISOString();
+const davno = '2026-11-20T10:00:00.000Z';
+ma(Math.round(vHre(sKartami)) === Math.round(naServeru(sKartami, ted)),
+  'čerstvý stav se nekrátí — hra ho zastropovala sama',
+  vHre(sKartami) + ' vs ' + naServeru(sKartami, ted));
+ma(naServeru(sKartami, davno) < naServeru(sKartami, ted),
+  'stav z doby před stropem se zkrátí jako dřív',
+  naServeru(sKartami, davno) + ' < ' + naServeru(sKartami, ted));
+ma(naServeru(sKartami, null) < naServeru(sKartami, ted),
+  'a bez data se radši krátí taky',
+  naServeru(sKartami, null) + ' < ' + naServeru(sKartami, ted));
+// Komu karty nepřetekly přes strop, tomu se nikdy nic krátit nemá.
+const bezKaret = { boost: 0.9, refs: 2, units: [stroj900], pobocky: [], loans: [] };
+ma(naServeru(bezKaret, davno) === naServeru(bezKaret, ted),
+  'kdo je pod stropem, toho se korekce netýká vůbec');
+// Žebříček i Velín to musí umět předat — bez data se korekce pustí nadarmo.
+ma(/const mesicne = zbydeMesicne\(st, h\.state_at\);/.test(srv),
+  'žebříček datum uložení předává');
+const adm = fs.readFileSync(path.join(KOREN, 'routes/game-admin.routes.js'), 'utf8');
+ma(/zbydeMesicne\(st, p\.state_at\)/.test(adm) && !/_zbydeMesicne\(st\)/.test(adm),
+  'Velín taky, a nikde bez data');
+// Burza počítá hodnotu firmy z téhož čísla — bez data by kupující viděl
+// u hráče s kartami třetinový výdělek a podle toho smlouval.
+const tra = fs.readFileSync(path.join(KOREN, 'routes/game-trade.routes.js'), 'utf8');
+ma(!/_zbydeMesicne\(stavu\(\w+\)\)/.test(tra) && !/_zbydeMesicne\(st\)/.test(tra),
+  'a burza nikde taky ne');
 
 // ─── Staré číslo musí být poznat ────────────────────────────────────────────
 // Vzorce sedí, ale zisk se počítá z ULOŽENÉHO stavu. Kdo hru zavřel před půl

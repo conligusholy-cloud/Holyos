@@ -109,7 +109,7 @@ router.get('/players', api(async (req, res) => {
     const units = Array.isArray(st.units) ? st.units : [];
     // Co hráči měsíčně zbyde po celých splátkách, pobočkách a četě — to samé
     // číslo, které vidí v hlavičce hry. Jinak si stěžuje, že Velín lže.
-    const prijem = acct._zbydeMesicne(st);
+    const prijem = acct._zbydeMesicne(st, p.state_at);
     return {
       id: p.id, nick: p.nick, email: p.email,
       prijem: Math.round(prijem),
@@ -1031,7 +1031,7 @@ router.get('/players/:id/transakce', api(async (req, res) => {
       hotovost: Math.round(st.cash || 0), pradlomatu: units.length,
       se_ziskem: units.filter((u) => u.eco && u.eco.profit > 0).length,
       eco_profit: Math.round(units.reduce((a, u) => a + ((u.eco && u.eco.profit) || 0), 0)),
-      zbyde_mesicne: acct._zbydeMesicne(st) },
+      zbyde_mesicne: acct._zbydeMesicne(st, p.state_at) },
     // spot_id patří ven: u zabavení je to jediný záznam o tom, které místo
     // soud vzal — zábor se mazá a jinde po něm nezbyde stopa.
     dorucenky: dor.map((d) => ({ kdy: d.created_at, kind: d.kind, amount: d.amount, spot_id: d.spot_id, prijato: d.claimed_at, popis: d.popis || d.text_kod || '' })),
@@ -1134,7 +1134,7 @@ router.get('/players/:id', api(async (req, res) => {
     ramec: typeof st.bank === 'number' ? Math.round(st.bank) : null,
     zastava: typeof st.duvera === 'number' ? Math.round(st.duvera) : null,
     pradlomatu: Array.isArray(st.units) ? st.units.length : 0,
-    prijem: acct._zbydeMesicne(st),
+    prijem: acct._zbydeMesicne(st, p.state_at),
     pozvanek: st.refs || 0,
     ref: p.ref_id || null,
     sid: p.sid || null,
