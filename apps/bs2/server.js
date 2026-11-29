@@ -2541,6 +2541,28 @@ app.get('/admin/vybery-model.xlsx', requireAdmin, wrap(async (req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename="vybery-model-rocni-procento-${new Date().toISOString().slice(0, 10)}.xlsx"`);
   res.send(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
 }));
+// Export tabulky „roční % podle ø návštěvnosti (1,0–10,0)" pro jednoho podporovatele — jen výpočet, nic se neukládá.
+app.get('/admin/vybery-model-citlivost.xlsx', requireAdmin, wrap(async (req, res) => {
+  const XLSX = require('xlsx');
+  const num = (v) => { const n = Number(String(v || '0').replace(',', '.')); return isFinite(n) && n >= 0 && n < 1e12 ? n : 0; };
+  const st = num(req.query.st), ex = num(req.query.ex), tot = Math.round((st + ex) * 100) / 100;
+  const cur = req.query.cur === 'EUR' ? 'EUR' : 'CZK', pos = ['VIP', 'VIP 2', 'PARTNER'].includes(String(req.query.pos)) ? String(req.query.pos) : 'PARTNER';
+  const name = String(req.query.name || '').slice(0, 80);
+  const r2 = (v) => Math.round(v * 100) / 100, u = { std_total: st, std_expanze_all: ex, std_currency: cur, legacy_position: pos };
+  const data = [];
+  for (let i = 10; i <= 100; i++) {
+    const a = i / 10, p = V.provizeVyplaty(u, { period: '2026-01', avgVisits: a }), t = p.total == null ? 0 : p.total, c = (v) => (v == null ? 0 : v);
+    data.push({ 'Ø návštěvnost': a, 'ST úrok p.a. (%)': p.st_rate == null ? 0 : p.st_rate, ['ST podpora (' + cur + '/měs.)']: c(p.st), ['Expanze (' + cur + '/měs.)']: c(p.expanze), ['VIP (' + cur + '/měs.)']: c(pos === 'VIP 2' ? p.vip2 : p.vip), ['Výplata měsíčně (' + cur + ')']: t, '% z podpory měsíčně': tot > 0 ? r2(t / tot * 100) : '', '% z podpory ročně (×12)': tot > 0 ? r2(t / tot * 1200) : '' });
+  }
+  const wb = XLSX.utils.book_new(), ws = XLSX.utils.json_to_sheet(data);
+  ws['!cols'] = [14, 16, 20, 20, 20, 22, 20, 22].map((w) => ({ wch: w }));
+  const info = XLSX.utils.json_to_sheet([{ 'Podporovatel': name, 'Pozice': pos, 'Měna': cur, 'ST podpora': st, 'EX podpora': ex, 'Celková podpora': tot }]);
+  info['!cols'] = [28, 10, 6, 16, 16, 18].map((w) => ({ wch: w }));
+  XLSX.utils.book_append_sheet(wb, ws, 'Roční % podle návštěvnosti'); XLSX.utils.book_append_sheet(wb, info, 'Podporovatel');
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="model-rocni-procento-podle-navstevnosti-${new Date().toISOString().slice(0, 10)}.xlsx"`);
+  res.send(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+}));
 app.get('/admin/vybery', requireAdmin, wrap(async (req, res) => {
   try { await VYB_CHECK.recheckStale(false); } catch (e) { /* přepočet kontrol není kritický */ }
   const qs = String(req.query.q || '').trim().slice(0, 80);
