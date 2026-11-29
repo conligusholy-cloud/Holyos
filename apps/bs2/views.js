@@ -1828,7 +1828,7 @@ function vybModelHtml() {
   const T = (t) => JSON.stringify(t).replace(/</g, '\\u003c');
   return `<div id="vmd-ov" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,14,.82);align-items:center;justify-content:center;padding:20px">
 <div style="background:#0f172a;border:1px solid rgba(148,163,184,.3);border-radius:18px;padding:22px;max-width:980px;width:100%;max-height:92vh;overflow:auto;color:#e2e8f0">
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b id="vmd-t" style="font-size:17px">Modelový příklad</b><button type="button" id="vmd-x" class="btn sec sm">✕</button></div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b id="vmd-t" style="font-size:17px">Modelový příklad</b><span style="flex:1"></span><button type="button" id="vmd-sens" class="btn sec sm" style="margin-right:8px" title="Tabulka ø návštěvnosti 1,0–5,0 po desetinách: jak se mění roční procento">📊 Roční % podle návštěvnosti (1–5)</button><button type="button" id="vmd-x" class="btn sec sm">✕</button></div>
 <div id="vmd-sub" class="small muted" style="margin-bottom:12px;line-height:1.6"></div>
 <div style="overflow:auto"><table id="vmd-tb" style="width:100%;border-collapse:collapse;font-size:13px"></table></div>
 <div id="vmd-note" class="small muted" style="margin-top:12px;line-height:1.6"></div></div></div>
@@ -1836,7 +1836,7 @@ function vybModelHtml() {
 var EXB=${T(EXP_BANDS)},EXV=${T(EXP_VISITS)},VIP=${T(VIP_TABLE)},VIP2=${T(VIP2_TABLE)},EURR=${EXP_EUR_RATE};
 var MN=['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec'];
 var DEF=[2.93,3.49,3.81,3.75,4.02,3.94,4.71,4.99,4.46,4.27,3.68,null];
-var ov=document.getElementById('vmd-ov'),tb=document.getElementById('vmd-tb'),cur={};
+var ov=document.getElementById('vmd-ov'),tb=document.getElementById('vmd-tb'),cur={},view='m';
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function cz(v,d){return Number(v).toLocaleString('cs-CZ',{minimumFractionDigits:d,maximumFractionDigits:d});}
 function money(v){return cz(v,2)+(cur.cur==='EUR'?' €':' Kč');}
@@ -1851,7 +1851,19 @@ function calc(a){
   if(T){o.vipOn=true;var vr=T.filter(function(t){return cur.ex>=t.from*k;}).pop();if(vr){o.vipR=vr.rate;o.vipMin=vr.min;o.vipOk=a>=vr.min;o.vip=o.vipOk?Math.round(cur.ex*vr.rate/100*100)/100:0;}}
   o.total=Math.round((o.st+o.ex+o.vip)*100)/100;return o;}
 var bad='color:#fca5a5',mut='color:#94a3b8;font-size:11px',td='padding:7px 8px;border-bottom:1px solid #1e293b;text-align:right;white-space:nowrap';
+function drawS(){
+  var tot=cur.st+cur.ex,h='<thead><tr>'+['ø návštěvnost','ST úrok p.a.','ST podpora','Expanze','VIP'+(cur.pos==='VIP 2'?' 2':''),'Výplata měsíčně','% z podpory (měsíčně)','% z podpory ročně (×12)'].map(function(x,i){return '<th style="padding:7px 8px;border-bottom:1px solid #334155;color:#c4b5fd;text-align:'+(i?'right':'left')+'">'+x+'</th>';}).join('')+'</tr></thead><tbody>',prev=null;
+  for(var i=10;i<=50;i++){
+    var a=i/10,r=calc(a),sig=(r.exOk?1:0)+'|'+(r.vipOk?1:0),edge=prev!==null&&sig!==prev;prev=sig;
+    h+='<tr'+(edge?' style="box-shadow:inset 0 2px 0 rgba(94,234,212,.55)"':'')+'><td style="padding:6px 8px;border-bottom:1px solid #1e293b"><b>'+cz(a,1)+'</b>'+(edge?' <span style="'+mut+'">← změna podmínek</span>':'')+'</td>'
+     +'<td style="'+td+'">'+cz(r.stR,1)+' %</td><td style="'+td+'">'+money(r.st)+'</td>'
+     +'<td style="'+td+(r.exOk?'':';'+bad)+'">'+money(r.ex)+(r.exOk?'':'<div style="'+bad+';font-size:11px">min. ø '+(r.exMin==null?'—':cz(r.exMin,1))+'</div>')+'</td>'
+     +'<td style="'+td+'">'+(r.vipOn?'<span style="'+(r.vipOk?'':bad)+'">'+money(r.vip)+'</span>'+(r.vipOk?'':'<div style="'+bad+';font-size:11px">min. ø '+(r.vipMin==null?'—':cz(r.vipMin,1))+'</div>'):'<span style="'+mut+'">—</span>')+'</td>'
+     +'<td style="'+td+'"><b>'+money(r.total)+'</b></td><td style="'+td+';color:#5eead4">'+(tot>0?cz(r.total/tot*100,2)+' %':'—')+'</td><td style="'+td+';color:#fcd34d"><b>'+(tot>0?cz(r.total/tot*1200,2)+' %':'—')+'</b></td></tr>';}
+  tb.innerHTML=h+'</tbody>';}
 function draw(){
+  var bt=document.getElementById('vmd-sens');if(bt)bt.textContent=view==='s'?'↩ Zpět na měsíce':'📊 Roční % podle návštěvnosti (1–5)';
+  if(view==='s'){drawS();return;}
   var tot=cur.st+cur.ex,sum=0,n=0,h='<thead><tr>'+['Měsíc','ø návštěvnost','ST podpora','Expanze','VIP'+(cur.pos==='VIP 2'?' 2':''),'Výplata celkem','% z podpory (měsíčně)','% z podpory ročně (×12)'].map(function(x,i){return '<th style="padding:7px 8px;border-bottom:1px solid #334155;color:#c4b5fd;text-align:'+(i?'right':'left')+'">'+x+'</th>';}).join('')+'</tr></thead><tbody>';
   cur.avg.forEach(function(a,i){
     var r=a==null||!isFinite(a)?null:calc(a);
@@ -1872,8 +1884,9 @@ document.addEventListener('click',function(e){
   document.getElementById('vmd-t').textContent='Modelový příklad výplaty — '+b.dataset.name;
   document.getElementById('vmd-sub').innerHTML='Pozice <b>'+esc(cur.pos)+'</b> · ST podpora <b>'+money(cur.st)+'</b> · EX podpora <b>'+money(cur.ex)+'</b> · podpora celkem <b>'+money(cur.st+cur.ex)+'</b>. Při průměrné návštěvnosti po měsících (2026) — hodnoty v tabulce můžeš přepsat.';
   document.getElementById('vmd-note').innerHTML='Sazby jsou podle aktuálních tabulek výplat: <b>ST</b> = ST podpora × úrok p.a. (= ø zaokrouhlená na 0,1 dolů, do ø 2,00 nic) ÷ 12; <b>Expanze</b> = EX podpora × % p.m. podle objemu, jen při splnění minimální ø; <b>VIP / VIP 2</b> = EX podpora × navýšení % p.m. při splnění zvýhodněné minimální ø. Podpora se v modelu nemění a výplata je před případným rozdělením v krizovém režimu (část na vyrovnávací účet).';
-  draw();ov.style.display='flex';});
+  view='m';draw();ov.style.display='flex';});
 document.getElementById('vmd-x').onclick=function(){ov.style.display='none';};
+document.getElementById('vmd-sens').onclick=function(){view=view==='s'?'m':'s';draw();};
 ov.addEventListener('click',function(e){if(e.target===ov)ov.style.display='none';});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')ov.style.display='none';});
 })();<\/script>`;
