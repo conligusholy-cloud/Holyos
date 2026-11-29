@@ -1822,6 +1822,62 @@ function provizeVyplaty(r, ctx) {
   p.total = parts.length ? Math.round(parts.reduce((a, v) => a + v, 0) * 100) / 100 : null;
   return p;
 }
+// Modelový příklad výplaty po měsících: kolik % z podpory by uživatel dostával při dané průměrné návštěvnosti.
+// Počítá v prohlížeči stejnými tabulkami jako provizeVyplaty (ST úrok p.a., Expanze, VIP / VIP 2).
+function vybModelHtml() {
+  const T = (t) => JSON.stringify(t).replace(/</g, '\\u003c');
+  return `<div id="vmd-ov" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,14,.82);align-items:center;justify-content:center;padding:20px">
+<div style="background:#0f172a;border:1px solid rgba(148,163,184,.3);border-radius:18px;padding:22px;max-width:980px;width:100%;max-height:92vh;overflow:auto;color:#e2e8f0">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b id="vmd-t" style="font-size:17px">Modelový příklad</b><button type="button" id="vmd-x" class="btn sec sm">✕</button></div>
+<div id="vmd-sub" class="small muted" style="margin-bottom:12px;line-height:1.6"></div>
+<div style="overflow:auto"><table id="vmd-tb" style="width:100%;border-collapse:collapse;font-size:13px"></table></div>
+<div id="vmd-note" class="small muted" style="margin-top:12px;line-height:1.6"></div></div></div>
+<script>(function(){
+var EXB=${T(EXP_BANDS)},EXV=${T(EXP_VISITS)},VIP=${T(VIP_TABLE)},VIP2=${T(VIP2_TABLE)},EURR=${EXP_EUR_RATE};
+var MN=['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec'];
+var DEF=[2.93,3.49,3.81,3.75,4.02,3.94,4.71,4.99,4.46,4.27,3.68,null];
+var ov=document.getElementById('vmd-ov'),tb=document.getElementById('vmd-tb'),cur={};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function cz(v,d){return Number(v).toLocaleString('cs-CZ',{minimumFractionDigits:d,maximumFractionDigits:d});}
+function money(v){return cz(v,2)+(cur.cur==='EUR'?' €':' Kč');}
+function stRate(a){var v=Math.floor(Math.round(a*1000)/100)/10;return(!isFinite(v)||v<=2)?0:Math.min(v,18.6);}
+function calc(a){
+  var k=cur.cur==='EUR'?1/EURR:1,o={st:0,stR:stRate(a),ex:0,exR:0,exOk:false,exMin:null,vip:0,vipR:0,vipOk:false,vipMin:null,vipOn:false};
+  o.st=Math.round(cur.st*o.stR/100/12*100)/100;
+  var b=EXB.filter(function(x){return x.to==null||cur.ex<=x.to*k;})[0];o.exR=b?b.rate:0;
+  var vt=EXV.filter(function(t){return cur.ex>=t.from*k;}).pop();o.exMin=vt?vt.min:null;
+  o.exOk=!!vt&&a>=vt.min;o.ex=o.exOk?Math.round(cur.ex*o.exR/100*100)/100:0;
+  var T=cur.pos==='VIP 2'?VIP2:(cur.pos==='VIP'?VIP:null);
+  if(T){o.vipOn=true;var vr=T.filter(function(t){return cur.ex>=t.from*k;}).pop();if(vr){o.vipR=vr.rate;o.vipMin=vr.min;o.vipOk=a>=vr.min;o.vip=o.vipOk?Math.round(cur.ex*vr.rate/100*100)/100:0;}}
+  o.total=Math.round((o.st+o.ex+o.vip)*100)/100;return o;}
+var bad='color:#fca5a5',mut='color:#94a3b8;font-size:11px',td='padding:7px 8px;border-bottom:1px solid #1e293b;text-align:right;white-space:nowrap';
+function draw(){
+  var tot=cur.st+cur.ex,sum=0,n=0,h='<thead><tr>'+['Měsíc','ø návštěvnost','ST podpora','Expanze','VIP'+(cur.pos==='VIP 2'?' 2':''),'Výplata celkem','% z podpory'].map(function(x,i){return '<th style="padding:7px 8px;border-bottom:1px solid #334155;color:#c4b5fd;text-align:'+(i?'right':'left')+'">'+x+'</th>';}).join('')+'</tr></thead><tbody>';
+  cur.avg.forEach(function(a,i){
+    var r=a==null||!isFinite(a)?null:calc(a);
+    h+='<tr><td style="padding:7px 8px;border-bottom:1px solid #1e293b"><b>'+MN[i]+'</b></td><td style="'+td+'"><input data-i="'+i+'" value="'+(a==null?'':String(a).replace('.',','))+'" placeholder="—" style="width:70px;text-align:right;padding:4px 6px"></td>';
+    if(!r){h+='<td style="'+td+'" colspan="5"><span style="'+mut+'">zadej průměrnou návštěvnost</span></td></tr>';return;}
+    sum+=r.total;n++;
+    h+='<td style="'+td+'">'+money(r.st)+'<div style="'+mut+'">'+cz(r.stR,1)+' % p.a.</div></td>'
+     +'<td style="'+td+'">'+money(r.ex)+'<div style="'+(r.exOk?mut:bad+';font-size:11px')+'">'+(r.exOk?cz(r.exR,2)+' % p.m.':'nesplněno, min. ø '+(r.exMin==null?'—':cz(r.exMin,1)))+'</div></td>'
+     +'<td style="'+td+'">'+(r.vipOn?money(r.vip)+'<div style="'+(r.vipOk?mut:bad+';font-size:11px')+'">'+(r.vipOk?cz(r.vipR,2)+' % p.m.':'nesplněno, min. ø '+(r.vipMin==null?'—':cz(r.vipMin,1)))+'</div>':'<span style="'+mut+'">— (není VIP)</span>')+'</td>'
+     +'<td style="'+td+'"><b>'+money(r.total)+'</b></td><td style="'+td+';color:#5eead4"><b>'+(tot>0?cz(r.total/tot*100,2)+' %':'—')+'</b></td></tr>';});
+  h+='<tr><td style="padding:9px 8px"><b>Součet za '+n+' měs.</b></td><td></td><td colspan="3"></td><td style="'+td+'"><b>'+money(sum)+'</b></td><td style="'+td+';color:#5eead4"><b>'+(tot>0?cz(sum/tot*100,2)+' %':'—')+'</b></td></tr>';
+  if(n)h+='<tr><td style="padding:3px 8px" colspan="5"><span style="'+mut+'">Průměr na měsíc</span></td><td style="'+td+'">'+money(sum/n)+'</td><td style="'+td+'">'+(tot>0?cz(sum/n/tot*100,2)+' %':'—')+'</td></tr>';
+  tb.innerHTML=h+'</tbody>';
+  [].forEach.call(tb.querySelectorAll('input[data-i]'),function(inp){inp.onchange=function(){var v=parseFloat(String(inp.value).replace(',','.'));cur.avg[+inp.dataset.i]=isFinite(v)?v:null;draw();};});}
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('.vmodel');if(!b)return;
+  cur={st:Number(b.dataset.st)||0,ex:Number(b.dataset.ex)||0,cur:b.dataset.cur==='EUR'?'EUR':'CZK',pos:b.dataset.pos||'PARTNER',avg:DEF.slice()};
+  document.getElementById('vmd-t').textContent='Modelový příklad výplaty — '+b.dataset.name;
+  document.getElementById('vmd-sub').innerHTML='Pozice <b>'+esc(cur.pos)+'</b> · ST podpora <b>'+money(cur.st)+'</b> · EX podpora <b>'+money(cur.ex)+'</b> · podpora celkem <b>'+money(cur.st+cur.ex)+'</b>. Při průměrné návštěvnosti po měsících (2026) — hodnoty v tabulce můžeš přepsat.';
+  document.getElementById('vmd-note').innerHTML='Sazby jsou podle aktuálních tabulek výplat: <b>ST</b> = ST podpora × úrok p.a. (= ø zaokrouhlená na 0,1 dolů, do ø 2,00 nic) ÷ 12; <b>Expanze</b> = EX podpora × % p.m. podle objemu, jen při splnění minimální ø; <b>VIP / VIP 2</b> = EX podpora × navýšení % p.m. při splnění zvýhodněné minimální ø. Podpora se v modelu nemění a výplata je před případným rozdělením v krizovém režimu (část na vyrovnávací účet).';
+  draw();ov.style.display='flex';});
+document.getElementById('vmd-x').onclick=function(){ov.style.display='none';};
+ov.addEventListener('click',function(e){if(e.target===ov)ov.style.display='none';});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')ov.style.display='none';});
+})();<\/script>`;
+}
 const PROV_TH = 'background:rgba(167,139,250,.16);color:#c4b5fd;border-left:1px solid rgba(167,139,250,.30)';
 const PROV_TD = 'background:rgba(167,139,250,.08);border-left:1px solid rgba(167,139,250,.22)';
 const PAY_TH = 'background:rgba(45,212,191,.16);color:#5eead4;border-left:2px solid rgba(45,212,191,.45)';
@@ -1868,7 +1924,8 @@ function adminVyberyPayouts({ migCount = 0, okCount = 0, verified = [], booked =
   // % vyplaceno vůči celkové podpoře (ST+EX): tato výplata + celkem vyplaceno uživateli (jen když souhlasí měna)
   const pctOf = (r) => { const p = supOf(r); if (!p || !(p.total > 0)) return null; const cur = r.currency === 'EUR' ? 'EUR' : 'CZK'; if (cur !== p.cur) return null; const amt = Number(r.status === 'paid' && r.paid_amount != null ? r.paid_amount : r.amount); const ps = Number(r.paid_sum); const f = (v) => Math.round(v * 100) / 100; return { row: isFinite(amt) ? f(amt / p.total * 100) : null, all: isFinite(ps) ? f(ps / p.total * 100) : null }; };
   const pctTxt = (v) => Number(v).toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' %';
-  const pctTd = (r) => { const x = pctOf(r); return `<td data-l="% z podpory" class="small" style="white-space:nowrap">${x && x.row != null ? `<b>${pctTxt(x.row)}</b>${x.all != null ? `<div class="muted">celkem vyplaceno ${pctTxt(x.all)}</div>` : ''}` : '—'}</td>`; };
+  const modelBtn = (r) => { const p = supOf(r); return p ? `<div><button class="btn sec sm vmodel" type="button" style="margin-top:4px;white-space:nowrap" title="Modelový příklad: kolik % z podpory by dostával při průměrné návštěvnosti po měsících" data-st="${p.st}" data-ex="${p.ex}" data-cur="${p.cur}" data-pos="${esc(normPosV(r.pos) || 'PARTNER')}" data-name="${nm(r)}">📈 Model</button></div>` : ''; };
+  const pctTd = (r) => { const x = pctOf(r); return `<td data-l="% z podpory" class="small" style="white-space:nowrap">${x && x.row != null ? `<b>${pctTxt(x.row)}</b>${x.all != null ? `<div class="muted">celkem vyplaceno ${pctTxt(x.all)}</div>` : ''}` : '—'}${modelBtn(r)}</td>`; };
   const posTd = (r) => `<td data-l="Pozice" class="small" style="white-space:nowrap">${r.pos ? `<b>${esc(r.pos)}</b>` : '—'}</td>`;
   const kontrolaTxt = (r) => (r.mig_status === 'ok' ? 'prošel (shoda)' : r.mig_status === 'reviewed' ? 'prošel (ručně)' : r.mig_status === 'mismatch' ? 'neprošel (nesedí)' : 'nevyplnil kontrolu');
   const bodyArr = rows.map(r => {
@@ -1927,7 +1984,7 @@ function adminVyberyPayouts({ migCount = 0, okCount = 0, verified = [], booked =
     var Dt=D2;
     var TT=ColFilters.table({ table:'#req-tbl', noun:'žádostí', emptyText:'Nic nenalezeno.', renderRow:function(r){return r.html},
       columns:[ ${reqCols.replace(/\bD\(/g, 'Dt(').replace(/\bT\(/g, 'T(')} ] });
-    TT.setRows(D); })();<\/script>` : ''}${tab === 'zadosti' ? VYB_QR : ''}
+    TT.setRows(D); })();<\/script>` : ''}${tab === 'zadosti' ? VYB_QR : ''}${tab !== 'vyplata' ? vybModelHtml() : ''}
   </div>
   ${tab === 'vyplata' ? (() => { const cs = (r) => (r.std_mixed === 'true' ? 'SMÍŠENÉ' : r.std_currency === 'EUR' ? 'EUR' : 'CZK'); const cur = (r) => (r.std_currency === 'EUR' ? '€' : 'Kč');
     const num = (v, r) => (v != null && v !== '' && isFinite(Number(v)) ? Number(v).toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' ' + cur(r) : '—');
