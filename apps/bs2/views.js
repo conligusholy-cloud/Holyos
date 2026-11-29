@@ -1852,18 +1852,18 @@ function calc(a){
   o.total=Math.round((o.st+o.ex+o.vip)*100)/100;return o;}
 var bad='color:#fca5a5',mut='color:#94a3b8;font-size:11px',td='padding:7px 8px;border-bottom:1px solid #1e293b;text-align:right;white-space:nowrap';
 function draw(){
-  var tot=cur.st+cur.ex,sum=0,n=0,h='<thead><tr>'+['Měsíc','ø návštěvnost','ST podpora','Expanze','VIP'+(cur.pos==='VIP 2'?' 2':''),'Výplata celkem','% z podpory'].map(function(x,i){return '<th style="padding:7px 8px;border-bottom:1px solid #334155;color:#c4b5fd;text-align:'+(i?'right':'left')+'">'+x+'</th>';}).join('')+'</tr></thead><tbody>';
+  var tot=cur.st+cur.ex,sum=0,n=0,h='<thead><tr>'+['Měsíc','ø návštěvnost','ST podpora','Expanze','VIP'+(cur.pos==='VIP 2'?' 2':''),'Výplata celkem','% z podpory (měsíčně)','% z podpory ročně (×12)'].map(function(x,i){return '<th style="padding:7px 8px;border-bottom:1px solid #334155;color:#c4b5fd;text-align:'+(i?'right':'left')+'">'+x+'</th>';}).join('')+'</tr></thead><tbody>';
   cur.avg.forEach(function(a,i){
     var r=a==null||!isFinite(a)?null:calc(a);
     h+='<tr><td style="padding:7px 8px;border-bottom:1px solid #1e293b"><b>'+MN[i]+'</b></td><td style="'+td+'"><input data-i="'+i+'" value="'+(a==null?'':String(a).replace('.',','))+'" placeholder="—" style="width:70px;text-align:right;padding:4px 6px"></td>';
-    if(!r){h+='<td style="'+td+'" colspan="5"><span style="'+mut+'">zadej průměrnou návštěvnost</span></td></tr>';return;}
+    if(!r){h+='<td style="'+td+'" colspan="6"><span style="'+mut+'">zadej průměrnou návštěvnost</span></td></tr>';return;}
     sum+=r.total;n++;
     h+='<td style="'+td+'">'+money(r.st)+'<div style="'+mut+'">'+cz(r.stR,1)+' % p.a.</div></td>'
      +'<td style="'+td+'">'+money(r.ex)+'<div style="'+(r.exOk?mut:bad+';font-size:11px')+'">'+(r.exOk?cz(r.exR,2)+' % p.m.':'nesplněno, min. ø '+(r.exMin==null?'—':cz(r.exMin,1)))+'</div></td>'
      +'<td style="'+td+'">'+(r.vipOn?money(r.vip)+'<div style="'+(r.vipOk?mut:bad+';font-size:11px')+'">'+(r.vipOk?cz(r.vipR,2)+' % p.m.':'nesplněno, min. ø '+(r.vipMin==null?'—':cz(r.vipMin,1)))+'</div>':'<span style="'+mut+'">— (není VIP)</span>')+'</td>'
-     +'<td style="'+td+'"><b>'+money(r.total)+'</b></td><td style="'+td+';color:#5eead4"><b>'+(tot>0?cz(r.total/tot*100,2)+' %':'—')+'</b></td></tr>';});
-  h+='<tr><td style="padding:9px 8px"><b>Součet za '+n+' měs.</b></td><td></td><td colspan="3"></td><td style="'+td+'"><b>'+money(sum)+'</b></td><td style="'+td+';color:#5eead4"><b>'+(tot>0?cz(sum/tot*100,2)+' %':'—')+'</b></td></tr>';
-  if(n)h+='<tr><td style="padding:3px 8px" colspan="5"><span style="'+mut+'">Průměr na měsíc</span></td><td style="'+td+'">'+money(sum/n)+'</td><td style="'+td+'">'+(tot>0?cz(sum/n/tot*100,2)+' %':'—')+'</td></tr>';
+     +'<td style="'+td+'"><b>'+money(r.total)+'</b></td><td style="'+td+';color:#5eead4"><b>'+(tot>0?cz(r.total/tot*100,2)+' %':'—')+'</b></td><td style="'+td+';color:#fcd34d"><b>'+(tot>0?cz(r.total/tot*1200,2)+' %':'—')+'</b><div style="'+mut+'">ø návštěvnost držená celý rok</div></td></tr>';});
+  h+='<tr><td style="padding:9px 8px"><b>Součet za '+n+' měs.</b></td><td></td><td colspan="3"></td><td style="'+td+'"><b>'+money(sum)+'</b></td><td style="'+td+';color:#5eead4"><b>'+(tot>0?cz(sum/tot*100,2)+' %':'—')+'</b></td><td style="'+td+'"></td></tr>';
+  if(n)h+='<tr><td style="padding:3px 8px" colspan="5"><span style="'+mut+'">Průměr na měsíc</span></td><td style="'+td+'">'+money(sum/n)+'</td><td style="'+td+'">'+(tot>0?cz(sum/n/tot*100,2)+' %':'—')+'</td><td style="'+td+';color:#fcd34d"><b>'+(tot>0?cz(sum/n/tot*1200,2)+' %':'—')+'</b><div style="'+mut+'">průměr × 12 = odhad na rok</div></td></tr>';
   tb.innerHTML=h+'</tbody>';
   [].forEach.call(tb.querySelectorAll('input[data-i]'),function(inp){inp.onchange=function(){var v=parseFloat(String(inp.value).replace(',','.'));cur.avg[+inp.dataset.i]=isFinite(v)?v:null;draw();};});}
 document.addEventListener('click',function(e){
