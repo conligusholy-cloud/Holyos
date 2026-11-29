@@ -2507,6 +2507,40 @@ app.get('/admin/vybery-vyplaty-chytry.xlsx', requireAdmin, wrap(async (req, res)
   res.setHeader('Content-Disposition', `attachment; filename="vybery-po-uzivatelich-${month === 'all' ? 'vse' : month}-${new Date().toISOString().slice(0, 10)}.xlsx"`);
   res.send(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
 }));
+// Export modelu: každý podporovatel z dané záložky (1 řádek) — celková podpora a průměrné roční % z podpory
+// při průměrné návštěvnosti po měsících (stejný výpočet jako tlačítko „📈 Model"). Nic se neukládá.
+const MODEL_AVG_2026 = [2.93, 3.49, 3.81, 3.75, 4.02, 3.94, 4.71, 4.99, 4.46, 4.27, 3.68];   // leden–listopad (prosinec zatím není)
+app.get('/admin/vybery-model.xlsx', requireAdmin, wrap(async (req, res) => {
+  const XLSX = require('xlsx');
+  const tab = ['vyplaceno', 'zadosti'].includes(req.query.tab) ? req.query.tab : 'vyplaceno';
+  const { rows, month } = await vyberyPayoutRows(tab, req.query.m);
+  const MN = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad'];
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const seen = new Map();
+  rows.forEach((r) => { const k = r.supporter_id + '|' + (r.st_cur === 'EUR' ? 'EUR' : 'CZK'); if (!seen.has(k)) seen.set(k, r); });
+  const lines = [];
+  seen.forEach((f) => {
+    const st = f.st_total != null && f.st_total !== '' ? Number(f.st_total) : null, ex = f.ex_total != null && f.ex_total !== '' ? Number(f.ex_total) : null;
+    if (st == null && ex == null) return;
+    const tot = r2((st || 0) + (ex || 0)); if (!(tot > 0)) return;
+    const u = { std_total: st, std_expanze_all: ex, std_currency: f.st_cur === 'EUR' ? 'EUR' : 'CZK', legacy_position: f.pos || '' };
+    const pm = MODEL_AVG_2026.map((a, i) => { const p = V.provizeVyplaty(u, { period: '2026-' + String(i + 1).padStart(2, '0'), avgVisits: a }); return p.total == null ? null : p.total / tot * 100; });
+    const ok = pm.filter((x) => x != null), avg = ok.length ? ok.reduce((a, x) => a + x, 0) / ok.length : null;
+    lines.push({ name: [f.last_name, f.first_name].filter(Boolean).join(' ') || f.nick || f.email, email: f.email, pos: f.pos || '', cur: u.std_currency, st, ex, tot, annual: avg == null ? '' : r2(avg * 12), pm });
+  });
+  lines.sort((a, b) => String(a.name).localeCompare(String(b.name), 'cs'));
+  const s1 = lines.map((l) => ({ 'Podporovatel': l.name, 'E-mail': l.email, 'Pozice': l.pos, 'Měna': l.cur, 'Celková podpora (ST+EX)': l.tot, 'Průměrné roční % z podpory': l.annual }));
+  const s2 = lines.map((l) => { const o = { 'Podporovatel': l.name, 'Pozice': l.pos, 'Celková podpora (ST+EX)': l.tot }; MN.forEach((m, i) => { o['% ' + m] = l.pm[i] == null ? '' : r2(l.pm[i]); }); o['Průměr měsíčně %'] = l.pm.filter((x) => x != null).length ? r2(l.pm.filter((x) => x != null).reduce((a, x) => a + x, 0) / l.pm.filter((x) => x != null).length) : ''; o['Průměrné roční % (×12)'] = l.annual; return o; });
+  const s3 = MODEL_AVG_2026.map((a, i) => ({ 'Měsíc 2026': MN[i], 'Průměrná návštěvnost': a }));
+  const wb = XLSX.utils.book_new();
+  const w1 = XLSX.utils.json_to_sheet(s1); w1['!cols'] = [28, 30, 10, 6, 22, 24].map((w) => ({ wch: w }));
+  const w2 = XLSX.utils.json_to_sheet(s2); w2['!cols'] = [28, 10, 22].concat(MN.map(() => 11), [16, 22]).map((w) => ({ wch: w }));
+  const w3 = XLSX.utils.json_to_sheet(s3); w3['!cols'] = [14, 20].map((w) => ({ wch: w }));
+  XLSX.utils.book_append_sheet(wb, w1, 'Podporovatelé'); XLSX.utils.book_append_sheet(wb, w2, 'Po měsících'); XLSX.utils.book_append_sheet(wb, w3, 'Předpoklad návštěvnosti');
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="vybery-model-rocni-procento-${new Date().toISOString().slice(0, 10)}.xlsx"`);
+  res.send(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+}));
 app.get('/admin/vybery', requireAdmin, wrap(async (req, res) => {
   try { await VYB_CHECK.recheckStale(false); } catch (e) { /* přepočet kontrol není kritický */ }
   const qs = String(req.query.q || '').trim().slice(0, 80);
