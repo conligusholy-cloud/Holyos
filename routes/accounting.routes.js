@@ -3418,7 +3418,7 @@ router.post('/reminders/send/:invoiceId/:level', async (req, res, next) => {
     });
 
     const fromUpn = process.env.INVOICE_IMAP_USER || 'faktury@bestseries.cz';
-    const result = await sendMail({ audience: 'customer', to: toEmail, subject: built.subject, body: built.body, from: fromUpn });
+    const result = await sendMail({ audience: 'customer', brand: 'bestseries', noLink: true, to: toEmail, subject: built.subject, body: built.body, from: fromUpn });
     if (!result?.sent) {
       await prisma.reminder.update({ where: { id: reminder.id }, data: { status: 'bounced' } });
       return res.status(502).json({ error: result?.skipped || 'Odeslání selhalo' });
@@ -3682,6 +3682,7 @@ router.post('/invoices/:id/send', async (req, res, next) => {
     const result = await sendMail({
       audience: 'customer',
       manual: true, // ruční odeslání tlačítkem — pozastavení automatických e-mailů zákazníkům se neuplatní
+      brand: 'bestseries', noLink: true, // zákaznický e-mail: hlavička Best Series, bez odkazu „Otevřít v HolyOS“ a patičky HolyOS
       from: senderEmail,
       to: recipient,
       subject,
