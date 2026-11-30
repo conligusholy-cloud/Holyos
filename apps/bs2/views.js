@@ -1591,6 +1591,7 @@ const ADMIN_NAV = [
   { id: 'sup2', href: '/admin/podpora', label: 'Podpora', icon: 'chat' },
   { id: 'mail', href: '/admin/rozesilky', label: 'Rozesílky', icon: 'chat' },
   { id: 'vyb', href: '/admin/vybery', label: 'Výběry', icon: 'wallet' },
+  { id: 'koef', href: '/admin/vybery?tab=koeficient', label: 'Koeficient K', icon: 'chart' },
   { id: 'imp', href: '/admin/import', label: 'Import', icon: 'upload', right: true },
 ];
 function adminLayout(title, active, admin, body, holyosUrl) {
@@ -1682,7 +1683,7 @@ const BASE_COLS = BASE_COLS_ALL.filter(c => c.key !== 'expansion' && c.key !== '
 { const _c = BASE_COLS.find(c => c.key === 'std_check'); if (_c && !_c._man) { const _r = _c.render; _c._man = true; _c.render = (r) => _r(r) + (r.man_checked === 'true' ? ` <span class="badge active" title="${esc('Ručně zkontrolováno' + (r.man_checked_at ? ' ' + new Date(r.man_checked_at).toLocaleDateString('cs-CZ') : '') + (r.man_note ? ' · ' + r.man_note : ''))}">✔ zkontrolováno</span>` : ''); } }
 // Admin → Výběry: přehled uživatelů s podporou (Pozice, PIV, Expanze, Standardní podpora, Expanze + standardní)
 function vyberyTabs(active, pending = 0, mig = 0, ok = 0, paid = 0) {
-  const t = [['seznam', 'Seznam', '/admin/vybery'], ['schvaleni', 'K ruční kontrole' + (mig ? ' (' + mig + ')' : ''), '/admin/vybery?tab=schvaleni'], ['vyplata', 'Prošlo kontrolou' + (ok ? ' (' + ok + ')' : ''), '/admin/vybery?tab=vyplata'], ['zadosti', 'Žádosti' + (pending ? ' (' + pending + ')' : ''), '/admin/vybery?tab=zadosti'], ['vyplaceno', 'Vyplaceno' + (paid ? ' (' + paid + ')' : ''), '/admin/vybery?tab=vyplaceno'], ['koeficient', 'Koeficient K', '/admin/vybery?tab=koeficient']];
+  const t = [['seznam', 'Seznam', '/admin/vybery'], ['schvaleni', 'K ruční kontrole' + (mig ? ' (' + mig + ')' : ''), '/admin/vybery?tab=schvaleni'], ['vyplata', 'Prošlo kontrolou' + (ok ? ' (' + ok + ')' : ''), '/admin/vybery?tab=vyplata'], ['zadosti', 'Žádosti' + (pending ? ' (' + pending + ')' : ''), '/admin/vybery?tab=zadosti'], ['vyplaceno', 'Vyplaceno' + (paid ? ' (' + paid + ')' : ''), '/admin/vybery?tab=vyplaceno']];
   return `<div class="row" style="gap:6px;margin:4px 0 14px;flex-wrap:wrap">${t.map(([k, l, h]) => `<a class="btn ${k === active ? '' : 'sec'}" href="${h}">${esc(l)}</a>`).join('')}</div>`;
 }
 // QR platba k žádosti o výběr: CZK → QR Platba (SPAYD, účet převeden na IBAN), EUR → EPC/SEPA QR. Generuje se v prohlížeči.
@@ -2061,10 +2062,9 @@ function adminVyberyPayouts({ migCount = 0, okCount = 0, verified = [], booked =
 // Plná výplata při V = 1 pro každé ø se počítá z reálných podporovatelů (prošli kontrolou, účty v Kč) pravidly provizeVyplaty.
 function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migCount = 0, okCount = 0, paidCount = 0 }) {
   const data = JSON.stringify(curve).replace(/</g, '\\u003c');
-  return adminLayout('Výběry', 'vyb', admin, `
+  return adminLayout('Koeficient K', 'koef', admin, `
   <style>main{max-width:none!important;padding-left:24px;padding-right:24px}.kk td,.kk th{text-align:right;white-space:nowrap}.kk td:first-child,.kk th:first-child{text-align:left}.kk .lo{background:rgba(248,113,113,.18);color:#fca5a5;font-weight:700}.kk tr.main td{background:rgba(148,163,184,.07)}.kk tr.main:hover td{background:rgba(96,165,250,.14)}.kk .muted{color:#94a3b8}.kk small{display:block;color:#93c5fd;font-style:italic;font-size:11px}</style>
-  <h1 style="margin:0 0 6px">Výběry</h1>
-  ${vyberyTabs('koeficient', pendingCount, migCount, okCount, paidCount)}
+  <h1 style="margin:0 0 6px">Koeficient K</h1>
   <div class="card" style="max-width:980px">
     <div style="font-size:16px;font-weight:800;margin-bottom:8px">Koeficient K: tabulka podle maximální výplaty</div>
     <div class="small muted" style="margin-bottom:10px">Maximální výplata platí při referenční návštěvnosti. Pod ní zůstává V stejné (výplata klesá s tržbami), nad ní se V sníží, aby se maximum nepřekročilo. Skutečné roční % = V × k × základní %. Plná výplata při V = 1 je spočtená z ${nUsers} podporovatelů, kteří prošli kontrolou (účty v Kč).</div>

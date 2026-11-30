@@ -86,8 +86,8 @@
   var MAXF = 15 * 1024 * 1024, MAXN = 20;
   var fsz = function (b) { return b >= 1048576 ? (Math.round(b / 104857.6) / 10) + ' MB' : b >= 1024 ? Math.round(b / 1024) + ' kB' : b + ' B'; };
   function fico(m) { m = String(m || ''); return /^image\//.test(m) ? '🖼' : /pdf/.test(m) ? '📕' : /zip|rar|7z|compressed/.test(m) ? '🗜' : /sheet|excel|csv/.test(m) ? '📊' : /word|document|rtf/.test(m) ? '📝' : /^video\//.test(m) ? '🎞' : /^audio\//.test(m) ? '🎵' : '📎'; }
-  function upload(tid, file) {
-    return fetch('/admin/api/tasks/' + tid + '/files?name=' + encodeURIComponent(file.name || 'priloha'), { method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file })
+  function upload(tid, file, silent) {
+    return fetch('/admin/api/tasks/' + tid + '/files?name=' + encodeURIComponent(file.name || 'priloha') + (silent ? '&silent=1' : ''), { method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file })
       .then(function (r) { return r.json(); }).catch(function () { return { ok: false, error: 'Spojení selhalo' }; });
   }
   function attItem(tid, f) {
@@ -105,7 +105,7 @@
     ['dragenter', 'dragover'].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.add('over'); }); });
     ['dragleave', 'drop'].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.remove('over'); }); });
     dz.addEventListener('drop', function (e) { take(e.dataTransfer && e.dataTransfer.files); });
-    o.addEventListener('paste', function (e) { var fs = []; [].forEach.call((e.clipboardData && e.clipboardData.items) || [], function (it) { if (it.kind === 'file') { var f = it.getAsFile(); if (f) { if (!f.name || f.name === 'image.png') { try { f = new File([f], 'snimek-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.png', { type: f.type }); } catch (x) { /* ponechat */ } } fs.push(f); } } }); if (fs.length) { e.preventDefault(); onFiles(fs); } });
+    o.addEventListener('paste', function (e) { if (e.target && e.target.id === 'tk-cm') return; var fs = []; [].forEach.call((e.clipboardData && e.clipboardData.items) || [], function (it) { if (it.kind === 'file') { var f = it.getAsFile(); if (f) { if (!f.name || f.name === 'image.png') { try { f = new File([f], 'snimek-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.png', { type: f.type }); } catch (x) { /* ponechat */ } } fs.push(f); } } }); if (fs.length) { e.preventDefault(); onFiles(fs); } });
   }
   function formHtml(t) {
     t = t || { status: 'todo', priority: 'normal' };
@@ -175,9 +175,15 @@
       });
     };
   }
-  function logHtml(log) {
+  function logHtml(log, files, tid) {
+    var byId = {}; (files || []).forEach(function (f) { byId[f.id] = f; });
     return log.map(function (l) {
-      if (l.kind === 'comment') return '<div class="li"><div class="h"><b>' + esc(l.author_name) + '</b> · ' + fdt(l.created_at) + '</div><div class="t">' + esc(l.text) + '</div></div>';
+      if (l.kind === 'comment') {
+        var fl = (Array.isArray(l.file_ids) ? l.file_ids : []).map(function (id) { return byId[id]; }).filter(Boolean);
+        var fh = fl.length ? '<div class="lif">' + fl.map(function (f) { var url = '/admin/api/tasks/' + tid + '/files/' + f.id; return '<a href="' + url + '" target="_blank" rel="noopener" title="' + esc(f.name) + '">' + (/^image\/(png|jpe?g|gif|webp)$/i.test(f.mime || '') ? '<img src="' + url + '" alt="">' : fico(f.mime) + ' ' + esc(f.name)) + '</a>'; }).join('') + '</div>' : '';
+        var tx = fl.length && /^📎 /.test(l.text || '') ? '' : '<div class="t">' + esc(l.text) + '</div>';
+        return '<div class="li"><div class="h"><b>' + esc(l.author_name) + '</b> · ' + fdt(l.created_at) + '</div>' + tx + fh + '</div>';
+      }
       return '<div class="li sys">' + fdt(l.created_at) + ' · <b>' + esc(l.author_name) + '</b> — ' + esc(l.text) + '</div>';
     }).join('') || '<div class="mut">Zatím žádná historie.</div>';
   }
@@ -186,14 +192,14 @@
       if (!j.ok) { alert(j.error || 'Task nenalezen'); return; }
       var t = j.task, files = j.files || [];
       var o = modal('Task #' + t.id, '<form>' + formHtml(t) + '<div class="mer"></div><div class="mact"><span class="mut">Založil(a) ' + esc(t.creator_name || '') + ' · ' + fdt(t.created_at) + (t.done_at ? ' · hotovo ' + fdt(t.done_at) : '') + '</span><span style="display:flex;gap:8px">' + (t.creator_key === D.me.key || !t.creator_key ? '<button class="btn sm ghost" type="button" data-del>Smazat</button>' : '') + '<button class="btn sm" type="submit">Uložit změny</button></span></div></form>' +
-        '<div class="lg"><h4>Průběh řešení</h4><div id="tk-log">' + logHtml(j.log) + '</div><div class="cm"><textarea id="tk-cm" maxlength="5000" placeholder="Napište komentář — jak to vypadá, co je potřeba…"></textarea><button class="btn sm" type="button" id="tk-cmb">Přidat</button></div></div>');
+        '<div class="lg"><h4>Průběh řešení</h4><div id="tk-log">' + logHtml(j.log, files, t.id) + '</div><div class="cm" id="tk-cmw"><textarea id="tk-cm" maxlength="5000" placeholder="Napište komentář — jak to vypadá, co je potřeba… (soubor můžete přetáhnout sem nebo vložit Ctrl+V)"></textarea><div class="cmb"><label title="Přiložit soubor ke komentáři">📎<input type="file" multiple id="tk-cmf"></label><button class="btn sm" type="button" id="tk-cmb">Přidat</button></div></div><div class="cmp" id="tk-cmp"></div></div>');
       var f = o.querySelector('form');
       var drawFiles = function () { o.querySelector('#at-list').innerHTML = files.map(function (x) { return attItem(t.id, x); }).join(''); };
       drawFiles();
       wireAttach(o, function (list) {
         var st2 = o.querySelector('#at-st'), i = 0, errs = []; st2.style.color = '';
         (function next() {
-          if (i >= list.length) { st2.style.color = errs.length ? '#fca5a5' : ''; st2.textContent = errs.join(' · '); call('/admin/api/tasks/' + t.id).then(function (k) { if (k.ok) { files = k.files || []; drawFiles(); o.querySelector('#tk-log').innerHTML = logHtml(k.log); } }); load(); return; }
+          if (i >= list.length) { st2.style.color = errs.length ? '#fca5a5' : ''; st2.textContent = errs.join(' · '); call('/admin/api/tasks/' + t.id).then(function (k) { if (k.ok) { files = k.files || []; drawFiles(); o.querySelector('#tk-log').innerHTML = logHtml(k.log, k.files, t.id); } }); load(); return; }
           var cur = list[i++];
           if (cur.size > MAXF) { errs.push('„' + cur.name + '“ je větší než 15 MB'); return next(); }
           if (!cur.size) { errs.push('„' + cur.name + '“ je prázdný'); return next(); }
@@ -215,12 +221,30 @@
       };
       var del = o.querySelector('[data-del]');
       if (del) del.onclick = function () { if (!confirm('Opravdu smazat task „' + t.title + '“ i s historií?')) return; call('/admin/api/tasks/' + t.id + '/delete', {}).then(function (r) { if (!r.ok) { alert(r.error || 'Chyba'); return; } closeModal(); load(); }); };
+      // Přílohy ke komentáři: 📎, přetažení na pole komentáře nebo Ctrl+V v komentáři
+      var CF = [], cmw = o.querySelector('#tk-cmw');
+      var drawCF = function () { o.querySelector('#tk-cmp').innerHTML = CF.map(function (x, i) { return '<span>' + fico(x.type) + ' ' + esc(x.name) + ' <em class="mut">' + fsz(x.size) + '</em><button type="button" data-cf="' + i + '" title="Odebrat">✕</button></span>'; }).join(''); };
+      var addCF = function (list) { [].slice.call(list || []).forEach(function (x) { if (!x.size) return; if (x.size > MAXF) { alert('„' + x.name + '“ je větší než 15 MB.'); return; } CF.push(x); }); drawCF(); };
+      o.querySelector('#tk-cmf').onchange = function () { addCF(this.files); this.value = ''; };
+      o.querySelector('#tk-cmp').onclick = function (e) { var b = e.target.closest('[data-cf]'); if (b) { CF.splice(+b.getAttribute('data-cf'), 1); drawCF(); } };
+      ['dragenter', 'dragover'].forEach(function (ev) { cmw.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); cmw.classList.add('over'); }); });
+      ['dragleave', 'drop'].forEach(function (ev) { cmw.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); cmw.classList.remove('over'); }); });
+      cmw.addEventListener('drop', function (e) { addCF(e.dataTransfer && e.dataTransfer.files); });
+      o.querySelector('#tk-cm').addEventListener('paste', function (e) { var fs = []; [].forEach.call((e.clipboardData && e.clipboardData.items) || [], function (it) { if (it.kind === 'file') { var f = it.getAsFile(); if (f) { if (!f.name || f.name === 'image.png') { try { f = new File([f], 'snimek-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.png', { type: f.type }); } catch (x) { /* ponechat */ } } fs.push(f); } } }); if (fs.length) { e.preventDefault(); addCF(fs); } });
       o.querySelector('#tk-cmb').onclick = function () {
-        var ta = o.querySelector('#tk-cm'), text = ta.value.trim(); if (!text) return;
-        call('/admin/api/tasks/' + t.id + '/comment', { text: text }).then(function (r) {
-          if (!r.ok) { alert(r.error || 'Chyba'); return; }
-          ta.value = ''; call('/admin/api/tasks/' + t.id).then(function (k) { if (k.ok) o.querySelector('#tk-log').innerHTML = logHtml(k.log); }); load();
-        });
+        var ta = o.querySelector('#tk-cm'), text = ta.value.trim(), btn = this; if (!text && !CF.length) return;
+        btn.disabled = true; var ids = [], errs = [], i = 0;
+        (function next() {
+          if (i < CF.length) { var cur = CF[i++]; btn.textContent = 'Nahrávám ' + i + '/' + CF.length + '…'; upload(t.id, cur, true).then(function (r) { if (r.ok && r.file) ids.push(r.file.id); else errs.push(cur.name + ': ' + (r.error || 'chyba')); next(); }); return; }
+          btn.textContent = 'Přidat';
+          if (!text && !ids.length) { btn.disabled = false; alert(errs.join('\n') || 'Nic k odeslání'); return; }
+          call('/admin/api/tasks/' + t.id + '/comment', { text: text, files: ids }).then(function (r) {
+            btn.disabled = false;
+            if (!r.ok) { alert(r.error || 'Chyba'); return; }
+            ta.value = ''; CF = []; drawCF(); if (errs.length) alert('Některé přílohy se nenahrály:\n' + errs.join('\n'));
+            call('/admin/api/tasks/' + t.id).then(function (k) { if (k.ok) { files = k.files || []; drawFiles(); o.querySelector('#tk-log').innerHTML = logHtml(k.log, k.files, t.id); } }); load();
+          });
+        })();
       };
     });
   }

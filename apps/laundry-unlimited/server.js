@@ -153,6 +153,7 @@ async function initDb() {
   // Region: město u leadu; tasky můžou patřit k leadu a mají zemi + město (regionální filtr ve 2 úrovních)
   await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS city TEXT');
   await q('ALTER TABLE lu_tasks ADD COLUMN IF NOT EXISTS lead_id INT');
+  await q('ALTER TABLE lu_task_log ADD COLUMN IF NOT EXISTS file_ids JSONB'); // přílohy u komentáře
   await q('ALTER TABLE lu_tasks ADD COLUMN IF NOT EXISTS country TEXT');
   await q('ALTER TABLE lu_tasks ADD COLUMN IF NOT EXISTS city TEXT');
 }
@@ -1138,10 +1139,16 @@ app.post('/admin/api/tasks/:id(\\d+)', requireAdmin, express.json({ limit: '40kb
 });
 app.post('/admin/api/tasks/:id(\\d+)/comment', requireAdmin, express.json({ limit: '20kb' }), async (req, res) => {
   try {
-    const me = taskMe(req), text = String((req.body || {}).text || '').trim().slice(0, 5000); if (!text) return res.json({ ok: false, error: 'Napište komentář' });
+    const me = taskMe(req), b = req.body || {};
     const t = (await q('SELECT * FROM lu_tasks WHERE id=$1', [req.params.id])).rows[0]; if (!t) return res.json({ ok: false, error: 'Úkol nenalezen' });
+    const want = (Array.isArray(b.files) ? b.files : []).map((x) => parseInt(x, 10)).filter((x) => x > 0).slice(0, 20);
+    const fl = want.length ? (await q('SELECT id, name FROM lu_task_files WHERE task_id=$1 AND id = ANY($2::int[])', [t.id, want])).rows : [];
+    let text = String(b.text || '').trim().slice(0, 5000);
+    if (!text && !fl.length) return res.json({ ok: false, error: 'Napište komentář nebo přiložte soubor' });
+    if (!text) text = '📎 ' + fl.map((f) => f.name).join(', ');
     res.locals.audit = { id: t.id, label: '#' + t.id + ' ' + t.title, summary: 'Komentář: ' + text.slice(0, 300) };
-    await taskLog(t.id, 'comment', me, text); await q('UPDATE lu_tasks SET updated_at=now() WHERE id=$1', [t.id]);
+    await q('INSERT INTO lu_task_log (task_id, kind, author_key, author_name, text, file_ids) VALUES ($1,$2,$3,$4,$5,$6)', [t.id, 'comment', me.key, me.name, text, fl.length ? JSON.stringify(fl.map((f) => f.id)) : null]);
+    await q('UPDATE lu_tasks SET updated_at=now() WHERE id=$1', [t.id]);
     const people = await taskPeople(); const notified = new Set([me.key]);
     [t.assignee_key, t.creator_key].forEach((k) => { if (!k || notified.has(k)) return; notified.add(k); const p = people.find((x) => x.key === k) || { key: k, email: /@/.test(k) ? k : null, pid: /^pid:/.test(k) ? Number(k.slice(4)) : null }; taskNotify(p, '💬 ' + me.name + ' k úkolu: ' + t.title, text.slice(0, 200), t.id); });
     res.json({ ok: true });
@@ -1173,7 +1180,7 @@ app.post('/admin/api/tasks/:id(\\d+)/files', requireAdmin, express.raw({ type: (
     name = fileName(name); const mime = String(req.headers['content-type'] || 'application/octet-stream').split(';')[0].slice(0, 100);
     const f = (await q('INSERT INTO lu_task_files (task_id, name, mime, size, data, author_key, author_name) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, name, mime, size, author_name, created_at', [t.id, name, mime, buf.length, buf, me.key, me.name])).rows[0];
     await q('UPDATE lu_tasks SET updated_at=now() WHERE id=$1', [t.id]);
-    taskLog(t.id, 'change', me, 'Přiložil soubor ' + name + ' (' + fmtSize(buf.length) + ')');
+    if (!req.query.silent) taskLog(t.id, 'change', me, 'Přiložil soubor ' + name + ' (' + fmtSize(buf.length) + ')'); // ?silent=1 = příloha komentáře (zapíše se s komentářem)
     res.locals.audit = { id: t.id, label: '#' + t.id + ' ' + t.title, summary: 'Přiložen soubor „' + name + '“ (' + fmtSize(buf.length) + ')' };
     res.json({ ok: true, file: f });
   } catch (e) { console.warn('[lu] task file:', e.message); res.json({ ok: false, error: 'Soubor se nepodařilo uložit' }); }
@@ -1227,7 +1234,7 @@ input[type=date]{color-scheme:dark;cursor:pointer}.dq{display:flex;flex-wrap:wra
 .mbox textarea{min-height:110px;resize:vertical}.mact{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:18px;flex-wrap:wrap}.mer{color:#fca5a5;font-size:13px;margin-top:8px}
 .lg{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}.lg h4{margin:0 0 10px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#8eeaff}
 .li{padding:9px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#07111f}.li .h{font-size:12px;color:var(--mut)}.li .h b{color:#dbe7ff}.li.sys{background:transparent;border-style:dashed;font-size:13px;color:var(--mut)}.li .t{white-space:pre-wrap;margin-top:3px}
-.cm{display:flex;gap:8px;margin-top:10px;align-items:flex-end}.cm textarea{min-height:60px}`;
+.cm{display:flex;gap:8px;margin-top:10px;align-items:flex-end}.cm textarea{min-height:60px}.cm .cmb{display:flex;flex-direction:column;gap:6px}.cm .cmb label{margin:0;text-align:center;cursor:pointer;font-size:18px;border:1px solid var(--line);border-radius:9px;padding:5px 10px;text-transform:none;letter-spacing:0;color:var(--text)}.cm .cmb label:hover{border-color:var(--cy)}.cm .cmb input{display:none}.cm.over textarea{border-color:var(--cy)}.cmp{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.cmp span{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:#07111f}.cmp span button{background:none;border:0;color:var(--mut);cursor:pointer;width:auto;padding:0}.lif{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.lif a{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;border:1px solid var(--line);border-radius:10px;padding:4px 9px;text-decoration:none;color:var(--text);background:#0b1630}.lif a:hover{border-color:var(--cy)}.lif img{max-height:70px;max-width:120px;border-radius:6px;display:block}`;
 // ── Modelace business modelu: plátno s myšlenkovou mapou ────────────────────
 let MODEL_JS = null;
 // ── Rozdělení financí ──
