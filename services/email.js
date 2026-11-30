@@ -111,7 +111,7 @@ function renderEmailHtml({ title, body, link, linkLabel = 'Otevřít v HolyOS', 
   }
   const pixelImg = trackingPixel ? `<img src="${escapeHtml(trackingPixel)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;overflow:hidden;">` : '';
   const appUrl = process.env.APP_URL || '';
-  const fullLink = link && link.startsWith('http') ? link : (appUrl ? appUrl.replace(/\/$/, '') + link : link);
+  const fullLink = noLink ? '' : (link && link.startsWith('http') ? link : (appUrl ? appUrl.replace(/\/$/, '') + link : link));
 
   // Blok s letákem/prospektem (obrázek). Volitelně proklikne na odkaz (portál).
   // borderColor se liší dle brandu, ať sedí do grafiky.
@@ -194,7 +194,7 @@ function renderEmailHtml({ title, body, link, linkLabel = 'Otevřít v HolyOS', 
   // ── Best Series 2.0 brand: tmavý design jako web (www.bestseries2.cz) – tmavé pozadí, modro-fialové přechody,
   //    štítek BEST SERIES 2.0, bílý titulek, gradientové tlačítko. Platí pro všechny e-maily odesílané z BS2.
   if (brand === 'bs2') {
-    const bLink = link && link.startsWith('http') ? link : null;
+    const bLink = noLink ? null : (link && link.startsWith('http') ? link : null);
     const bodyHtml = body ? escapeHtml(body).replace(/\n/g, '<br>') : '';
     return `<!DOCTYPE html>
 <html lang="cs"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head>
@@ -320,7 +320,7 @@ function renderEmailHtml({ title, body, link, linkLabel = 'Otevřít v HolyOS', 
     // rawHtml = hotový (důvěryhodný) HTML obsah sestavený serverem → neescapuje se.
     const bodyHtml = rawHtml ? String(rawHtml) : (body ? escapeHtml(body).replace(/\n/g, '<br>') : '');
     const subtitle = brand === 'vybery' ? 'Výběry' : '';
-    const bLink = link && link.startsWith('http') ? link : (appUrl ? appUrl.replace(/\/$/, '') + (link || '') : link);
+    const bLink = noLink ? '' : (link && link.startsWith('http') ? link : (appUrl ? appUrl.replace(/\/$/, '') + (link || '') : link)); // noLink = bez tlačítka a odkazu (zákaznické e-maily)
     return `<!DOCTYPE html>
 <html lang="cs"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head>
 <body style="margin:0;padding:0;background:#08080a;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#e9e9ec;">
