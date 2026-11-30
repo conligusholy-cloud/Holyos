@@ -39,4 +39,25 @@ function buildKoefWorkbook(curve, p) {
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Koeficient K');
   return wb;
 }
-module.exports = { buildKoefWorkbook };
+
+// Jen základní tabulka: ø, základní %, původní roční % pro k = 1–8 (bez V a bez výplaty), vzorce se stropem
+function buildKoefBaseWorkbook(mx) {
+  const XLSX2 = XLSX, ws = {};
+  const str = (v) => ({ t: 's', v }), num = (v, z) => ({ t: 'n', v, z }), fx = (f, z) => ({ t: 'n', f, z });
+  ws['A1'] = str('Tabulka koeficientu k: roční % z podpory (původní, V = 1)');
+  ws['A2'] = str('Roční % = k × základní %, nejvýše strop v poli B3. Základní % = ø zaokrouhlené dolů na 0,1 (do ø 2,0 včetně 0).');
+  ws['A3'] = str('Maximální roční % (strop)'); ws['B3'] = num(mx, '0.00');
+  ws['A5'] = str('ø'); ws['B5'] = str('Základní %');
+  for (let k = 1; k <= 8; k++) ws[XLSX2.utils.encode_cell({ r: 4, c: 1 + k })] = num(k, '"k = "0');
+  for (let i = 0; i < 91; i++) {
+    const R = 6 + i;
+    ws['A' + R] = num(Math.round((1 + i / 10) * 10) / 10, '0.0');
+    ws['B' + R] = fx(`IF(A${R}<=2,0,MIN(18.6,ROUNDDOWN(A${R},1)))`, '0.0');
+    for (let k = 1; k <= 8; k++) { const c = XLSX2.utils.encode_col(1 + k); ws[c + R] = fx(`MIN(${c}$5*$B${R},$B$3)`, '0.00'); }
+  }
+  ws['!ref'] = 'A1:J96';
+  ws['!cols'] = [{ wch: 10 }, { wch: 12 }].concat(Array(8).fill({ wch: 10 }));
+  const wb = XLSX2.utils.book_new(); XLSX2.utils.book_append_sheet(wb, ws, 'Koeficient k');
+  return wb;
+}
+module.exports = { buildKoefWorkbook, buildKoefBaseWorkbook };

@@ -2353,6 +2353,15 @@ async function koefCurve() {
   for (let i = 0; i < 91; i++) { const a = Math.round((1 + i / 10) * 10) / 10; let sum = 0; us.forEach((u) => { const pp = V.provizeVyplaty(u, { period: '2026-01', avgVisits: a }); if (pp && pp.total != null && isFinite(pp.total)) sum += pp.total; }); curve.push({ a, S: Math.round(sum) }); }
   return { curve, nUsers: us.length };
 }
+app.get('/admin/koeficient-k-zaklad.xlsx', requireAdmin, wrap(async (req, res) => {
+  const { buildKoefBaseWorkbook } = require('./koef-xlsx');
+  const XLSX = require('xlsx');
+  const mx = Number(String(req.query.mx || '48').replace(',', '.')); 
+  const wb = buildKoefBaseWorkbook(isFinite(mx) && mx > 0 ? mx : 48);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="koeficient-k-zaklad-${new Date().toISOString().slice(0, 10)}.xlsx"`);
+  res.send(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+}));
 app.get('/admin/koeficient-k.xlsx', requireAdmin, wrap(async (req, res) => {
   const { buildKoefWorkbook } = require('./koef-xlsx');
   const XLSX = require('xlsx');
