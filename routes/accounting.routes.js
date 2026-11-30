@@ -406,6 +406,46 @@ const invoiceCreateSchema = z.object({
 });
 
 // POST /api/accounting/invoices — vytvoření nové faktury (ručně)
+// POST /api/accounting/invoices/preview — živý náhled rozpracované faktury (HTML stejnou šablonou jako PDF, nic se neukládá)
+router.post('/invoices/preview', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const our = await getOurCompany();
+    const cid = parseInt(b.company_id, 10);
+    let company = cid ? await prisma.company.findUnique({ where: { id: cid } }).catch(() => null) : null;
+    const consId = b.consignee_id !== undefined ? (parseInt(b.consignee_id, 10) || null) : (company ? company.consignee_id : null);
+    if (company) { company = Object.assign({}, company); company.consignee = consId ? await prisma.company.findUnique({ where: { id: consId } }).catch(() => null) : null; }
+    const items = (Array.isArray(b.items) ? b.items : []).slice(0, 300).map((it, idx) => {
+      const q = Number(it.quantity) || 0, up = Number(it.unit_price) || 0, vr = Number(it.vat_rate) || 0;
+      return Object.assign({ line_order: idx + 1, description: String(it.description || '—').slice(0, 500), quantity: q, unit: it.unit || 'ks', unit_price: up, vat_rate: vr }, calcItemAmounts(q, up, vr));
+    });
+    const sum = (k) => items.reduce((s, i) => s + Number(i[k] || 0), 0);
+    const dt = (v) => { const d = v ? new Date(v) : null; return d && !isNaN(d) ? d : null; };
+    const type = String(b.type || 'issued');
+    const inv = {
+      invoice_number: String(b.invoice_number || b.preview_number || 'NÁHLED').slice(0, 40), type, direction: directionFromType(type),
+      company: company || { name: '— vyberte firmu —' }, items, currency: b.currency || 'CZK',
+      subtotal: sum('subtotal'), vat_amount: sum('vat_amount'), total: sum('total'),
+      vat_regime: b.vat_regime || 'standard', language: b.language === 'en' ? 'en' : 'cs',
+      external_number: b.external_number || null, variable_symbol: b.variable_symbol || null,
+      date_issued: dt(b.date_issued) || new Date(), date_taxable: dt(b.date_taxable), date_due: dt(b.date_due),
+      payment_method: b.payment_method || 'bank_transfer', partner_bank_account: b.partner_bank_account || null,
+      partner_iban: b.partner_iban || null, partner_bic: b.partner_bic || null, note: b.note || null, tags: Array.isArray(b.tags) ? b.tags : [],
+    };
+    const P = require('../services/pdf/invoice-pdf');
+    const data = P.buildTemplateData(inv, our || {});
+    // QR platba jako obrázek přímo v HTML (náhled nesmí záviset na externí službě)
+    try {
+      const iban = inv.partner_iban || (inv.partner_bank_account ? P.czAccountToIban(inv.partner_bank_account) : null);
+      if (iban && ['CZK', 'EUR'].includes(inv.currency) && inv.total > 0) {
+        const spayd = P.buildSpaydString({ iban, amount: inv.total, currency: inv.currency, vs: inv.variable_symbol, message: (inv.language === 'en' ? 'Invoice ' : 'Faktura ') + inv.invoice_number });
+        if (spayd) data.qr_url = await require('qrcode').toDataURL(spayd, { margin: 1, width: 220 });
+      }
+    } catch (e) { /* bez QR */ }
+    res.json({ html: P.renderTemplate(P.loadTemplate(), data) });
+  } catch (err) { next(err); }
+});
+
 router.post('/invoices', async (req, res, next) => {
   try {
     const parsed = invoiceCreateSchema.safeParse(req.body);

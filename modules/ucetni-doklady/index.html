@@ -162,6 +162,16 @@
       body.review-on .modal, body.review-on .modal.wide { width: 96vw; max-width: 96vw; height: 47vh; max-height: 47vh; }
       #review-pane { top: auto; bottom: 1vh; left: 2vw; right: 2vw; width: auto; height: 49vh; }
     }
+    /* Živý náhled vydávané faktury: formulář vlevo, náhled dokladu vpravo */
+    body.invpv-on .modal-overlay { justify-content: flex-start; align-items: flex-start; padding: 2vh 0 0 1vw; }
+    body.invpv-on .modal.wide { max-width: calc(54vw - 24px); width: calc(54vw - 24px); height: 96vh; max-height: 96vh; box-sizing: border-box; }
+    #invpv { position: fixed; top: 2vh; right: 1vw; width: calc(45vw - 12px); height: 96vh; box-sizing: border-box; z-index: 1001; background: #525659; border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; }
+    #invpv .ph { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 13px; }
+    #invpv .ph b { font-size: 14px; }
+    #invpv .pv { flex: 1; overflow: auto; padding: 14px; }
+    #invpv .pw { margin: 0 auto; box-shadow: 0 2px 12px rgba(0,0,0,.45); background: #fff; overflow: hidden; }
+    #invpv iframe { border: 0; display: block; background: #fff; transform-origin: 0 0; }
+    @media (max-width: 1200px) { body.invpv-on .modal-overlay { justify-content: center; padding: 1vh 0 0; } body.invpv-on .modal.wide { width: 96vw; max-width: 96vw; height: 50vh; max-height: 50vh; } #invpv { top: auto; bottom: 1vh; left: 2vw; right: 2vw; width: auto; height: 46vh; } }
     .modal h2 { margin-top: 0; }
     .modal-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
     .modal-row label { color: var(--text2); font-size: 0.88em; }
@@ -1917,7 +1927,55 @@
       openDetail(id);
     };
 
+    // ── Živý náhled faktury v okně Nová / Upravit fakturu ──
+    let _pvTimer = null, _pvSeq = 0;
+    function closeInvoicePreview() { const p = document.getElementById('invpv'); if (p) p.remove(); document.body.classList.remove('invpv-on'); clearTimeout(_pvTimer); }
+    function pvWanted() { try { return localStorage.getItem('invpv') !== '0'; } catch (e) { return true; } }
+    function setupInvoicePreview() {
+      closeInvoicePreview();
+      if (document.getElementById('review-pane')) return; // u kontroly přijaté faktury je vpravo originál
+      const root = document.getElementById('modal-root'); const h2 = root.querySelector('h2'); if (!h2) return;
+      if (!root.querySelector('#invpv-btn')) {
+        const b = document.createElement('button'); b.type = 'button'; b.id = 'invpv-btn'; b.className = 'btn btn-secondary btn-sm'; b.style.marginLeft = '12px'; b.style.verticalAlign = 'middle';
+        b.onclick = function () { const on = !document.getElementById('invpv'); try { localStorage.setItem('invpv', on ? '1' : '0'); } catch (e) {} if (on) openInvoicePreview(); else closeInvoicePreview(); b.textContent = on ? '👁 Skrýt náhled' : '👁 Náhled faktury'; };
+        b.textContent = pvWanted() ? '👁 Skrýt náhled' : '👁 Náhled faktury';
+        h2.appendChild(b);
+        root.addEventListener('input', schedulePreview); root.addEventListener('change', schedulePreview); root.addEventListener('click', function (e) { if (e.target.closest('button') && !e.target.closest('#invpv-btn')) schedulePreview(); });
+      }
+      if (pvWanted()) openInvoicePreview();
+    }
+    function openInvoicePreview() {
+      if (document.getElementById('invpv')) return;
+      const p = document.createElement('div'); p.id = 'invpv';
+      p.innerHTML = '<div class="ph"><span><b>Náhled faktury</b> <span id="invpv-st" style="color:var(--text2)"></span></span><span style="color:var(--text2)">takto bude vypadat PDF</span></div><div class="pv"><div class="pw"><iframe id="invpv-f" title="Náhled faktury"></iframe></div></div>';
+      document.body.appendChild(p); document.body.classList.add('invpv-on');
+      window.addEventListener('resize', fitPreview);
+      schedulePreview(0);
+    }
+    function fitPreview() {
+      const p = document.getElementById('invpv'), f = document.getElementById('invpv-f'); if (!p || !f) return;
+      const W = 794, avail = p.querySelector('.pv').clientWidth - 28, sc = Math.min(1, avail / W);
+      let H = 1123; try { H = Math.max(1123, f.contentDocument.documentElement.scrollHeight); } catch (e) {}
+      f.style.width = W + 'px'; f.style.height = H + 'px'; f.style.transform = 'scale(' + sc + ')';
+      const w = p.querySelector('.pw'); w.style.width = (W * sc) + 'px'; w.style.height = (H * sc) + 'px';
+    }
+    function schedulePreview(delay) { if (!document.getElementById('invpv')) return; clearTimeout(_pvTimer); _pvTimer = setTimeout(renderInvoicePreview, delay == null ? 600 : delay); }
+    async function renderInvoicePreview() {
+      const f = document.getElementById('invpv-f'); if (!f || !document.getElementById('c-type')) return;
+      const st = document.getElementById('invpv-st'); const seq = ++_pvSeq; if (st) st.textContent = '· aktualizuji…';
+      const body = buildCreateBody(document.getElementById('c-type').value, parseInt(document.getElementById('c-company').value, 10) || null);
+      body.preview_number = (document.getElementById('c-docnum-input')?.value || document.getElementById('c-docnum')?.textContent || '').trim();
+      const cons = document.getElementById('c-consignee'); if (cons) body.consignee_id = cons.value || null;
+      body.items = body.items.length ? body.items : [];
+      const r = await api('POST', '/api/accounting/invoices/preview', body);
+      if (seq !== _pvSeq) return;
+      if (r.status !== 200 || !r.data || !r.data.html) { if (st) st.textContent = '· náhled se nepodařil (' + ((r.data && r.data.error) || r.status) + ')'; return; }
+      f.onload = function () { fitPreview(); setTimeout(fitPreview, 300); };
+      f.srcdoc = r.data.html; if (st) st.textContent = '';
+    }
+
     window.closeModal = function() {
+      closeInvoicePreview();
       // Náhled originálu nechá otevřený jen při přepnutí detail ↔ Upravit (window._keepReview)
       if (!window._keepReview) closeReviewPane();
       document.getElementById('modal-root').innerHTML = '';
@@ -3151,6 +3209,7 @@
         autoPickBankAccount();
         loadCreateDocNumber();
       }
+      setupInvoicePreview();
     };
 
     window.editInvoice = async function(id) {
@@ -3161,65 +3220,71 @@
       try { await openCreateModal(r.data.type, r.data); } finally { window._keepReview = false; }
     };
 
+    // Sestaví data faktury z formuláře (uložení i živý náhled)
+    function buildCreateBody(type, company_id) {
+        const items = window.cState.items
+          .filter(it => it.description && Number(it.quantity) !== 0)
+          .map(it => {
+            const c = calcRow(it, window.cState.pricesWithVat);
+            return {
+              description: it.description,
+              quantity: Number(it.quantity),
+              unit: it.unit || 'ks',
+              unit_price: c.unit_netto, // backend vždy očekává cenu bez DPH
+              vat_rate: Number(it.vat_rate),
+              note: it.note || null,
+              ...(it._x || {}),
+            };
+          });
+
+
+        const isService = document.getElementById('c-is-service')?.checked === true;
+        const body = {
+          type, company_id,
+          currency: window.cState.currency,
+          language: document.getElementById('c-language')?.value || 'cs',
+          ...(() => {
+            const row = document.getElementById('c-bank-row');
+            if (!row || row.style.display === 'none') return {};
+            const a = (window.cState.bankAccounts || []).find(x => String(x.id) === document.getElementById('c-bank-account').value);
+            const rucne = (document.getElementById('c-bank-manual')?.value || '').trim();
+            // Na faktuře je vždy to, co je v ručním poli. IBAN/BIC bereme z vybraného
+            // účtu jen tehdy, když ruční číslo opravdu patří k němu.
+            if (rucne) {
+              const sedi = !!a && (a.account_number + '/' + a.bank_code) === rucne;
+              return { partner_bank_account: rucne, partner_iban: sedi ? (a.iban || null) : null, partner_bic: sedi ? (a.bic || null) : null };
+            }
+            return a ? { partner_bank_account: a.account_number + '/' + a.bank_code, partner_iban: a.iban || null, partner_bic: a.bic || null }
+                     : { partner_bank_account: null, partner_iban: null, partner_bic: null };
+          })(),
+          invoice_number: (() => { const v = (document.getElementById('c-docnum-input')?.value || '').trim(); const auto = (document.getElementById('c-docnum')?.textContent || '').trim(); return v && v !== auto ? v : undefined; })(),
+          vat_regime: document.getElementById('c-vat-regime')?.value || 'standard',
+          external_number: document.getElementById('c-external').value || null,
+          variable_symbol: document.getElementById('c-vs').value || null,
+          date_issued: document.getElementById('c-issued').value,
+          date_taxable: document.getElementById('c-taxable').value || null,
+          date_due: document.getElementById('c-due').value,
+          payment_method: document.getElementById('c-payment-method')?.value || 'bank_transfer',
+          note: document.getElementById('c-note').value || null,
+          source: 'manual',
+          // Zachovat ostatní štítky upravovaného dokladu (např. ocr_checked), přepínač řídí jen `service`
+          tags: (() => {
+            const eid = window.cState && window.cState.editId;
+            const prev = (eid && window._detailInv && window._detailInv.id === Number(eid) &&Array.isArray(window._detailInv.tags)) ? window._detailInv.tags : [];
+            const rest = prev.filter(t => t !== 'service' && t !== 'sluzba');
+            return isService ? rest.concat('service') : rest;
+          })(),
+          items,
+        };
+        return body;
+    }
     window.submitCreate = async function() {
       const type = document.getElementById('c-type').value;
       const company_id = parseInt(document.getElementById('c-company').value, 10);
       if (!company_id) return alert('Vyber firmu');
-      const items = window.cState.items
-        .filter(it => it.description && Number(it.quantity) !== 0)
-        .map(it => {
-          const c = calcRow(it, window.cState.pricesWithVat);
-          return {
-            description: it.description,
-            quantity: Number(it.quantity),
-            unit: it.unit || 'ks',
-            unit_price: c.unit_netto, // backend vždy očekává cenu bez DPH
-            vat_rate: Number(it.vat_rate),
-            note: it.note || null,
-            ...(it._x || {}),
-          };
-        });
-
+      const body = buildCreateBody(type, company_id);
+      const items = body.items;
       if (items.length === 0) return alert('Přidej aspoň jednu položku s popisem a množstvím.');
-
-      const isService = document.getElementById('c-is-service')?.checked === true;
-      const body = {
-        type, company_id,
-        currency: window.cState.currency,
-        language: document.getElementById('c-language')?.value || 'cs',
-        ...(() => {
-          const row = document.getElementById('c-bank-row');
-          if (!row || row.style.display === 'none') return {};
-          const a = (window.cState.bankAccounts || []).find(x => String(x.id) === document.getElementById('c-bank-account').value);
-          const rucne = (document.getElementById('c-bank-manual')?.value || '').trim();
-          // Na faktuře je vždy to, co je v ručním poli. IBAN/BIC bereme z vybraného
-          // účtu jen tehdy, když ruční číslo opravdu patří k němu.
-          if (rucne) {
-            const sedi = !!a && (a.account_number + '/' + a.bank_code) === rucne;
-            return { partner_bank_account: rucne, partner_iban: sedi ? (a.iban || null) : null, partner_bic: sedi ? (a.bic || null) : null };
-          }
-          return a ? { partner_bank_account: a.account_number + '/' + a.bank_code, partner_iban: a.iban || null, partner_bic: a.bic || null }
-                   : { partner_bank_account: null, partner_iban: null, partner_bic: null };
-        })(),
-        invoice_number: (() => { const v = (document.getElementById('c-docnum-input')?.value || '').trim(); const auto = (document.getElementById('c-docnum')?.textContent || '').trim(); return v && v !== auto ? v : undefined; })(),
-        vat_regime: document.getElementById('c-vat-regime')?.value || 'standard',
-        external_number: document.getElementById('c-external').value || null,
-        variable_symbol: document.getElementById('c-vs').value || null,
-        date_issued: document.getElementById('c-issued').value,
-        date_taxable: document.getElementById('c-taxable').value || null,
-        date_due: document.getElementById('c-due').value,
-        payment_method: document.getElementById('c-payment-method')?.value || 'bank_transfer',
-        note: document.getElementById('c-note').value || null,
-        source: 'manual',
-        // Zachovat ostatní štítky upravovaného dokladu (např. ocr_checked), přepínač řídí jen `service`
-        tags: (() => {
-          const eid = window.cState && window.cState.editId;
-          const prev = (eid && window._detailInv && window._detailInv.id === Number(eid) &&Array.isArray(window._detailInv.tags)) ? window._detailInv.tags : [];
-          const rest = prev.filter(t => t !== 'service' && t !== 'sluzba');
-          return isService ? rest.concat('service') : rest;
-        })(),
-        items,
-      };
       // Příjemce je vlastnost firmy (PDF ho bere z ní) — ulož, pokud se změnil
       const co = (window.cState.companies || []).find(x => x.id === company_id);
       const newCons = parseInt(document.getElementById('c-consignee')?.value, 10) || null;
