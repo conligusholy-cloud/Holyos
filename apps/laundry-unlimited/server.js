@@ -152,6 +152,9 @@ async function initDb() {
   await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS created_by TEXT');
   // Region: město u leadu; tasky můžou patřit k leadu a mají zemi + město (regionální filtr ve 2 úrovních)
   await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS city TEXT');
+  // Follow-up: datum dalšího kontaktu + detail, s čím se vrátíme do diskuse
+  await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS followup_at DATE');
+  await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS followup_note TEXT');
   await q('ALTER TABLE lu_tasks ADD COLUMN IF NOT EXISTS lead_id INT');
   await q('ALTER TABLE lu_task_log ADD COLUMN IF NOT EXISTS file_ids JSONB'); // přílohy u komentáře
   await q('ALTER TABLE lu_tasks ADD COLUMN IF NOT EXISTS country TEXT');
@@ -852,17 +855,18 @@ const stColor = { new: '#22d3ee', contacted: '#60a5fa', talks: '#f59e0b', won: '
 const fmtDt = (d) => d ? new Date(d).toLocaleString('cs-CZ', { timeZone: 'Europe/Prague', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 
 app.get('/admin', requireAdmin, async (req, res) => {
-  const rows = (await q('SELECT * FROM inquiries ORDER BY created_at DESC LIMIT 3000')).rows;
+  const rows = (await q("SELECT *, to_char(followup_at,'YYYY-MM-DD') AS fu_s FROM inquiries ORDER BY created_at DESC LIMIT 3000")).rows;
   const ans = (a) => a ? QSEC.en.map((sec) => { const rows = sec.f.filter((f) => Array.isArray(f) && a[f[0]]).map((f) => `<div><span class="k">${esc(f[2])}</span> ${esc(a[f[0]])}</div>`).join(''); return rows ? `<div class="k" style="margin-top:8px"><b>${esc(sec.h)}</b></div>${rows}` : ''; }).join('') || '<div class="mut">Dotazník je prázdný.</div>' : '<div class="mut">Dotazník zatím nevyplněn.</div>';
   const det = (r) => `<div class="det"><div class="g"><div><div class="k">E-mail</div>${r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : '—'}</div><div><div class="k">Telefon</div>${r.phone ? `<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>` : '—'}</div></div>
 <div class="ans">${ans(r.answers)}</div>${r.utm && Object.keys(r.utm).length ? `<div class="mut small">Zdroj: ${esc(JSON.stringify(r.utm))}</div>` : ''}
 <div class="act"><div class="rgrow"><label><span class="k">Země</span><input class="rg-country" list="dl-cty" maxlength="80" value="${esc(r.country || '')}" placeholder="Země"></label><label><span class="k">Město</span><input class="rg-city" list="dl-city" maxlength="80" value="${esc(r.city || '')}" placeholder="Město"></label><label><span class="k">Firma</span><input class="rg-company" maxlength="160" value="${esc(r.company || '')}" placeholder="Firma"></label></div>
+<div class="rgrow"><label style="flex:0 0 220px;min-width:180px"><span class="k">Datum dalšího kontaktu / follow-up</span><input type="date" class="rg-fu" value="${esc(r.fu_s || '')}"></label><label style="flex:1 1 320px"><span class="k">Detail follow-upu — s čím se vrátíme do diskuse</span><textarea class="rg-fun" rows="2" maxlength="2000" placeholder="Co slíbit, na co navázat, jaký argument / nabídku přinést…">${esc(r.followup_note || '')}</textarea></label></div>
 <select data-id="${r.id}" class="st">${STATUSES.map((x) => `<option value="${x[0]}"${x[0] === r.status ? ' selected' : ''}>${x[1]}</option>`).join('')}</select>
 <input class="note" data-id="${r.id}" placeholder="Poznámka…" value="${esc(r.note || '')}"><button class="btn sm save" data-id="${r.id}">Uložit</button><button class="btn sm ghost del" data-id="${r.id}" title="Smazat poptávku">Smazat</button><span class="msg"></span>
 <div class="portal" style="flex-basis:100%"><div class="k" style="margin-bottom:6px">Partnerský portál</div><label><input type="checkbox" class="pacc"${r.portal_access ? ' checked' : ''}> <b>Má přístup do portálu</b></label>
 <div style="margin-top:4px"><span class="mut small">Co v portálu uvidí:</span><br>${SEKCE.map((x) => `<label><input type="checkbox" class="psec" value="${x.k}"${(r.portal_sections || []).includes(x.k) ? ' checked' : ''}> ${x.ico} ${esc(x.cs)}</label>`).join('')}</div>
 <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sm ghost plink" data-id="${r.id}" type="button">✉ Poslat přihlašovací odkaz</button><span class="mut small">${r.portal_login_at ? 'Naposledy přihlášen ' + fmtDt(r.portal_login_at) : 'Zatím se nepřihlásil'}${r.portal_link_at ? ' · odkaz poslán ' + fmtDt(r.portal_link_at) : ''}</span></div></div></div></div>`;
-  const L = rows.map((r) => ({ id: r.id, name: r.name, company: r.company || '', note: r.note || '', country: r.country || '', city: r.city || '', status: r.status, st: stLabel(r.status), col: stColor[r.status] || '#64748b', src: r.source === 'akvizice' ? 'akvizice' : 'web', by: r.created_by || '', lang: String(r.lang || '').toUpperCase(), at: r.created_at, q: !!r.answers, det: det(r) }));
+  const L = rows.map((r) => ({ id: r.id, name: r.name, company: r.company || '', note: r.note || '', country: r.country || '', city: r.city || '', status: r.status, st: stLabel(r.status), col: stColor[r.status] || '#64748b', src: r.source === 'akvizice' ? 'akvizice' : 'web', by: r.created_by || '', lang: String(r.lang || '').toUpperCase(), at: r.created_at, q: !!r.answers, fu: r.fu_s || '', fun: r.followup_note || '', det: det(r) }));
   const uniq = (a) => Array.from(new Set(a.filter(Boolean))).sort((x, y) => x.localeCompare(y, 'cs'));
   const dl = (id, a) => `<datalist id="${id}">${uniq(a).map((x) => `<option value="${esc(x)}">`).join('')}</datalist>`;
   res.set('Cache-Control', 'no-store').send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Laundry Unlimited — administrace</title>
@@ -875,20 +879,23 @@ ${BAR_CSS}.portal{margin-top:14px;padding:12px 14px;border:1px dashed rgba(34,23
 </style></head><body>${topBar({ mode: 'admin', active: 'leady' })}<div class="adm">
 <div class="tkh"><h3 style="margin:0">Leady <span class="mut" style="font-weight:400">— poptávky z webu a vlastní akvizice</span></h3><button class="btn sm" id="nl-btn" type="button">＋ Nový lead</button><span class="sp"></span><a class="btn sm ghost" href="/admin/export.csv"><span>⬇ CSV</span></a></div>
 <p class="mut" style="margin:2px 0 12px">Filtry a řazení jsou v hlavičce tabulky (země → město = regionální filtr). Klik na řádek otevře detail.</p>
-<div class="tkw"><table id="ld" class="tkt"><thead><tr><th>Lead</th><th>Země</th><th>Město</th><th>Stav</th><th>Zdroj</th><th>Jazyk</th><th>Vytvořeno</th><th></th></tr></thead><tbody></tbody></table></div></div>
+<div class="tkw"><table id="ld" class="tkt"><thead><tr><th>Lead</th><th>Země</th><th>Město</th><th>Stav</th><th>Zdroj</th><th>Jazyk</th><th>Follow-up</th><th>Vytvořeno</th><th></th></tr></thead><tbody></tbody></table></div></div>
 ${dl('dl-cty', rows.map((r) => r.country))}${dl('dl-city', rows.map((r) => r.city))}
 <script>window.__LEADS=${JSON.stringify(L).replace(/</g, '\\u003c')};</script>
 <script src="/admin/column-filters.js"></script>
 <script>
 (function(){var L=window.__LEADS||[],OPEN={};var e=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 var fdt=function(v){return v?new Date(v).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'}):''};
-function row(l){return '<tr class="lr'+(OPEN[l.id]?' open':'')+'" data-lid="'+l.id+'"><td><span class="dot" style="background:'+l.col+'"></span><b>'+e(l.name)+'</b>'+(l.company||l.note?'<div class="ds">'+e([l.company,l.note].filter(Boolean).join(' · '))+'</div>':'')+'</td><td>'+(e(l.country)||'<span class="mut">—</span>')+'</td><td>'+(e(l.city)||'<span class="mut">—</span>')+'</td><td><span class="chip" style="border-color:'+l.col+'">'+e(l.st)+'</span></td><td><span class="chip" title="'+(l.by?'zadal(a) '+e(l.by):'')+'">'+(l.src==='akvizice'?'🤝 akvizice':'🌐 web')+'</span></td><td class="mut">'+e(l.lang)+'</td><td class="mut">'+fdt(l.at)+'</td><td>'+(l.q?'<span class="chip ok">dotazník</span>':'')+'</td></tr>'+'<tr class="ldet" data-for="'+l.id+'"'+(OPEN[l.id]?'':' hidden')+'><td colspan="8">'+l.det+'</td></tr>'}
+var td0=(function(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)})();
+function fuCell(l){if(!l.fu)return '<span class="mut">—</span>';var p=l.fu.split('-'),t=Number(p[2])+'. '+Number(p[1])+'. '+p[0],col=l.fu<td0?'#fca5a5':(l.fu===td0?'#fcd34d':'inherit'),lab=l.fu<td0?' · po termínu':(l.fu===td0?' · dnes':'');return '<b style="color:'+col+'">'+t+'</b><span style="color:'+col+';font-size:12px">'+lab+'</span>'+(l.fun?'<div class="ds" title="'+e(l.fun)+'">'+e(l.fun.length>60?l.fun.slice(0,60)+'…':l.fun)+'</div>':'')}
+function row(l){return '<tr class="lr'+(OPEN[l.id]?' open':'')+'" data-lid="'+l.id+'"><td><span class="dot" style="background:'+l.col+'"></span><b>'+e(l.name)+'</b>'+(l.company||l.note?'<div class="ds">'+e([l.company,l.note].filter(Boolean).join(' · '))+'</div>':'')+'</td><td>'+(e(l.country)||'<span class="mut">—</span>')+'</td><td>'+(e(l.city)||'<span class="mut">—</span>')+'</td><td><span class="chip" style="border-color:'+l.col+'">'+e(l.st)+'</span></td><td><span class="chip" title="'+(l.by?'zadal(a) '+e(l.by):'')+'">'+(l.src==='akvizice'?'🤝 akvizice':'🌐 web')+'</span></td><td class="mut">'+e(l.lang)+'</td><td>'+fuCell(l)+'</td><td class="mut">'+fdt(l.at)+'</td><td>'+(l.q?'<span class="chip ok">dotazník</span>':'')+'</td></tr>'+'<tr class="ldet" data-for="'+l.id+'"'+(OPEN[l.id]?'':' hidden')+'><td colspan="9">'+l.det+'</td></tr>'}
 var cols=[{key:'name',label:'Lead',type:'text',ph:'Jméno, firma…',get:function(l){return l.name+' '+l.company+' '+l.note},sortGet:function(l){return l.name},enum:false},
 {key:'country',label:'Země',type:'text',get:function(l){return l.country||'(prázdné)'},enum:true},
 {key:'city',label:'Město',type:'text',get:function(l){return l.city||'(prázdné)'},enum:true},
 {key:'st',label:'Stav',type:'text',get:function(l){return l.st},enum:true},
 {key:'src',label:'Zdroj',type:'text',get:function(l){return l.src==='akvizice'?'Vlastní akvizice':'Online kampaň / web'},enum:true},
 {key:'lang',label:'Jazyk',type:'text',get:function(l){return l.lang},enum:true},
+{key:'fu',label:'Follow-up',type:'date',ph:'dd.mm.rrrr',get:function(l){return l.fu}},
 {key:'at',label:'Vytvořeno',type:'date',ph:'dd.mm.rrrr',get:function(l){return l.at}},null];
 var T=window.ColFilters&&window.ColFilters.table?window.ColFilters.table({table:'#ld',columns:cols,renderRow:row,noun:'leadů',emptyText:'Zatím žádné leady.'}):null;
 if(T)T.setRows(L);else document.querySelector('#ld tbody').innerHTML=L.map(row).join('');
@@ -900,7 +907,9 @@ document.querySelector('#ld').addEventListener('click',function(ev){var tr=ev.ta
 <div class="nlg"><div><label class="k">Jméno a příjmení *</label><input name="name" maxlength="120" required autocomplete="off"></div><div><label class="k">Firma</label><input name="company" maxlength="160" autocomplete="off"></div>
 <div><label class="k">E-mail</label><input name="email" type="email" maxlength="160" autocomplete="off"></div><div><label class="k">Telefon</label><input name="phone" maxlength="40" autocomplete="off"></div>
 <div><label class="k">Země</label><input name="country" maxlength="80" placeholder="např. Česko" autocomplete="off" list="dl-cty"></div><div><label class="k">Město</label><input name="city" maxlength="80" placeholder="např. Brno" autocomplete="off" list="dl-city"></div><div><label class="k">Jazyk komunikace</label><select name="lang"><option value="cs">Čeština</option><option value="en">English</option><option value="de">Deutsch</option><option value="pl">Polski</option><option value="sk">Slovenčina</option></select></div>
-<div><label class="k">Stav</label><select name="status">${STATUSES.map((x) => `<option value="${x[0]}"${x[0] === 'contacted' ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></div></div>
+<div><label class="k">Stav</label><select name="status">${STATUSES.map((x) => `<option value="${x[0]}"${x[0] === 'contacted' ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></div>
+<div><label class="k">Datum dalšího kontaktu / follow-up</label><input name="followup_at" type="date"></div></div>
+<label class="k" style="margin-top:10px;display:block">Detail follow-upu — s čím se vrátíme do diskuse</label><textarea name="followup_note" maxlength="2000" rows="2" placeholder="Co slíbit, na co navázat, jaký argument / nabídku přinést…"></textarea>
 <label class="k" style="margin-top:10px;display:block">Poznámka</label><textarea name="note" maxlength="2000" rows="3" placeholder="Kde jsme se potkali, co ho zajímá, další krok…"></textarea>
 <div class="mut small" style="margin-top:6px">Stačí jméno a e-mail nebo telefon.</div><div id="nl-err" style="color:#fca5a5;font-size:13px;margin-top:6px"></div>
 <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn sm" type="submit">Uložit lead</button></div></form></div></div>
@@ -914,14 +923,15 @@ async function call(url,body){const r=await fetch(url,{method:'POST',headers:{'c
 document.addEventListener('click',async e=>{const pl=e.target.closest('.plink');if(pl){const box=pl.closest('.act'),m=box.querySelector('.msg');if(!confirm('Poslat partnerovi e-mail s přihlašovacím odkazem do portálu? (Nejdřív ulož změny.)'))return;pl.disabled=true;const j=await call('/admin/api/inquiry/'+pl.dataset.id+'/portal-link',{});pl.disabled=false;m.textContent=j.ok?'Odkaz odeslán ✓':(j.error||'Chyba');return}
 const b=e.target.closest('.save,.del');if(!b)return;const id=b.dataset.id,box=b.closest('.act'),m=box.querySelector('.msg');
 if(b.classList.contains('del')){if(!confirm('Opravdu smazat tuto poptávku? Nelze vrátit.'))return;const j=await call('/admin/api/inquiry/'+id+'/delete',{});if(j.ok)location.reload();else m.textContent=j.error||'Chyba';return}
-const pb=box.querySelector('.portal');const rg=function(c){var x=box.querySelector('.'+c);return x?x.value:undefined};const j=await call('/admin/api/inquiry/'+id,{status:box.querySelector('.st').value,note:box.querySelector('.note').value,country:rg('rg-country'),city:rg('rg-city'),company:rg('rg-company'),portal_access:!!(pb&&pb.querySelector('.pacc').checked),portal_sections:pb?[].map.call(pb.querySelectorAll('.psec:checked'),function(x){return x.value}):undefined});m.textContent=j.ok?'Uloženo ✓':(j.error||'Chyba');if(j.ok)setTimeout(()=>location.reload(),500)});
+const pb=box.querySelector('.portal');const rg=function(c){var x=box.querySelector('.'+c);return x?x.value:undefined};const j=await call('/admin/api/inquiry/'+id,{status:box.querySelector('.st').value,note:box.querySelector('.note').value,country:rg('rg-country'),city:rg('rg-city'),company:rg('rg-company'),followup_at:rg('rg-fu'),followup_note:rg('rg-fun'),portal_access:!!(pb&&pb.querySelector('.pacc').checked),portal_sections:pb?[].map.call(pb.querySelectorAll('.psec:checked'),function(x){return x.value}):undefined});m.textContent=j.ok?'Uloženo ✓':(j.error||'Chyba');if(j.ok)setTimeout(()=>location.reload(),500)});
 </script></body></html>`);
 });
 // Ruční založení leadu (vlastní akvizice / doplnění z kampaně)
 app.post('/admin/api/inquiry/new', requireAdmin, express.json({ limit: '20kb' }), async (req, res) => {
   try {
     const b = req.body || {}, c = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
-    const v = { name: c(b.name, 120), email: c(b.email, 160).toLowerCase(), phone: c(b.phone, 40), company: c(b.company, 160), country: c(b.country, 80), city: c(b.city, 80), note: c(b.note, 2000) };
+    const v = { name: c(b.name, 120), email: c(b.email, 160).toLowerCase(), phone: c(b.phone, 40), company: c(b.company, 160), country: c(b.country, 80), city: c(b.city, 80), note: c(b.note, 2000), fun: c(b.followup_note, 2000) };
+    const fu = /^\d{4}-\d{2}-\d{2}$/.test(String(b.followup_at || '')) ? String(b.followup_at) : null;
     const source = LEAD_SRC[b.source] ? b.source : 'akvizice';
     const status = STATUSES.some((x) => x[0] === b.status) ? b.status : 'new';
     const lang = ['cs', 'en', 'de', 'pl', 'sk'].includes(b.lang) ? b.lang : 'cs';
@@ -930,8 +940,8 @@ app.post('/admin/api/inquiry/new', requireAdmin, express.json({ limit: '20kb' })
     if (!v.email && v.phone.replace(/\D/g, '').length < 6) return res.json({ ok: false, error: 'Vyplňte e-mail nebo telefon' });
     if (v.email) { const dup = (await q('SELECT name FROM inquiries WHERE lower(email)=$1 LIMIT 1', [v.email])).rows[0]; if (dup && !b.force) return res.json({ ok: false, error: 'Lead s tímto e-mailem už existuje (' + dup.name + ').' }); }
     const who = (req.admin && (req.admin.name || req.admin.email)) || '';
-    const r = await q('INSERT INTO inquiries (token, lang, name, email, phone, company, country, city, status, note, source, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id',
-      [crypto.randomBytes(18).toString('base64url'), lang, v.name, v.email, v.phone || null, v.company || null, v.country || null, v.city || null, status, v.note || null, source, who]);
+    const r = await q('INSERT INTO inquiries (token, lang, name, email, phone, company, country, city, status, note, source, created_by, followup_at, followup_note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id',
+      [crypto.randomBytes(18).toString('base64url'), lang, v.name, v.email, v.phone || null, v.company || null, v.country || null, v.city || null, status, v.note || null, source, who, fu, v.fun || null]);
     res.locals.audit = { label: v.name, summary: 'Nový lead (' + (source === 'akvizice' ? 'vlastní akvizice' : 'online kampaň / web') + '): ' + v.name + (v.company ? ', ' + v.company : '') };
     res.json({ ok: true, id: r.rows[0].id });
   } catch (e) { console.warn('[lu] nový lead:', e.message); res.json({ ok: false, error: 'Uložení se nepovedlo' }); }
@@ -939,12 +949,18 @@ app.post('/admin/api/inquiry/new', requireAdmin, express.json({ limit: '20kb' })
 app.post('/admin/api/inquiry/:id(\\d+)', requireAdmin, express.json({ limit: '20kb' }), async (req, res) => {
   const b = req.body || {}; const id = Number(req.params.id);
   if (!STATUSES.some((x) => x[0] === b.status)) return res.status(400).json({ ok: false, error: 'Neplatný stav' });
-  const before = (await q('SELECT name, status, note, portal_access, country, city, company FROM inquiries WHERE id=$1', [id]).catch(() => ({ rows: [] }))).rows[0];
+  const before = (await q("SELECT name, status, note, portal_access, country, city, company, to_char(followup_at,'YYYY-MM-DD') AS fu, followup_note FROM inquiries WHERE id=$1", [id]).catch(() => ({ rows: [] }))).rows[0];
   await q('UPDATE inquiries SET status=$2, note=$3, updated_at=now() WHERE id=$1', [id, b.status, String(b.note || '').slice(0, 2000) || null]);
   const reg = {}; ['country', 'city', 'company'].forEach((k) => { if (b[k] !== undefined) reg[k] = String(b[k] || '').trim().slice(0, k === 'company' ? 160 : 80) || null; });
   if (Object.keys(reg).length) { const ks = Object.keys(reg); await q('UPDATE inquiries SET ' + ks.map((k, i) => k + '=$' + (i + 2)).join(', ') + ' WHERE id=$1', [id].concat(ks.map((k) => reg[k]))); }
+  const fup = {};
+  if (b.followup_at !== undefined) fup.followup_at = /^\d{4}-\d{2}-\d{2}$/.test(String(b.followup_at || '')) ? String(b.followup_at) : null;
+  if (b.followup_note !== undefined) fup.followup_note = String(b.followup_note || '').trim().slice(0, 2000) || null;
+  if (Object.keys(fup).length) { const ks = Object.keys(fup); await q('UPDATE inquiries SET ' + ks.map((k, i) => k + '=$' + (i + 2)).join(', ') + ' WHERE id=$1', [id].concat(ks.map((k) => fup[k]))); }
   if (before) {
     const ch = []; const nn = String(b.note || '').slice(0, 2000);
+    if (fup.followup_at !== undefined && (before.fu || null) !== fup.followup_at) ch.push('follow-up: ' + (before.fu || '—') + ' → ' + (fup.followup_at || '—'));
+    if (fup.followup_note !== undefined && (before.followup_note || null) !== fup.followup_note) ch.push('detail follow-upu: ' + (before.followup_note ? '„' + String(before.followup_note).slice(0, 80) + '“' : '—') + ' → ' + (fup.followup_note ? '„' + fup.followup_note.slice(0, 80) + '“' : '—'));
     [['country', 'země'], ['city', 'město'], ['company', 'firma']].forEach(([k, l]) => { if (reg[k] !== undefined && (before[k] || null) !== reg[k]) ch.push(l + ': ' + (before[k] || '—') + ' → ' + (reg[k] || '—')); });
     if (before.status !== b.status) ch.push('stav: ' + stLabel(before.status) + ' → ' + stLabel(b.status));
     if ((before.note || '') !== nn) ch.push('poznámka: ' + (before.note ? '„' + String(before.note).slice(0, 80) + '“' : '—') + ' → ' + (nn ? '„' + nn.slice(0, 80) + '“' : '—'));
@@ -1633,10 +1649,10 @@ app.post('/admin/api/inquiry/:id(\\d+)/delete', requireAdmin, express.json({ lim
   await q('DELETE FROM inquiries WHERE id=$1', [Number(req.params.id)]); res.json({ ok: true });
 });
 app.get('/admin/export.csv', requireAdmin, async (req, res) => {
-  const rows = (await q('SELECT * FROM inquiries ORDER BY created_at DESC')).rows;
+  const rows = (await q("SELECT *, to_char(followup_at,'YYYY-MM-DD') AS fu_s FROM inquiries ORDER BY created_at DESC")).rows;
   const c = (x) => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"';
-  const head = ['Datum', 'Zdroj', 'Jazyk', 'Jméno', 'E-mail', 'Telefon', 'Firma', 'Země', 'Město', 'Stav', 'Poznámka', ...QS_LABELS];
-  const lines = rows.map((r) => { const a = r.answers || {}; return [fmtDt(r.created_at), r.source === 'akvizice' ? 'Vlastní akvizice' : 'Online kampaň / web', r.lang, r.name, r.email, r.phone, r.company, r.country, r.city, stLabel(r.status), r.note, ...QS_KEYS.map((k) => a[k])].map(c).join(';'); });
+  const head = ['Datum', 'Zdroj', 'Jazyk', 'Jméno', 'E-mail', 'Telefon', 'Firma', 'Země', 'Město', 'Stav', 'Poznámka', 'Follow-up (datum)', 'Follow-up (detail)', ...QS_LABELS];
+  const lines = rows.map((r) => { const a = r.answers || {}; return [fmtDt(r.created_at), r.source === 'akvizice' ? 'Vlastní akvizice' : 'Online kampaň / web', r.lang, r.name, r.email, r.phone, r.company, r.country, r.city, stLabel(r.status), r.note, r.fu_s, r.followup_note, ...QS_KEYS.map((k) => a[k])].map(c).join(';'); });
   res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="poptavky-laundry-unlimited-' + new Date().toISOString().slice(0, 10) + '.csv"' }).send('﻿' + head.map(c).join(';') + '\n' + lines.join('\n'));
 });
 
