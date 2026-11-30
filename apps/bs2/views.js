@@ -2062,7 +2062,7 @@ function adminVyberyPayouts({ migCount = 0, okCount = 0, verified = [], booked =
 function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migCount = 0, okCount = 0, paidCount = 0 }) {
   const data = JSON.stringify(curve).replace(/</g, '\\u003c');
   return adminLayout('Výběry', 'vyb', admin, `
-  <style>main{max-width:none!important;padding-left:24px;padding-right:24px}.kk td,.kk th{text-align:right;white-space:nowrap}.kk td:first-child,.kk th:first-child{text-align:left}.kk .lo{background:rgba(248,113,113,.18);color:#fca5a5;font-weight:700}.kk small{display:block;color:#93c5fd;font-style:italic;font-size:11px}</style>
+  <style>main{max-width:none!important;padding-left:24px;padding-right:24px}.kk td,.kk th{text-align:right;white-space:nowrap}.kk td:first-child,.kk th:first-child{text-align:left}.kk .lo{background:rgba(248,113,113,.18);color:#fca5a5;font-weight:700}.kk tr.main td{background:rgba(148,163,184,.07)}.kk tr.main:hover td{background:rgba(96,165,250,.14)}.kk .muted{color:#94a3b8}.kk small{display:block;color:#93c5fd;font-style:italic;font-size:11px}</style>
   <h1 style="margin:0 0 6px">Výběry</h1>
   ${vyberyTabs('koeficient', pendingCount, migCount, okCount, paidCount)}
   <div class="card" style="max-width:980px">
@@ -2077,7 +2077,8 @@ function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migC
     </div>
     <div id="kc-sum" style="margin-top:12px;font-size:15px"></div>
   </div>
-  <div class="card" style="overflow-x:auto;margin-top:10px"><table class="kk" id="kc-tbl"><thead><tr><th>ø</th><th>Základní %</th><th>Plná výplata při V = 1 (Kč)</th><th>V</th>${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => '<th>k = ' + k + '</th>').join('')}<th>Maximální možná výplata (Kč)</th></tr></thead><tbody></tbody></table></div>
+  <div class="row" style="gap:6px;margin-top:10px"><button type="button" id="kc-all" class="btn sec sm">Rozbalit všechna desetinná místa</button><button type="button" id="kc-none" class="btn sec sm">Sbalit</button><span class="small muted">Kliknutím na řádek (1, 2, 3 …) rozbalíte jeho desetiny.</span></div>
+  <div class="card" style="overflow-x:auto;margin-top:6px"><table class="kk" id="kc-tbl"><thead><tr><th>ø</th><th>Základní %</th><th>Plná výplata při V = 1 (Kč)</th><th>V</th>${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => '<th>k = ' + k + '</th>').join('')}<th>Maximální možná výplata (Kč)</th></tr></thead><tbody></tbody></table></div>
   <div class="small muted" style="margin-top:6px">Červené V = pod minimem: při této návštěvnosti by někdo dostal méně než dnes. Řádky s ø do 2,0 se nevyplácejí. Hodnoty zadání se pamatují v tomto prohlížeči.</div>
   <script>(function(){
   var C=${data};
@@ -2092,10 +2093,13 @@ function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migC
     var sr=0;C.forEach(function(c){if(Math.abs(c.a-ref)<0.05)sr=c.S;});
     var vref=sr>0?Math.min(1,Math.floor(cap/sr*1e4)/1e4):0;
     g('kc-sum').innerHTML='Plná výplata při ø '+fmt(ref,1)+' (V = 1): <b>'+fmt(sr,0)+' Kč</b> · V při referenčním ø: <b>'+fmt(vref,4)+'</b>'+(vref<mn&&vref>0?' <span style="color:#fca5a5">— pod minimem '+fmt(mn,2)+'</span>':'');
-    var h='';
+    var h='',open={};
+    Array.prototype.forEach.call(g('kc-tbl').querySelectorAll('tbody tr.main.open'),function(r){open[r.getAttribute('data-g')]=1;});
     C.forEach(function(c){
       var b=base(c.a),V=c.S>0?Math.min(vref,Math.floor(cap/c.S*1e4)/1e4):0,low=c.S>0&&V<mn-1e-9;
-      h+='<tr><td>'+fmt(c.a,1)+'</td><td>'+fmt(b,1)+'</td><td>'+fmt(c.S,0)+'</td><td'+(low?' class="lo"':'')+'>'+fmt(V,4)+'</td>';
+      var gi=Math.floor(c.a+1e-9),main=Math.abs(c.a-gi)<0.001,hasSub=main&&gi<10;
+      var cls=main?'main'+(open[gi]?' open':''):'sub',st=!main&&!open[gi]?' style="display:none"':'';
+      h+='<tr class="'+cls+'" data-g="'+gi+'"'+st+(hasSub?' style="cursor:pointer"':'')+'><td>'+(hasSub?'<span class="kk-ar">'+(open[gi]?'▾':'▸')+'</span> ':'')+(main?'<b>'+fmt(c.a,1)+'</b>':'<span class="muted">'+fmt(c.a,1)+'</span>')+'</td><td>'+fmt(b,1)+'</td><td>'+fmt(c.S,0)+'</td><td'+(low?' class="lo"':'')+'>'+fmt(V,4)+'</td>';
       for(var k=1;k<=8;k++){var y=V*k*b;h+='<td>'+fmt(y,2)+'<small>('+fmt(y/12,2)+' % m.)</small></td>';}
       h+='<td><b>'+fmt(Math.floor(c.S*V),0)+'</b></td></tr>';
     });
@@ -2106,6 +2110,10 @@ function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migC
     setTimeout(function(){calc();t.style.opacity='1';var d=new Date();function z(n){return (n<10?'0':'')+n;}
       g('kc-ok').innerHTML='<span style="color:#86efac">✔ Přepočítáno v '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())+'</span> · max. výplata '+fmt(num(g('kc-cap').value),0)+' Kč, ø '+fmt(num(g('kc-ref').value),1);},180);
   }
+  function tog(gi,on){var rs=g('kc-tbl').querySelectorAll('tbody tr[data-g="'+gi+'"]');Array.prototype.forEach.call(rs,function(r){if(r.classList.contains('main')){r.classList.toggle('open',on);var ar=r.querySelector('.kk-ar');if(ar)ar.textContent=on?'▾':'▸';}else r.style.display=on?'':'none';});}
+  g('kc-tbl').addEventListener('click',function(e){var r=e.target.closest('tr.main');if(!r||!r.querySelector('.kk-ar'))return;tog(r.getAttribute('data-g'),!r.classList.contains('open'));});
+  g('kc-all').addEventListener('click',function(){for(var i=1;i<10;i++)tog(i,true);});
+  g('kc-none').addEventListener('click',function(){for(var i=1;i<10;i++)tog(i,false);});
   g('kc-go').addEventListener('click',go);
   ['kc-cap','kc-ref','kc-min'].forEach(function(i){g(i).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();go();}});});
   calc();
