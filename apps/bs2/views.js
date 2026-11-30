@@ -2072,6 +2072,8 @@ function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migC
       <div><label>Mohu vyplácet maximálně měsíčně (Kč)</label><input id="kc-cap" inputmode="decimal" value="1 000 000" style="width:180px"></div>
       <div><label>Referenční návštěvnost ø</label><input id="kc-ref" inputmode="decimal" value="4,2" style="width:120px"></div>
       <div><label>Minimální V (dnešní stav)</label><input id="kc-min" inputmode="decimal" value="0,30" style="width:120px"></div>
+      <div><button type="button" id="kc-go" class="btn">Přepočítat</button></div>
+      <div id="kc-ok" class="small muted" style="padding-bottom:10px"></div>
     </div>
     <div id="kc-sum" style="margin-top:12px;font-size:15px"></div>
   </div>
@@ -2099,7 +2101,13 @@ function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migC
     });
     g('kc-tbl').querySelector('tbody').innerHTML=h;
   }
-  ['kc-cap','kc-ref','kc-min'].forEach(function(i){g(i).addEventListener('input',calc);});
+  function go(){
+    var t=g('kc-tbl');t.style.opacity='.25';
+    setTimeout(function(){calc();t.style.opacity='1';var d=new Date();function z(n){return (n<10?'0':'')+n;}
+      g('kc-ok').innerHTML='<span style="color:#86efac">✔ Přepočítáno v '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())+'</span> · max. výplata '+fmt(num(g('kc-cap').value),0)+' Kč, ø '+fmt(num(g('kc-ref').value),1);},180);
+  }
+  g('kc-go').addEventListener('click',go);
+  ['kc-cap','kc-ref','kc-min'].forEach(function(i){g(i).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();go();}});});
   calc();
   })();<\/script>`);
 }

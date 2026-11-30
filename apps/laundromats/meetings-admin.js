@@ -703,11 +703,12 @@ root.addEventListener('click',function(e){var t=e.target.closest('[data-sup]');i
 supLoadQuiet();setInterval(supPoll,5000);
 // Přepínání záložek. Seznam se tahá ze serveru až při prvním otevření.
 function tab(name){
-  var isHot=name==='hot', isUsr=name==='usr', isStat=name==='stat', isProd=name==='prod', isSup=name==='sup', isCorp=name==='corp', isMp=name==='mp';
+  var isHot=name==='hot', isUsr=name==='usr', isStat=name==='stat', isProd=name==='prod', isSup=name==='sup', isCorp=name==='corp', isMp=name==='mp', isOrl=name==='orl';
   root.querySelectorAll('.mt-tabs button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-tab')===name);});
-  root.querySelector('.mt-meet').style.display=(isHot||isUsr||isStat||isProd||isSup||isCorp||isMp)?'none':'';
+  root.querySelector('.mt-meet').style.display=(isHot||isUsr||isStat||isProd||isSup||isCorp||isMp||isOrl)?'none':'';
   var cp=root.querySelector('.mt-corp');if(cp){cp.style.display=isCorp?'':'none';if(isCorp&&window.__lmOffersLoad)window.__lmOffersLoad();}
   var mpp=root.querySelector('.mt-mp');if(mpp){mpp.style.display=isMp?'':'none';if(isMp&&window.__lmMpLoad)window.__lmMpLoad();}
+  var orp=root.querySelector('.mt-orl');if(orp){orp.style.display=isOrl?'':'none';if(isOrl&&window.__lmOrlenLoad)window.__lmOrlenLoad();}
   root.querySelector('.mt-sup').style.display=isSup?'':'none';
   if(isSup)supLoad();
   root.querySelector('.mt-prod').style.display=isProd?'':'none';
@@ -755,9 +756,9 @@ function meetingsPage({ admin, holyosUrl, error }) {
   const nm = String((admin && admin.name) || '').replace(/[<>&"]/g, '');
   return `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Schůzky · Laundromats</title><style>${LAYOUT_CSS}</style></head><body>
   <div class="top"><b>Laundromats<span>.eu</span></b><span class="muted">Administrace schůzek</span><span class="sp"></span><span class="who">${nm}</span>${holyosUrl ? `<a href="${holyosUrl}" class="small">← HolyOS</a>` : ''}<a href="/admin/logout" class="small">Odhlásit</a></div>
-  <div class="wrap"><style>${CSS}${require('./lm-offers').CSS}</style>
+  <div class="wrap"><style>${CSS}${require('./lm-offers').CSS}${require('./lm-orlen').CSS}</style>
   <div id="mt">
-    <div class="mt-tabs"><button data-tab="meet" class="on">📅 Schůzky</button><button data-tab="hot">⭐ Jmenný seznam</button><button data-tab="usr">👤 Uživatelé</button><button data-tab="stat">📊 Statistiky</button><button data-tab="prod">📦 Produkty</button><button data-tab="sup">💬 Podpora</button><button data-tab="corp">🤝 Korporáty</button><button data-tab="mp">🛒 Marketplace</button></div>
+    <div class="mt-tabs"><button data-tab="meet" class="on">📅 Schůzky</button><button data-tab="hot">⭐ Jmenný seznam</button><button data-tab="usr">👤 Uživatelé</button><button data-tab="stat">📊 Statistiky</button><button data-tab="prod">📦 Produkty</button><button data-tab="sup">💬 Podpora</button><button data-tab="corp">🤝 Korporáty</button><button data-tab="orl">🛢 Orlen</button><button data-tab="mp">🛒 Marketplace</button></div>
     <div class="mt-meet">
     <div class="mt-bar"><h2>📅 Kalendář schůzek</h2>
       <button class="btn sec sm mt-prev">←</button><span class="mt-range"></span><button class="btn sec sm mt-next">→</button>
@@ -789,6 +790,7 @@ function meetingsPage({ admin, holyosUrl, error }) {
       <div class="mt-prodwrap"></div>
     </div>
     ${require('./lm-offers').PANEL}
+    ${require('./lm-orlen').PANEL}
     <div class="mt-mp" style="display:none"><div class="mt-bar"><h2>🛒 Marketplace</h2><span style="flex:1"></span><a class="btn sec sm" href="/marketplace" target="_blank" rel="noopener" style="margin-right:8px" title="Veřejná rozmazaná ukázka bez přihlášení">🌐 Veřejná ukázka ↗</a><a class="btn sec sm" href="/cesta/marketplace" target="_blank" rel="noopener" style="margin-right:8px">🛒 Otevřít Marketplace ↗</a><button class="btn sec sm mp-reload">↻ Obnovit</button></div><div class="mp-body"></div></div>
     <div class="mt-stat" style="display:none">
       <div class="mt-bar"><h2>📊 Statistiky schůzek</h2><span style="flex:1"></span>
@@ -798,7 +800,7 @@ function meetingsPage({ admin, holyosUrl, error }) {
     </div>
   </div></div>
   <script src="/admin/column-filters.js"></script>
-  <script>window.LM_HOLYOS=${JSON.stringify(holyosUrl || '')};</script><script>${JS}</script><script>${require('./lm-offers').JS}</script><script>${require('fs').readFileSync(require('path').join(__dirname, 'lm-mp-admin.client.js'), 'utf8')}</script></body></html>`;
+  <script>window.LM_HOLYOS=${JSON.stringify(holyosUrl || '')};</script><script>${JS}</script><script>${require('./lm-offers').JS}</script><script>${require('./lm-orlen').JS}</script><script>${require('fs').readFileSync(require('path').join(__dirname, 'lm-mp-admin.client.js'), 'utf8')}</script></body></html>`;
 }
 
 module.exports = { meetingsPage };

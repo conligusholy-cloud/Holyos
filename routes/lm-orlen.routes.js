@@ -1,0 +1,106 @@
+// HolyOS — Spolupráce Orlen: seznam partnerů pro laundromats.eu.
+// Model spolupráce: partner prádlomaty koupí a zainvestuje, Best Series je vyrobí
+// a dodá, Orlen poskytne místa u svých čerpacích stanic a prodejen. Tahle tabulka
+// drží seznam lidí a firem, se kterými se o té roli investora jedná.
+//
+// Volá jen server Laundromats (servisní JWT LM_SSO_SECRET): administrace
+// /admin/meetings → záložka 🛢 Orlen. Data v AppSetting lm_orlen_partneri (JSON pole).
+// Žádné rozesílání ani veřejná stránka — zatím jen evidence.
+'use strict';
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const settings = require('../services/settings');
+
+const router = express.Router();
+router.use(express.json({ limit: '256kb' }));
+router.use((req, res, next) => {
+  const secret = process.env.LM_SSO_SECRET; const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
+  if (!secret || !m) return res.status(401).json({ error: 'Neautorizováno' });
+  try { jwt.verify(m[1], secret, { audience: 'holyos-api', issuer: 'laundromats' }); return next(); } catch (e) { return res.status(401).json({ error: 'Neplatný token' }); }
+});
+
+const KEY = 'lm_orlen_partneri';
+// Stavy jednání, v pořadí, v jakém se jimi prochází. Odmítl je vedle nich:
+// není to krok dozadu, je to konec cesty, a v součtech se nepočítá.
+const STAVY = ['oslovit', 'osloven', 'schuzka', 'jedna', 'dohodnuto', 'odmitl'];
+const load = async () => { const v = await settings.getSetting(KEY, { type: 'json', defaultValue: [] }).catch(() => []); return Array.isArray(v) ? v : []; };
+const save = (list) => settings.setSetting(KEY, list.slice(0, 2000), { type: 'json',
+  description: 'Laundromats — spolupráce Orlen: partneři, kteří by prádlomaty zainvestovali' });
+const s = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+const cele = (v) => { const x = parseInt(String(v == null ? '' : v).replace(/\s/g, ''), 10); return Number.isFinite(x) && x > 0 ? x : null; };
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+// GET / — celý seznam. Řadí se tak, jak se s ním pracuje: nejdřív to, co se hýbe
+// (naposledy upravené nahoře), odmítnutí až na konci.
+router.get('/', async (req, res, next) => {
+  try {
+    const list = (await load()).slice().sort((a, b) => {
+      const ka = a.stav === 'odmitl' ? 1 : 0, kb = b.stav === 'odmitl' ? 1 : 0;
+      if (ka !== kb) return ka - kb;
+      return String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || ''));
+    });
+    res.set('Cache-Control', 'no-store').json({ partneri: list, stavy: STAVY });
+  } catch (e) { next(e); }
+});
+
+// POST / — založení nebo úprava {id?, firma, osoba, email, telefon, region, kusu, investice, stav, poznamka}
+router.post('/', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const list = await load();
+    const now = new Date().toISOString();
+    let p = b.id ? list.find((x) => x.id === Number(b.id)) : null;
+    if (b.id && !p) return res.status(404).json({ error: 'Partner nenalezen' });
+    const firma = s(b.firma, 160);
+    const osoba = s(b.osoba, 160);
+    if (!firma && !osoba) return res.status(400).json({ error: 'Vyplňte firmu nebo jméno' });
+    const email = s(b.email, 160);
+    if (email && !EMAIL_RE.test(email)) return res.status(400).json({ error: 'Neplatný e-mail' });
+    if (!p) { p = { id: list.reduce((m, x) => Math.max(m, x.id || 0), 0) + 1, created_at: now, historie: [] }; list.push(p); }
+    const stav = STAVY.includes(b.stav) ? b.stav : (p.stav || 'oslovit');
+    // Změna stavu se zapíše do historie — podle ní se pozná, kde jednání stojí
+    // dlouho a kde se pohnulo včera.
+    if (p.stav && p.stav !== stav) {
+      p.historie = (p.historie || []).concat([{ at: now, z: p.stav, na: stav }]).slice(-40);
+    }
+    Object.assign(p, {
+      firma, osoba, email, telefon: s(b.telefon, 60),
+      region: s(b.region, 200),
+      kusu: cele(b.kusu), investice: cele(b.investice),
+      stav, poznamka: s(b.poznamka, 4000),
+      kontakt_at: s(b.kontakt_at, 10) || p.kontakt_at || null,
+      updated_at: now,
+    });
+    await save(list);
+    res.json({ ok: true, partner: p });
+  } catch (e) { next(e); }
+});
+
+// POST /:id/kontakt — „ozval jsem se dnes". Jedno kliknutí místo otevírání formuláře.
+router.post('/:id(\\d+)/kontakt', async (req, res, next) => {
+  try {
+    const list = await load();
+    const p = list.find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    const now = new Date();
+    p.kontakt_at = now.toISOString().slice(0, 10);
+    p.updated_at = now.toISOString();
+    await save(list);
+    res.json({ ok: true, partner: p });
+  } catch (e) { next(e); }
+});
+
+// DELETE /:id
+router.delete('/:id(\\d+)', async (req, res, next) => {
+  try {
+    const list = await load();
+    const i = list.findIndex((x) => x.id === Number(req.params.id));
+    if (i < 0) return res.status(404).json({ error: 'Partner nenalezen' });
+    list.splice(i, 1);
+    await save(list);
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+module.exports = router;
+module.exports._STAVY = STAVY;

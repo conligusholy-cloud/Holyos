@@ -563,6 +563,7 @@ const SUP = require('./lm-support')(app, { HOLYOS_URL, LM_SECRET, requireAccount
 ACC.setSupportUnread(SUP.unread);
 // ── Nabídky korporátům (administrace → 🤝 Korporáty, veřejná nabídka /nabidka/<token>; data v HolyOS) ──
 require('./lm-offers')(app, { HOLYOS_URL, LM_SECRET, requireAdmin, rateLimited, fetchProducts, fetchProdConfig });
+require('./lm-orlen')(app, { HOLYOS_URL, LM_SECRET, requireAdmin });
 // ── Aplikace lokalit (/cesta/hledat, /cesta/zhodnotit) ──
 ACC.mount(app);
 // Videohovor s kompetentní osobou (/videocall) — WebRTC + SSE, upozornění přes HolyOS (Velín)
