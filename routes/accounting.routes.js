@@ -138,6 +138,9 @@ async function recalculateInvoiceTotals(invoice_id) {
 }
 
 /** Přepočítat řádek faktury (subtotal, vat_amount, total z quantity, unit_price, vat_rate) */
+// Variabilní symbol vydané faktury, když ho nikdo nezadal: číslice z čísla dokladu (FV-2026-00009 → 202600009), max. 10 číslic
+function vsFromNumber(no) { const d = String(no || '').replace(/\D/g, ''); return d ? d.slice(-10) : null; }
+
 function calcItemAmounts(quantity, unit_price, vat_rate) {
   const q = Number(quantity);
   const up = Number(unit_price);
@@ -427,7 +430,7 @@ router.post('/invoices/preview', async (req, res, next) => {
       company: company || { name: '— vyberte firmu —' }, items, currency: b.currency || 'CZK',
       subtotal: sum('subtotal'), vat_amount: sum('vat_amount'), total: sum('total'),
       vat_regime: b.vat_regime || 'standard', language: b.language === 'en' ? 'en' : 'cs',
-      external_number: b.external_number || null, variable_symbol: b.variable_symbol || null,
+      external_number: b.external_number || null, variable_symbol: b.variable_symbol || (directionFromType(type) === 'ar' ? vsFromNumber(b.invoice_number || b.preview_number) : null),
       date_issued: dt(b.date_issued) || new Date(), date_taxable: dt(b.date_taxable), date_due: dt(b.date_due),
       payment_method: b.payment_method || 'bank_transfer', partner_bank_account: b.partner_bank_account || null,
       partner_iban: b.partner_iban || null, partner_bic: b.partner_bic || null, note: b.note || null, tags: Array.isArray(b.tags) ? b.tags : [],
@@ -526,7 +529,7 @@ router.post('/invoices', async (req, res, next) => {
         date_taxable: data.date_taxable ? new Date(data.date_taxable) : null,
         date_due: new Date(data.date_due),
         payment_method: data.payment_method,
-        variable_symbol: data.variable_symbol || null,
+        variable_symbol: data.variable_symbol || (direction === 'ar' ? vsFromNumber(invoice_number) : null),
         constant_symbol: data.constant_symbol || null,
         specific_symbol: data.specific_symbol || null,
         partner_bank_account: data.partner_bank_account || null,
@@ -651,6 +654,8 @@ router.put('/invoices/:id', async (req, res, next) => {
       updateData.invoice_number = no;
     }
     if (updateData.company_id != null) updateData.company_id = parseInt(updateData.company_id, 10);
+    // Vydaná faktura bez VS → doplnit z čísla dokladu (banka podle něj páruje platbu)
+    if (before.direction === 'ar' && !String(('variable_symbol' in updateData ? updateData.variable_symbol : before.variable_symbol) || '').trim()) updateData.variable_symbol = vsFromNumber(updateData.invoice_number || before.invoice_number);
 
     // Položky: pokud přijdou, nahradí se celé (jen u rozpracované faktury)
     let newItems = null;
@@ -3672,7 +3677,7 @@ router.post('/invoices/:id/send', async (req, res, next) => {
     const body = parsed.data.message ||
       `Dobrý den,\n\nzasíláme fakturu ${invoice.invoice_number} se splatností ${new Date(invoice.date_due).toLocaleDateString('cs-CZ')}.\n\n` +
       `Celková částka: ${Number(invoice.total).toLocaleString('cs-CZ', { minimumFractionDigits: 2 })} ${invoice.currency}\n` +
-      `Variabilní symbol: ${invoice.variable_symbol || invoice.invoice_number}\n\n` +
+      `Variabilní symbol: ${invoice.variable_symbol || vsFromNumber(invoice.invoice_number) || '—'}\n\n` +
       `S pozdravem\n${ourCompany.name}`;
 
     // Odesílatel = e-mail přihlášeného uživatele (Graph send-as).
