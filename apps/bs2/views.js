@@ -2067,11 +2067,12 @@ function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migC
   <h1 style="margin:0 0 6px">Koeficient K</h1>
   <div class="card" style="max-width:980px">
     <div style="font-size:16px;font-weight:800;margin-bottom:8px">Koeficient K: tabulka podle maximální výplaty</div>
-    <div class="small muted" style="margin-bottom:10px">Maximální výplata platí při referenční návštěvnosti. Pod ní zůstává V stejné (výplata klesá s tržbami), nad ní se V sníží, aby se maximum nepřekročilo. Skutečné roční % = V × k × základní %. Plná výplata při V = 1 je spočtená z ${nUsers} podporovatelů, kteří prošli kontrolou (účty v Kč).</div>
+    <div class="small muted" style="margin-bottom:10px">Maximální výplata platí při referenční návštěvnosti. Pod ní zůstává V stejné (výplata klesá s tržbami), nad ní se V sníží, aby se maximum nepřekročilo. Původní roční % = k × základní %, nejvýše strop (48 %). Skutečné roční % = V × původní %. Plná výplata při V = 1 je spočtená z ${nUsers} podporovatelů, kteří prošli kontrolou (účty v Kč).</div>
     <div class="row" style="gap:12px;align-items:flex-end;flex-wrap:wrap">
       <div><label>Mohu vyplácet maximálně měsíčně (Kč)</label><input id="kc-cap" inputmode="decimal" value="1 000 000" style="width:180px"></div>
       <div><label>Referenční návštěvnost ø</label><input id="kc-ref" inputmode="decimal" value="4,2" style="width:120px"></div>
       <div><label>Plná výplata při referenčním ø (V = 1), Kč</label><input id="kc-s" inputmode="decimal" value="" placeholder="prázdné = z podporovatelů" style="width:230px"></div>
+      <div><label>Maximální roční % z podpory</label><input id="kc-mx" inputmode="decimal" value="48" style="width:120px"></div>
       <div><label>Minimální V (dnešní stav)</label><input id="kc-min" inputmode="decimal" value="0,30" style="width:120px"></div>
       <div><button type="button" id="kc-go" class="btn">Přepočítat</button></div>
       <div id="kc-ok" class="small muted" style="padding-bottom:10px"></div>
@@ -2087,10 +2088,10 @@ function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migC
   function num(v){var x=Number(String(v).replace(/\\s/g,'').replace(',','.'));return isFinite(x)?x:0;}
   function fmt(x,d){return Number(x).toLocaleString('cs-CZ',{minimumFractionDigits:d,maximumFractionDigits:d});}
   function base(a){return a<=2.0001?0:Math.min(18.6,Math.floor(a*10+1e-9)/10);}
-  try{var sv=JSON.parse(localStorage.getItem('bs2_koef')||'null');if(sv){g('kc-cap').value=sv.cap;g('kc-ref').value=sv.ref;g('kc-min').value=sv.min;g('kc-s').value=sv.s||'';}}catch(e){}
+  try{var sv=JSON.parse(localStorage.getItem('bs2_koef')||'null');if(sv){g('kc-cap').value=sv.cap;g('kc-ref').value=sv.ref;g('kc-min').value=sv.min;g('kc-s').value=sv.s||'';if(sv.mx)g('kc-mx').value=sv.mx;}}catch(e){}
   function calc(){
-    var cap=num(g('kc-cap').value),ref=num(g('kc-ref').value),mn=num(g('kc-min').value);
-    try{localStorage.setItem('bs2_koef',JSON.stringify({cap:g('kc-cap').value,ref:g('kc-ref').value,min:g('kc-min').value,s:g('kc-s').value}));}catch(e){}
+    var cap=num(g('kc-cap').value),ref=num(g('kc-ref').value),mn=num(g('kc-min').value),mx=num(g('kc-mx').value)||48;
+    try{localStorage.setItem('bs2_koef',JSON.stringify({cap:g('kc-cap').value,ref:g('kc-ref').value,min:g('kc-min').value,s:g('kc-s').value,mx:g('kc-mx').value}));}catch(e){}
     var sc=0;C.forEach(function(c){if(Math.abs(c.a-ref)<0.05)sc=c.S;});var man=num(g('kc-s').value),fac=(man>0&&sc>0)?man/sc:1,sr=sc*fac;
     var vref=sr>0?Math.min(1,Math.floor(cap/sr*1e4)/1e4):0;
     g('kc-sum').innerHTML='Plná výplata při ø '+fmt(ref,1)+' (V = 1): <b>'+fmt(sr,0)+' Kč</b>'+(fac!==1?' <span class="muted">(zadáno ručně; z podporovatelů '+fmt(sc,0)+' Kč)</span>':'')+' · V při referenčním ø: <b>'+fmt(vref,4)+'</b>'+(vref<mn&&vref>0?' <span style="color:#fca5a5">— pod minimem '+fmt(mn,2)+'</span>':'');
@@ -2102,7 +2103,7 @@ function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migC
       var gi=Math.floor(c.a+1e-9),main=Math.abs(c.a-gi)<0.001,hasSub=main&&gi<10;
       var cls=main?'main'+(open[gi]?' open':''):'sub',st=!main&&!open[gi]?' style="display:none"':'';
       h+='<tr class="'+cls+'" data-g="'+gi+'"'+st+(hasSub?' style="cursor:pointer"':'')+'><td>'+(hasSub?'<span class="kk-ar">'+(open[gi]?'▾':'▸')+'</span> ':'')+(main?'<b>'+fmt(c.a,1)+'</b>':'<span class="muted">'+fmt(c.a,1)+'</span>')+'</td><td>'+fmt(b,1)+'</td><td>'+fmt(S,0)+'</td><td'+(low?' class="lo"':'')+'>'+fmt(V,4)+'</td>';
-      for(var k=1;k<=8;k++){var y=V*k*b;h+='<td>'+fmt(y,2)+' %<small>(původně '+fmt(k*b,2)+' %)</small></td>';}
+      for(var k=1;k<=8;k++){var orig=Math.min(k*b,mx),y=V*orig;h+='<td>'+fmt(y,2)+' %<small>(původně '+fmt(orig,2)+' %'+(k*b>mx?' · strop':'')+')</small></td>';}
       h+='<td><b>'+fmt(Math.floor(S*V),0)+'</b></td><td>'+(S>0?'<b>'+fmt(Math.floor(S*mn),0)+'</b><small>('+fmt(mn*100,0)+' % z '+fmt(S,0)+')</small>':'—')+'</td></tr>';
     });
     g('kc-tbl').querySelector('tbody').innerHTML=h;
@@ -2117,7 +2118,7 @@ function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migC
   g('kc-all').addEventListener('click',function(){for(var i=1;i<10;i++)tog(i,true);});
   g('kc-none').addEventListener('click',function(){for(var i=1;i<10;i++)tog(i,false);});
   g('kc-go').addEventListener('click',go);
-  ['kc-cap','kc-ref','kc-min','kc-s'].forEach(function(i){g(i).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();go();}});});
+  ['kc-cap','kc-ref','kc-min','kc-s','kc-mx'].forEach(function(i){g(i).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();go();}});});
   calc();
   })();<\/script>`);
 }
