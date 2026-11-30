@@ -2356,7 +2356,7 @@
 
             // Platební údaje
             '<div class="dv-grid">' +
-              '<div><div class="dv-lbl">Variabilní symbol</div><div>' + escapeHtml(inv.variable_symbol || '—') + '</div></div>' +
+              '<div><div class="dv-lbl">Variabilní symbol</div><div>' + escapeHtml(inv.variable_symbol || '—') + (['paid', 'cancelled', 'written_off', 'archived'].includes(inv.status) ? '' : ' <a href="javascript:void(0)" onclick="editInvoiceVs(' + inv.id + ')" title="Upravit variabilní symbol" style="font-size:.85em;margin-left:6px;text-decoration:none;">✎ ' + (inv.variable_symbol ? 'upravit' : 'doplnit') + '</a>') + '</div></div>' +
               '<div><div class="dv-lbl">Externí číslo</div><div>' + escapeHtml(inv.external_number || '—') + '</div></div>' +
               '<div><div class="dv-lbl">Způsob úhrady</div><div>' +
                 (canEdit
@@ -3326,6 +3326,18 @@
         };
         return body;
     }
+    // VS jde doplnit / opravit i u odeslané faktury (dokud není zaplacená nebo zrušená)
+    window.editInvoiceVs = async function(id) {
+      const inv = (window._detailInv && window._detailInv.id === id) ? window._detailInv : null;
+      const sugg = inv && !inv.variable_symbol ? String(inv.invoice_number || '').replace(/\D/g, '').slice(-10) : ((inv && inv.variable_symbol) || '');
+      const v = prompt('Variabilní symbol (jen číslice, max. 10):', sugg);
+      if (v == null) return;
+      const vs = v.replace(/\D/g, '').slice(0, 10);
+      if (v.trim() && !vs) return alert('Variabilní symbol musí obsahovat číslice.');
+      const r = await api('PUT', '/api/accounting/invoices/' + id, { variable_symbol: vs || null });
+      if (r.status !== 200) return alert('Chyba: ' + ((r.data && r.data.error) || r.status));
+      openDetail(id); if (typeof loadInvoices === 'function') loadInvoices();
+    };
     window.submitCreate = async function() {
       const type = document.getElementById('c-type').value;
       const company_id = parseInt(document.getElementById('c-company').value, 10);
