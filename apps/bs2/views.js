@@ -2079,7 +2079,7 @@ function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migC
     <div id="kc-sum" style="margin-top:12px;font-size:15px"></div>
   </div>
   <div class="row" style="gap:6px;margin-top:10px"><button type="button" id="kc-all" class="btn sec sm">Rozbalit všechna desetinná místa</button><button type="button" id="kc-none" class="btn sec sm">Sbalit</button><span class="small muted">Kliknutím na řádek (1, 2, 3 …) rozbalíte jeho desetiny. Sloupce k = 1 až 8 jsou <b>roční % z podpory</b>, v závorce je totéž v % za měsíc (roční ÷ 12).</span></div>
-  <div class="card" style="overflow-x:auto;margin-top:6px"><table class="kk" id="kc-tbl"><thead><tr><th>ø</th><th>Základní %</th><th>Plná výplata při V = 1 (Kč)</th><th>V</th>${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => '<th>k = ' + k + '</th>').join('')}<th>Maximální možná výplata (Kč)</th></tr></thead><tbody></tbody></table></div>
+  <div class="card" style="overflow-x:auto;margin-top:6px"><table class="kk" id="kc-tbl"><thead><tr><th>ø</th><th>Základní %</th><th>Plná výplata při V = 1 (Kč)</th><th>V</th>${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => '<th>k = ' + k + '</th>').join('')}<th>Maximální možná výplata (Kč)</th><th>Podíl z plné výplaty (V = 1 → 100 %)</th></tr></thead><tbody></tbody></table></div>
   <div class="small muted" style="margin-top:6px">Červené V = pod minimem: při této návštěvnosti by někdo dostal méně než dnes. Řádky s ø do 2,0 se nevyplácejí. Hodnoty zadání se pamatují v tomto prohlížeči.</div>
   <script>(function(){
   var C=${data};
@@ -2102,7 +2102,7 @@ function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migC
       var cls=main?'main'+(open[gi]?' open':''):'sub',st=!main&&!open[gi]?' style="display:none"':'';
       h+='<tr class="'+cls+'" data-g="'+gi+'"'+st+(hasSub?' style="cursor:pointer"':'')+'><td>'+(hasSub?'<span class="kk-ar">'+(open[gi]?'▾':'▸')+'</span> ':'')+(main?'<b>'+fmt(c.a,1)+'</b>':'<span class="muted">'+fmt(c.a,1)+'</span>')+'</td><td>'+fmt(b,1)+'</td><td>'+fmt(S,0)+'</td><td'+(low?' class="lo"':'')+'>'+fmt(V,4)+'</td>';
       for(var k=1;k<=8;k++){var y=V*k*b;h+='<td>'+fmt(y,2)+' %<small>('+fmt(y/12,2)+' % měsíčně)</small></td>';}
-      h+='<td><b>'+fmt(Math.floor(S*V),0)+'</b></td></tr>';
+      h+='<td><b>'+fmt(Math.floor(S*V),0)+'</b></td><td'+(low?' class="lo"':'')+'>'+(S>0?fmt(Math.floor(S*V)/S*100,1)+' %<small>(= '+fmt(Math.floor(S*V)/S,3)+' z plné)</small>':'—')+'</td></tr>';
     });
     g('kc-tbl').querySelector('tbody').innerHTML=h;
   }
