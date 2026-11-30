@@ -2344,6 +2344,25 @@ async function vyberyPayoutRows(tab, m) {
   else rows = (await q(`${VYBERY_PAY_SQL} WHERE w.status IN ('paid','rejected') ${month === 'all' ? '' : `AND to_char(coalesce(w.paid_at, w.decided_at) AT TIME ZONE 'Europe/Prague','YYYY-MM') = '${month}'`} ORDER BY coalesce(w.paid_at, w.decided_at) DESC, w.id DESC LIMIT 2000`)).rows;
   return { rows, month, curM };
 }
+// Koeficient K: plná výplata při V = 1 pro každé ø (1,0–10,0) z reálných podporovatelů, kteří prošli kontrolou (účty v Kč)
+async function koefCurve() {
+  const us = (await q(`SELECT s.id, s.mig_position, partner_support->>'std_currency' AS std_currency, partner_support->>'std_total' AS std_total, partner_support->>'std_expanze_all' AS std_expanze_all, partner_support->>'exp_invested' AS exp_invested,
+      partner_support->>'position' AS legacy_position, partner_support->>'ov_exrate' AS ov_exrate, partner_support->>'ov_pos' AS ov_pos
+      FROM supporters s WHERE s.mig_status IN ('ok','reviewed') LIMIT 5000`)).rows.filter((u) => u.std_currency !== 'EUR');
+  const curve = [];
+  for (let i = 0; i < 91; i++) { const a = Math.round((1 + i / 10) * 10) / 10; let sum = 0; us.forEach((u) => { const pp = V.provizeVyplaty(u, { period: '2026-01', avgVisits: a }); if (pp && pp.total != null && isFinite(pp.total)) sum += pp.total; }); curve.push({ a, S: Math.round(sum) }); }
+  return { curve, nUsers: us.length };
+}
+app.get('/admin/koeficient-k.xlsx', requireAdmin, wrap(async (req, res) => {
+  const { buildKoefWorkbook } = require('./koef-xlsx');
+  const XLSX = require('xlsx');
+  const n = (v, d) => { const x = Number(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')); return isFinite(x) && x > 0 ? x : d; };
+  const { curve } = await koefCurve();
+  const wb = buildKoefWorkbook(curve, { cap: n(req.query.cap, 1000000), ref: n(req.query.ref, 4.2), s: n(req.query.s, ''), mx: n(req.query.mx, 48), min: n(req.query.min, 0.3) });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="koeficient-k-${new Date().toISOString().slice(0, 10)}.xlsx"`);
+  res.send(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+}));
 app.get('/admin/vybery', requireAdmin, wrap(async (req, res, next) => {
   const tab = ['vyplata', 'vyplaceno', 'zadosti', 'schvaleni', 'koeficient'].includes(req.query.tab) ? req.query.tab : 'seznam';
   const pendingCount = (await q(`SELECT count(*)::int AS n FROM withdrawal_requests WHERE status='requested'`)).rows[0].n;
@@ -2353,12 +2372,8 @@ app.get('/admin/vybery', requireAdmin, wrap(async (req, res, next) => {
   if (tab === 'seznam' || tab === 'schvaleni') return next();
   // Záložka Koeficient K: plná výplata při V = 1 pro každé ø (1,0–10,0) z reálných podporovatelů, kteří prošli kontrolou (účty v Kč)
   if (tab === 'koeficient') {
-    const us = (await q(`SELECT s.id, s.mig_position, partner_support->>'std_currency' AS std_currency, partner_support->>'std_total' AS std_total, partner_support->>'std_expanze_all' AS std_expanze_all, partner_support->>'exp_invested' AS exp_invested,
-      partner_support->>'position' AS legacy_position, partner_support->>'ov_exrate' AS ov_exrate, partner_support->>'ov_pos' AS ov_pos
-      FROM supporters s WHERE s.mig_status IN ('ok','reviewed') LIMIT 5000`)).rows.filter((u) => u.std_currency !== 'EUR');
-    const curve = [];
-    for (let i = 0; i < 91; i++) { const a = Math.round((1 + i / 10) * 10) / 10; let sum = 0; us.forEach((u) => { const pp = V.provizeVyplaty(u, { period: '2026-01', avgVisits: a }); if (pp && pp.total != null && isFinite(pp.total)) sum += pp.total; }); curve.push({ a, S: Math.round(sum) }); }
-    return res.send(V.adminVyberyKoef({ admin: req.admin, curve, nUsers: us.length, pendingCount, migCount: req.vyberyMig || 0, okCount: req.vyberyOk || 0, paidCount: req.vyberyPaid || 0 }));
+    const { curve, nUsers } = await koefCurve();
+    return res.send(V.adminVyberyKoef({ admin: req.admin, curve, nUsers, pendingCount, migCount: req.vyberyMig || 0, okCount: req.vyberyOk || 0, paidCount: req.vyberyPaid || 0 }));
   }
   const { rows, month, curM } = await vyberyPayoutRows(tab, req.query.m);
   const sums = {}; rows.forEach((r) => { const v = Number(tab === 'vyplaceno' && r.status === 'paid' ? (r.paid_amount != null ? r.paid_amount : r.amount) : r.amount); if (tab === 'vyplaceno' && r.status !== 'paid') return; sums[r.currency] = (sums[r.currency] || 0) + v; });

@@ -2075,6 +2075,7 @@ function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migC
       <div><label>Maximální roční % z podpory</label><input id="kc-mx" inputmode="decimal" value="48" style="width:120px"></div>
       <div><label>Minimální V (dnešní stav)</label><input id="kc-min" inputmode="decimal" value="0,30" style="width:120px"></div>
       <div><button type="button" id="kc-go" class="btn">Přepočítat</button></div>
+      <div><button type="button" id="kc-xl" class="btn sec">⬇ Do Excelu</button></div>
       <div id="kc-ok" class="small muted" style="padding-bottom:10px"></div>
     </div>
     <div id="kc-sum" style="margin-top:12px;font-size:15px"></div>
@@ -2118,6 +2119,7 @@ function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migC
   g('kc-all').addEventListener('click',function(){for(var i=1;i<10;i++)tog(i,true);});
   g('kc-none').addEventListener('click',function(){for(var i=1;i<10;i++)tog(i,false);});
   g('kc-go').addEventListener('click',go);
+  g('kc-xl').addEventListener('click',function(){var q=['cap='+encodeURIComponent(num(g('kc-cap').value)),'ref='+encodeURIComponent(num(g('kc-ref').value)),'s='+encodeURIComponent(num(g('kc-s').value)||''),'mx='+encodeURIComponent(num(g('kc-mx').value)||48),'min='+encodeURIComponent(num(g('kc-min').value)||0.3)];location.href='/admin/koeficient-k.xlsx?'+q.join('&');});
   ['kc-cap','kc-ref','kc-min','kc-s','kc-mx'].forEach(function(i){g(i).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();go();}});});
   calc();
   })();<\/script>`);
