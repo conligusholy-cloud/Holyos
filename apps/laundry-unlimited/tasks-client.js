@@ -1,7 +1,9 @@
 // Laundry Unlimited — Úkoly týmu: seznam (standardní filtry ColFilters), rychlé filtry, detail s historií a komentáři
 (function () {
   'use strict';
-  var D = { tasks: [], people: [], me: {}, statuses: {}, priorities: {} };
+  var D = { tasks: [], people: [], leads: [], me: {}, statuses: {}, priorities: {} };
+  var leadOf = function (id) { return (D.leads || []).filter(function (l) { return String(l.id) === String(id); })[0] || null; };
+  var iso = function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   var QF = 'mine', T = null;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -30,7 +32,9 @@
   }
   function rowHtml(t) {
     return '<tr data-id="' + t.id + '"' + (OPEN(t) ? '' : ' class="dn"') + '>' +
-      '<td><div class="tt">' + esc(t.title) + '</div>' + (t.description ? '<div class="ds">' + esc(t.description) + '</div>' : '') + '</td>' +
+      '<td><div class="tt">' + esc(t.title) + '</div>' + (t.description ? '<div class="ds">' + esc(t.description) + '</div>' : '') + (t.lead_id && leadOf(t.lead_id) ? '<div class="ds">🤝 ' + esc(leadOf(t.lead_id).name) + '</div>' : '') + '</td>' +
+      '<td>' + (esc(t.country) || '<span class="mut">—</span>') + '</td>' +
+      '<td>' + (esc(t.city) || '<span class="mut">—</span>') + '</td>' +
       '<td>' + stSel(t) + '</td>' +
       '<td class="p-' + esc(t.priority) + '">' + esc(D.priorities[t.priority] || t.priority) + '</td>' +
       '<td>' + (t.assignee_name ? esc(t.assignee_name) + (t.assignee_key === D.me.key ? ' <span class="mut">(já)</span>' : '') : '<span class="mut">nepřiřazeno</span>') + '</td>' +
@@ -41,9 +45,11 @@
       '<td class="mut">' + (t.comments ? '💬 ' + t.comments : '') + (t.files ? ' 📎 ' + t.files : '') + '</td></tr>';
   }
   function build() {
-    $('#tk').innerHTML = '<thead><tr><th>Úkol</th><th>Stav</th><th>Priorita</th><th>Řešitel</th><th>Zadal</th><th>Termín</th><th>Změna</th><th>Poslední komentář</th><th></th></tr></thead><tbody></tbody>';
+    $('#tk').innerHTML = '<thead><tr><th>Úkol</th><th>Země</th><th>Město</th><th>Stav</th><th>Priorita</th><th>Řešitel</th><th>Zadal</th><th>Termín</th><th>Změna</th><th>Poslední komentář</th><th></th></tr></thead><tbody></tbody>';
     var cols = [
       { key: 'title', label: 'Úkol', type: 'text', ph: 'Hledat…', get: function (t) { return t.title + ' ' + (t.description || ''); }, sortGet: function (t) { return t.title; }, enum: false },
+      { key: 'country', label: 'Země', type: 'text', get: function (t) { return t.country || '(prázdné)'; }, enum: true },
+      { key: 'city', label: 'Město', type: 'text', get: function (t) { return t.city || '(prázdné)'; }, enum: true },
       { key: 'status', label: 'Stav', type: 'text', get: function (t) { return D.statuses[t.status] || t.status; }, enum: true },
       { key: 'priority', label: 'Priorita', type: 'text', get: function (t) { return D.priorities[t.priority] || t.priority; }, sortGet: function (t) { return { urgent: 0, high: 1, normal: 2, low: 3 }[t.priority]; }, enum: true },
       { key: 'assignee', label: 'Řešitel', type: 'text', get: function (t) { return t.assignee_name || 'nepřiřazeno'; }, enum: true },
@@ -60,7 +66,7 @@
     var f = (QUICK.filter(function (x) { return x[0] === QF; })[0] || QUICK[0])[2];
     var rows = D.tasks.filter(f);
     if (T) T.setRows(rows);
-    else $('#tk tbody').innerHTML = rows.map(rowHtml).join('') || '<tr><td colspan="10" class="mut">Žádné tasky.</td></tr>';
+    else $('#tk tbody').innerHTML = rows.map(rowHtml).join('') || '<tr><td colspan="12" class="mut">Žádné tasky.</td></tr>';
   }
   function load(openId) {
     return call('/admin/api/tasks').then(function (j) {
@@ -107,9 +113,19 @@
     return '<label>Co je potřeba udělat *</label><input name="title" maxlength="200" value="' + esc(t.title || '') + '" required autocomplete="off">' +
       '<label>Popis / zadání</label><textarea name="description" maxlength="8000" placeholder="Podrobnosti, odkazy, co má být výsledkem…">' + esc(t.description || '') + '</textarea>' +
       '<div class="mrow"><div><label>Řešitel</label><select name="assignee_key">' + peopleOpts(t.assignee_key || (t.id ? '' : '')) + '</select></div>' +
-      '<div><label>Termín</label><input name="due_date" type="date" value="' + esc(dOnly(t.due_date)) + '"></div>' +
+      '<div><label>Termín</label><input name="due_date" type="date" class="dpk" value="' + esc(dOnly(t.due_date)) + '" title="Klikni a vyber den v kalendáři"><div class="dq">' + [['dnes', 'Dnes'], ['1', 'Zítra'], ['7', 'Za týden'], ['14', 'Za 14 dní'], ['eom', 'Konec měsíce'], ['', 'Bez termínu']].map(function (x) { return '<button type="button" data-dq="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
       '<div><label>Priorita</label><select name="priority">' + opt(D.priorities, t.priority) + '</select></div>' +
-      '<div><label>Stav</label><select name="status">' + opt(D.statuses, t.status) + '</select></div></div>' + attBox();
+      '<div><label>Stav</label><select name="status">' + opt(D.statuses, t.status) + '</select></div></div>' +
+      '<div class="mrow"><div><label>Lead (nepovinné)</label><select name="lead_id"><option value="">— bez leadu —</option>' + (D.leads || []).map(function (l) { return '<option value="' + l.id + '"' + (String(l.id) === String(t.lead_id || '') ? ' selected' : '') + '>' + esc(l.name) + (l.company ? ' · ' + esc(l.company) : '') + (l.country ? ' (' + esc(l.country) + ')' : '') + '</option>'; }).join('') + '</select></div>' +
+      '<div><label>Země</label><input name="country" maxlength="80" list="tk-dl-cty" value="' + esc(t.country || '') + '" placeholder="např. Česko" autocomplete="off"></div>' +
+      '<div><label>Město</label><input name="city" maxlength="80" list="tk-dl-city" value="' + esc(t.city || '') + '" placeholder="např. Brno" autocomplete="off"></div></div>' +
+      dlists() + attBox();
+  }
+  function dlists() {
+    var u = function (a) { var o = {}; a.forEach(function (x) { if (x) o[x] = 1; }); return Object.keys(o).sort(function (a, b) { return a.localeCompare(b, 'cs'); }); };
+    var all = (D.leads || []).concat(D.tasks || []);
+    return '<datalist id="tk-dl-cty">' + u(all.map(function (x) { return x.country; })).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>' +
+      '<datalist id="tk-dl-city">' + u(all.map(function (x) { return x.city; })).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
   }
   function readForm(box) { var d = {}; box.querySelectorAll('input[name],textarea[name],select[name]').forEach(function (i) { d[i.name] = i.value; }); return d; }
   function modal(title, inner) {
@@ -117,6 +133,19 @@
     var o = document.createElement('div'); o.className = 'mov';
     o.innerHTML = '<div class="mbox"><button type="button" class="mx" aria-label="Zavřít">✕</button><h3>' + title + '</h3>' + inner + '</div>';
     document.body.appendChild(o); o.querySelector('.mx').onclick = closeModal; document.addEventListener('keydown', onEsc);
+    // Termín: klik kamkoli do pole otevře kalendář; tlačítka pro rychlou volbu
+    o.addEventListener('click', function (e) {
+      var di = e.target.closest('input.dpk'); if (di && di.showPicker) { try { di.showPicker(); } catch (x) { /* starší prohlížeč */ } }
+      var q = e.target.closest('[data-dq]'); if (!q) return;
+      var inp = o.querySelector('input.dpk'), v = q.getAttribute('data-dq'), d = new Date();
+      if (v === '') inp.value = ''; else if (v === 'eom') inp.value = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0)); else { d.setDate(d.getDate() + (v === 'dnes' ? 0 : +v)); inp.value = iso(d); }
+    });
+    o.addEventListener('change', function (e) {
+      if (!e.target.matches('select[name="lead_id"]')) return;
+      var l = leadOf(e.target.value); if (!l) return;
+      var c = o.querySelector('input[name="country"]'), m = o.querySelector('input[name="city"]');
+      if (l.country) c.value = l.country; if (l.city) m.value = l.city;
+    });
     return o;
   }
   function newTask() {
