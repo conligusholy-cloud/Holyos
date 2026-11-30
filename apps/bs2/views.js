@@ -1682,7 +1682,7 @@ const BASE_COLS = BASE_COLS_ALL.filter(c => c.key !== 'expansion' && c.key !== '
 { const _c = BASE_COLS.find(c => c.key === 'std_check'); if (_c && !_c._man) { const _r = _c.render; _c._man = true; _c.render = (r) => _r(r) + (r.man_checked === 'true' ? ` <span class="badge active" title="${esc('Ručně zkontrolováno' + (r.man_checked_at ? ' ' + new Date(r.man_checked_at).toLocaleDateString('cs-CZ') : '') + (r.man_note ? ' · ' + r.man_note : ''))}">✔ zkontrolováno</span>` : ''); } }
 // Admin → Výběry: přehled uživatelů s podporou (Pozice, PIV, Expanze, Standardní podpora, Expanze + standardní)
 function vyberyTabs(active, pending = 0, mig = 0, ok = 0, paid = 0) {
-  const t = [['seznam', 'Seznam', '/admin/vybery'], ['schvaleni', 'K ruční kontrole' + (mig ? ' (' + mig + ')' : ''), '/admin/vybery?tab=schvaleni'], ['vyplata', 'Prošlo kontrolou' + (ok ? ' (' + ok + ')' : ''), '/admin/vybery?tab=vyplata'], ['zadosti', 'Žádosti' + (pending ? ' (' + pending + ')' : ''), '/admin/vybery?tab=zadosti'], ['vyplaceno', 'Vyplaceno' + (paid ? ' (' + paid + ')' : ''), '/admin/vybery?tab=vyplaceno']];
+  const t = [['seznam', 'Seznam', '/admin/vybery'], ['schvaleni', 'K ruční kontrole' + (mig ? ' (' + mig + ')' : ''), '/admin/vybery?tab=schvaleni'], ['vyplata', 'Prošlo kontrolou' + (ok ? ' (' + ok + ')' : ''), '/admin/vybery?tab=vyplata'], ['zadosti', 'Žádosti' + (pending ? ' (' + pending + ')' : ''), '/admin/vybery?tab=zadosti'], ['vyplaceno', 'Vyplaceno' + (paid ? ' (' + paid + ')' : ''), '/admin/vybery?tab=vyplaceno'], ['koeficient', 'Koeficient K', '/admin/vybery?tab=koeficient']];
   return `<div class="row" style="gap:6px;margin:4px 0 14px;flex-wrap:wrap">${t.map(([k, l, h]) => `<a class="btn ${k === active ? '' : 'sec'}" href="${h}">${esc(l)}</a>`).join('')}</div>`;
 }
 // QR platba k žádosti o výběr: CZK → QR Platba (SPAYD, účet převeden na IBAN), EUR → EPC/SEPA QR. Generuje se v prohlížeči.
@@ -2056,6 +2056,52 @@ function adminVyberyPayouts({ migCount = 0, okCount = 0, verified = [], booked =
       h.addEventListener('mouseenter',function(){ var b=h.getBoundingClientRect(); pop.style.display='block'; var w=pop.offsetWidth, hh=pop.offsetHeight; var x=Math.min(Math.max(8,b.left-w/2), window.innerWidth-w-8); var y=b.bottom+8; if(y+hh>window.innerHeight-8) y=Math.max(8,b.top-hh-8); pop.style.left=x+'px'; pop.style.top=y+'px'; });
       h.addEventListener('mouseleave',function(){ pop.style.display='none'; });
       h.addEventListener('click',function(e){ e.stopPropagation(); pop.style.display = pop.style.display==='block' ? 'none' : 'block'; }); }); })();<\/script>`; })() : ''}`, holyosUrl);
+}
+// Admin → Výběry → Koeficient K: pracovní tabulka (ø × k) s přepočtem podle maximální možné měsíční výplaty.
+// Plná výplata při V = 1 pro každé ø se počítá z reálných podporovatelů (prošli kontrolou, účty v Kč) pravidly provizeVyplaty.
+function adminVyberyKoef({ admin, curve = [], nUsers = 0, pendingCount = 0, migCount = 0, okCount = 0, paidCount = 0 }) {
+  const data = JSON.stringify(curve).replace(/</g, '\\u003c');
+  return adminLayout('Výběry', 'vyb', admin, `
+  <style>main{max-width:none!important;padding-left:24px;padding-right:24px}.kk td,.kk th{text-align:right;white-space:nowrap}.kk td:first-child,.kk th:first-child{text-align:left}.kk .lo{background:rgba(248,113,113,.18);color:#fca5a5;font-weight:700}.kk small{display:block;color:#93c5fd;font-style:italic;font-size:11px}</style>
+  <h1 style="margin:0 0 6px">Výběry</h1>
+  ${vyberyTabs('koeficient', pendingCount, migCount, okCount, paidCount)}
+  <div class="card" style="max-width:980px">
+    <div style="font-size:16px;font-weight:800;margin-bottom:8px">Koeficient K: tabulka podle maximální výplaty</div>
+    <div class="small muted" style="margin-bottom:10px">Maximální výplata platí při referenční návštěvnosti. Pod ní zůstává V stejné (výplata klesá s tržbami), nad ní se V sníží, aby se maximum nepřekročilo. Skutečné roční % = V × k × základní %. Plná výplata při V = 1 je spočtená z ${nUsers} podporovatelů, kteří prošli kontrolou (účty v Kč).</div>
+    <div class="row" style="gap:12px;align-items:flex-end;flex-wrap:wrap">
+      <div><label>Mohu vyplácet maximálně měsíčně (Kč)</label><input id="kc-cap" inputmode="decimal" value="1 000 000" style="width:180px"></div>
+      <div><label>Referenční návštěvnost ø</label><input id="kc-ref" inputmode="decimal" value="4,2" style="width:120px"></div>
+      <div><label>Minimální V (dnešní stav)</label><input id="kc-min" inputmode="decimal" value="0,30" style="width:120px"></div>
+    </div>
+    <div id="kc-sum" style="margin-top:12px;font-size:15px"></div>
+  </div>
+  <div class="card" style="overflow-x:auto;margin-top:10px"><table class="kk" id="kc-tbl"><thead><tr><th>ø</th><th>Základní %</th><th>Plná výplata při V = 1 (Kč)</th><th>V</th>${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => '<th>k = ' + k + '</th>').join('')}<th>Maximální možná výplata (Kč)</th></tr></thead><tbody></tbody></table></div>
+  <div class="small muted" style="margin-top:6px">Červené V = pod minimem: při této návštěvnosti by někdo dostal méně než dnes. Řádky s ø do 2,0 se nevyplácejí. Hodnoty zadání se pamatují v tomto prohlížeči.</div>
+  <script>(function(){
+  var C=${data};
+  function g(i){return document.getElementById(i);}
+  function num(v){var x=Number(String(v).replace(/\\s/g,'').replace(',','.'));return isFinite(x)?x:0;}
+  function fmt(x,d){return Number(x).toLocaleString('cs-CZ',{minimumFractionDigits:d,maximumFractionDigits:d});}
+  function base(a){return a<=2.0001?0:Math.min(18.6,Math.floor(a*10+1e-9)/10);}
+  try{var sv=JSON.parse(localStorage.getItem('bs2_koef')||'null');if(sv){g('kc-cap').value=sv.cap;g('kc-ref').value=sv.ref;g('kc-min').value=sv.min;}}catch(e){}
+  function calc(){
+    var cap=num(g('kc-cap').value),ref=num(g('kc-ref').value),mn=num(g('kc-min').value);
+    try{localStorage.setItem('bs2_koef',JSON.stringify({cap:g('kc-cap').value,ref:g('kc-ref').value,min:g('kc-min').value}));}catch(e){}
+    var sr=0;C.forEach(function(c){if(Math.abs(c.a-ref)<0.05)sr=c.S;});
+    var vref=sr>0?Math.min(1,Math.floor(cap/sr*1e4)/1e4):0;
+    g('kc-sum').innerHTML='Plná výplata při ø '+fmt(ref,1)+' (V = 1): <b>'+fmt(sr,0)+' Kč</b> · V při referenčním ø: <b>'+fmt(vref,4)+'</b>'+(vref<mn&&vref>0?' <span style="color:#fca5a5">— pod minimem '+fmt(mn,2)+'</span>':'');
+    var h='';
+    C.forEach(function(c){
+      var b=base(c.a),V=c.S>0?Math.min(vref,Math.floor(cap/c.S*1e4)/1e4):0,low=c.S>0&&V<mn-1e-9;
+      h+='<tr><td>'+fmt(c.a,1)+'</td><td>'+fmt(b,1)+'</td><td>'+fmt(c.S,0)+'</td><td'+(low?' class="lo"':'')+'>'+fmt(V,4)+'</td>';
+      for(var k=1;k<=8;k++){var y=V*k*b;h+='<td>'+fmt(y,2)+'<small>('+fmt(y/12,2)+' % m.)</small></td>';}
+      h+='<td><b>'+fmt(Math.floor(c.S*V),0)+'</b></td></tr>';
+    });
+    g('kc-tbl').querySelector('tbody').innerHTML=h;
+  }
+  ['kc-cap','kc-ref','kc-min'].forEach(function(i){g(i).addEventListener('input',calc);});
+  calc();
+  })();<\/script>`);
 }
 function adminVybery({ activeTab = 'seznam', paidCount = 0, migCount = 0, okCount = 0, admin, rows, qstr = '', onlySup = false, onlyBad = false, onlyCur = false, onlyEur = false, onlyUnchk = false, fc = null, curN = null, badKinds = {}, pendingCount = 0, posCounts = {}, totalCount = null, holyosUrl }) {
   const cols = ['legacy_position', 'piv', 'ex_podpora', 'st_podpora', 'exp_std', 'exp_std_eur', 'std_check', 'acc_cur', 'mig_manual', 'mig_palety_czk', 'mig_palety_eur', 'mig_expanze_czk', 'mig_expanze_eur', 'mig_balicky_czk', 'mig_balicky_eur', 'mig_opakovacky_czk', 'mig_opakovacky_eur', 'mig_position', 'mig_pos_ok', 'mig_pay', 'mig_check'].map(k => BASE_COLS.find(c => c.key === k));
@@ -2992,4 +3038,4 @@ function errorPage(title, text, back = '/') {
   return layout({ title, body: `<div class="auth"><div class="card"><h2 style="margin-top:0">${esc(title)}</h2><p class="muted">${esc(text)}</p><a class="btn full" href="${back}">Pokračovat</a></div></div>` });
 }
 
-module.exports = { userNav, provizeVyplaty, supporterVyberyGate, adminVyberyPayouts, userTfaLoginPage, tfaPage, adminPartnerSupport, presenceWidget, PRESENCE_HTML, PRESENCE_CSS, PRESENCE_JS, locVopPage, locGdprPage, adminLayout, ADMIN_NAV, adminSuggestions, adminLive: (...a) => SV.adminLive(...a), adminStats: (...a) => SV.adminStats(...a), adminStatsUser: (...a) => SV.adminStatsUser(...a), consentPage, resetPage, admin2faPage, vopPage, gdprPage, supportPage, adminSupport, adminTransfers, DEFAULT_COLS, esc, layout, loginPage, activatePage, forgotPage, joinPage, supporterHome, supporterCompounder, supporterTeam, supporterNetwork, supporterMine, supporterVybery, vyberyVisible, adminVybery, supporterCredit, supporterProducts, passwordPage, aiChatPage, adminDash, adminSupporters, adminProducts, adminOrders, adminAiChat, setBuild, adminSupporterDetail, adminImport, errorPage };
+module.exports = { userNav, provizeVyplaty, supporterVyberyGate, adminVyberyPayouts, adminVyberyKoef, userTfaLoginPage, tfaPage, adminPartnerSupport, presenceWidget, PRESENCE_HTML, PRESENCE_CSS, PRESENCE_JS, locVopPage, locGdprPage, adminLayout, ADMIN_NAV, adminSuggestions, adminLive: (...a) => SV.adminLive(...a), adminStats: (...a) => SV.adminStats(...a), adminStatsUser: (...a) => SV.adminStatsUser(...a), consentPage, resetPage, admin2faPage, vopPage, gdprPage, supportPage, adminSupport, adminTransfers, DEFAULT_COLS, esc, layout, loginPage, activatePage, forgotPage, joinPage, supporterHome, supporterCompounder, supporterTeam, supporterNetwork, supporterMine, supporterVybery, vyberyVisible, adminVybery, supporterCredit, supporterProducts, passwordPage, aiChatPage, adminDash, adminSupporters, adminProducts, adminOrders, adminAiChat, setBuild, adminSupporterDetail, adminImport, errorPage };
