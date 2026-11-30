@@ -162,6 +162,15 @@
       body.review-on .modal, body.review-on .modal.wide { width: 96vw; max-width: 96vw; height: 47vh; max-height: 47vh; }
       #review-pane { top: auto; bottom: 1vh; left: 2vw; right: 2vw; width: auto; height: 49vh; }
     }
+    /* Vyhledávací výběr (firma, příjemce): píšu → dole se vypíšou shody → klik vybere */
+    .ss-wrap { position: relative; }
+    .ss-wrap > select { display: none; }
+    .ss-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 1100; max-height: 300px; overflow: auto; background: var(--surface2, #1b2234); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.5); }
+    .ss-list[hidden] { display: none; }
+    .ss-item { padding: 8px 12px; cursor: pointer; font-size: .92em; border-bottom: 1px solid rgba(255,255,255,.04); }
+    .ss-item:hover, .ss-item.on { background: rgba(99,102,241,.28); }
+    .ss-item mark { background: transparent; color: #a5b4fc; font-weight: 700; }
+    .ss-empty { padding: 10px 12px; color: var(--text2); font-size: .9em; }
     /* Živý náhled vydávané faktury: formulář vlevo, náhled dokladu vpravo */
     body.invpv-on .modal-overlay { justify-content: flex-start; align-items: flex-start; padding: 2vh 0 0 1vw; }
     body.invpv-on .modal.wide { max-width: calc(54vw - 24px); width: calc(54vw - 24px); height: 96vh; max-height: 96vh; box-sizing: border-box; }
@@ -1927,6 +1936,43 @@
       openDetail(id);
     };
 
+    // ── Vyhledávací výběr nad <select>: zachová původní select (hodnota, onchange), jen přidá políčko s našeptávačem ──
+    const ssNorm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    window.searchSelect = function (sel, placeholder) {
+      if (!sel || sel._ss) return;
+      const wrap = document.createElement('div'); wrap.className = 'ss-wrap';
+      sel.parentNode.insertBefore(wrap, sel); wrap.appendChild(sel);
+      const inp = document.createElement('input'); inp.type = 'text'; inp.autocomplete = 'off'; inp.placeholder = placeholder || 'Začni psát…';
+      const list = document.createElement('div'); list.className = 'ss-list'; list.hidden = true;
+      wrap.insertBefore(inp, sel); wrap.appendChild(list);
+      let hits = [], cur = -1;
+      const textOf = () => { const o = sel.options[sel.selectedIndex]; return o && o.value ? o.textContent : ''; };
+      const sync = () => { if (document.activeElement !== inp) inp.value = textOf(); };
+      // programové nastavení sel.value (např. předvyplnění příjemce) se hned promítne do políčka
+      const d = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+      Object.defineProperty(sel, 'value', { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, v); sync(); } });
+      const hl = (txt, words) => { let h = escapeHtml(txt); words.forEach((w) => { if (!w) return; const n = ssNorm(txt); const i = n.indexOf(w); if (i >= 0) { const seg = txt.substr(i, w.length); h = h.replace(escapeHtml(seg), '<mark>' + escapeHtml(seg) + '</mark>'); } }); return h; };
+      const draw = () => {
+        const words = ssNorm(inp.value).split(/\s+/).filter(Boolean);
+        hits = [].filter.call(sel.options, (o) => o.value && words.every((w) => ssNorm(o.textContent).includes(w))).slice(0, 60);
+        cur = hits.length ? 0 : -1;
+        list.innerHTML = hits.length ? hits.map((o, i) => '<div class="ss-item' + (i === cur ? ' on' : '') + '" data-i="' + i + '">' + hl(o.textContent, words) + '</div>').join('') : '<div class="ss-empty">Nic nenalezeno</div>';
+        list.hidden = false;
+      };
+      const pick = (o) => { if (!o) return; d.set.call(sel, o.value); inp.value = o.textContent; list.hidden = true; sel.dispatchEvent(new Event('change', { bubbles: true })); };
+      inp.addEventListener('focus', () => { inp.select(); draw(); });
+      inp.addEventListener('input', draw);
+      inp.addEventListener('keydown', (e) => {
+        if (list.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { draw(); return; }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!hits.length) return; cur = (cur + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length; [].forEach.call(list.children, (c, i) => c.classList.toggle('on', i === cur)); const on = list.children[cur]; if (on) on.scrollIntoView({ block: 'nearest' }); }
+        else if (e.key === 'Enter') { e.preventDefault(); if (cur >= 0) pick(hits[cur]); }
+        else if (e.key === 'Escape') { e.stopPropagation(); list.hidden = true; inp.value = textOf(); inp.blur(); }
+      });
+      list.addEventListener('mousedown', (e) => { const it = e.target.closest('.ss-item'); if (!it) return; e.preventDefault(); pick(hits[+it.dataset.i]); inp.blur(); });
+      inp.addEventListener('blur', () => setTimeout(() => { list.hidden = true; if (!inp.value.trim() && sel.value && sel.querySelector('option[value=""]')) { pick(sel.querySelector('option[value=""]')); inp.value = ''; } else inp.value = textOf(); }, 120));
+      sel._ss = { sync }; sync();
+    };
+
     // ── Živý náhled faktury v okně Nová / Upravit fakturu ──
     let _pvTimer = null, _pvSeq = 0;
     function closeInvoicePreview() { const p = document.getElementById('invpv'); if (p) p.remove(); document.body.classList.remove('invpv-on'); clearTimeout(_pvTimer); }
@@ -2744,7 +2790,7 @@
         subject: subject || undefined,
       });
       if (r.status !== 200) {
-        return alert('Chyba: ' + (r.data?.error || r.data?.reason || r.status));
+        return alert('Chyba: ' + (r.data?.error || r.status) + (r.data?.reason ? '\nDůvod: ' + r.data.reason : '') + (r.data?.hint ? '\n' + r.data.hint : ''));
       }
       alert('✅ Faktura odeslána na ' + r.data.sent_to + '\nMessage ID: ' + (r.data.message_id || 'N/A'));
       openDetail(id); loadInvoices(); loadSummary();
@@ -3209,6 +3255,8 @@
         autoPickBankAccount();
         loadCreateDocNumber();
       }
+      searchSelect(document.getElementById('c-company'), 'Začni psát název firmy nebo IČO…');
+      searchSelect(document.getElementById('c-consignee'), 'Bez příjemce — začni psát pro výběr…');
       setupInvoicePreview();
     };
 
@@ -3901,7 +3949,7 @@
     window.resendBs2 = async function(id, no) {
       if (!confirm('Poslat fakturu ' + no + ' znovu e-mailem odběrateli?')) return;
       const r = await api('POST', '/api/accounting/invoices/' + id + '/send', {});
-      alert(r.status === 200 ? 'Odesláno.' : 'Odeslání selhalo: ' + ((r.data && r.data.error) || r.status));
+      alert(r.status === 200 ? 'Odesláno.' : 'Odeslání selhalo: ' + ((r.data && r.data.error) || r.status) + (r.data && r.data.reason ? '\nDůvod: ' + r.data.reason : ''));
       loadBs2Invoices();
     };
     // Standardní sloupcové filtry + řazení — faktury Best Series 2.0 (produkty / online)

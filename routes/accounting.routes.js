@@ -3681,6 +3681,7 @@ router.post('/invoices/:id/send', async (req, res, next) => {
 
     const result = await sendMail({
       audience: 'customer',
+      manual: true, // ruční odeslání tlačítkem — pozastavení automatických e-mailů zákazníkům se neuplatní
       from: senderEmail,
       to: recipient,
       subject,
