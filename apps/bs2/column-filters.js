@@ -262,8 +262,8 @@
         '<button type="button" class="cf-op" data-cfk="' + escH(key) + '" title="' + escH(def[0] + (OP_TITLES[c.op] ? ' — ' + OP_TITLES[c.op] : '') + ' (klikni pro změnu)') + '">' + def[1] + '</button>' +
         (def[2] === 3
           ? '<input class="cf-in cf-ro" readonly data-cfk="' + escH(key) + '" data-vi="1" value="' + escH((c.vals || []).join(', ')) + '" placeholder="' + escH(ph) + '" title="' + escH((c.vals || []).join(', ') || 'Klikni a vyber hodnoty') + '">'
-          : '<input class="cf-in" data-cfk="' + escH(key) + '" data-vi="1" value="' + escH(def[2] ? c.v : '') + '" placeholder="' + escH(ph) + '"' + (def[2] === 0 ? ' disabled' : '') + '>') +
-        (def[2] === 2 ? '<input class="cf-in cf-in2" data-cfk="' + escH(key) + '" data-vi="2" value="' + escH(c.v2 || '') + '" placeholder="do">' : '') +
+          : '<input class="cf-in" autocomplete="off" name="cf-' + escH(key) + '-' + Math.random().toString(36).slice(2, 7) + '" data-cfk="' + escH(key) + '" data-vi="1" value="' + escH(def[2] ? c.v : '') + '" placeholder="' + escH(ph) + '"' + (def[2] === 0 ? ' disabled' : '') + '>') +
+        (def[2] === 2 ? '<input class="cf-in cf-in2" autocomplete="off" data-cfk="' + escH(key) + '" data-vi="2" value="' + escH(c.v2 || '') + '" placeholder="do">' : '') +
         (extra > 0 ? '<button type="button" class="cf-more" data-cfk="' + escH(key) + '" title="Další podmínky (' + extra + ')">+' + extra + '</button>' : '') +
         (on || extra > 0 ? '<button type="button" class="cf-x" data-cfk="' + escH(key) + '" title="Zrušit filtr sloupce">✕</button>' : '') +
         '</div>';
@@ -489,6 +489,7 @@
     const colsAll = o.columns || [];
     const fcols = colsAll.filter((c) => c && c.filter !== false);
     const sort = { key: null, dir: 1 };
+    const sumOn = {}; // sloupce se zapnutým součtem (Σ)
     let rows = [];
     let visible = [];
     const limit = o.limit || 500;
@@ -514,6 +515,7 @@
           if (th.querySelector('.cf-sort')) return;
           th.style.whiteSpace = 'nowrap';
           th.insertAdjacentHTML('beforeend', ' <button type="button" class="cf-sort" data-sk="' + escH(c.key) + '" style="background:none;border:none;color:var(--text2,#9ca3af);cursor:pointer;padding:0 2px"></button>');
+          if (c.sum) th.insertAdjacentHTML('beforeend', ' <button type="button" class="cf-sigma" data-sk="' + escH(c.key) + '" title="Součet hodnot ve sloupci (podle aktuálního filtru)" style="background:none;border:1px solid var(--border2,#475569);border-radius:6px;color:var(--text2,#9ca3af);cursor:pointer;padding:0 5px;font-size:11px;font-weight:800">Σ</button><div class="cf-sumv" data-sk="' + escH(c.key) + '" style="display:none;font-size:12px;font-weight:800;color:#22c55e;text-transform:none;letter-spacing:0;margin-top:2px"></div>');
         });
         const tr = document.createElement('tr'); tr.className = 'cf-filter-row';
         let h = '';
@@ -525,6 +527,8 @@
         thead.appendChild(tr);
         cf.bind(tr);
         head.addEventListener('click', (e) => {
+          const sg = e.target.closest('.cf-sigma');
+          if (sg) { e.stopPropagation(); e.preventDefault(); sumOn[sg.dataset.sk] = !sumOn[sg.dataset.sk]; render(); return; }
           const b = e.target.closest('.cf-sort'); if (!b) return;
           e.stopPropagation(); e.preventDefault();
           const c = colByKey[b.dataset.sk]; if (!c) return;
@@ -591,6 +595,17 @@
         }
       }
       markSort(tbl);
+      // Součet (Σ): přes všechny řádky po filtrování (ne jen vykreslené); sloupec může dělit podle měny (sumBy)
+      tbl.querySelectorAll('.cf-sigma').forEach((sb) => {
+        const c = colByKey[sb.dataset.sk]; const on = !!sumOn[sb.dataset.sk];
+        sb.style.color = on ? '#22c55e' : ''; sb.style.borderColor = on ? '#22c55e' : '';
+        const out = sb.parentNode.querySelector('.cf-sumv[data-sk="' + sb.dataset.sk + '"]'); if (!out || !c) return;
+        if (!on) { out.style.display = 'none'; out.textContent = ''; return; }
+        const g = new Map();
+        list.forEach((r) => { const v = c.get(r); if (v == null || v === '' || isNaN(Number(v))) return; const k = c.sumBy ? String(c.sumBy(r) || '') : ''; g.set(k, (g.get(k) || 0) + Number(v)); });
+        out.style.display = '';
+        out.textContent = g.size ? 'Σ ' + [...g.entries()].map(([k, v]) => (Math.round(v * 100) / 100).toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + (k ? ' ' + k : '')).join(' + ') : 'Σ 0';
+      });
       if (parts && parts.info) {
         const n = cf.activeCount();
         parts.info.innerHTML = (n ? 'Zobrazeno <b>' + list.length + '</b> z ' + rows.length + ' ' + noun : 'Zobrazeno všech ' + rows.length + ' ' + noun) +
