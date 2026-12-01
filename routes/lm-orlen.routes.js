@@ -171,11 +171,41 @@ router.post('/:id(\\d+)/email', async (req, res, next) => {
         osoba: osoba ? osoba.jmeno : (komu.toLowerCase() === String(p.email || '').toLowerCase() ? '' : komu),
         text: 'Předmět: ' + predmet + (link ? '\nOdkaz: ' + link : '') + '\nOd: ' + (r.from || from || '') + ' → ' + komu + '\n\n' + text, kdo: s(b.kdo, 120), created_at: now }]).slice(-1000);
       p.kontakt_at = now.slice(0, 10);
+      p.koncept = null; // odesláno → rozepsaný koncept už není potřeba
       if (p.stav === 'oslovit') { p.historie = (p.historie || []).concat([{ at: now, z: 'oslovit', na: 'osloven' }]).slice(-40); p.stav = 'osloven'; }
       p.updated_at = now;
     }
     await save(list);
     res.json({ ok: true, partner: p, test, od: r.from || from || null, komu });
+  } catch (e) { next(e); }
+});
+
+// POST /:id/spravce {spravce_email, spravce_jmeno} — rychlá změna správce kontaktu ze seznamu
+router.post('/:id(\\d+)/spravce', async (req, res, next) => {
+  try {
+    const list = await load();
+    const p = list.find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    const em = s((req.body || {}).spravce_email, 160);
+    if (em && !EMAIL_RE.test(em)) return res.status(400).json({ error: 'Neplatný e-mail správce' });
+    p.spravce_email = em; p.spravce_jmeno = em ? s((req.body || {}).spravce_jmeno, 120) : '';
+    await save(list);
+    res.json({ ok: true, partner: p });
+  } catch (e) { next(e); }
+});
+
+// POST /:id/koncept {komu, jazyk, odkaz, predmet, text, zadani} — uloží rozepsaný e-mail (prázdný = smaže koncept)
+router.post('/:id(\\d+)/koncept', async (req, res, next) => {
+  try {
+    const list = await load();
+    const p = list.find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    const b = req.body || {};
+    const k = { komu: s(b.komu, 160), jazyk: ['cs', 'en', 'pl'].includes(b.jazyk) ? b.jazyk : 'cs', odkaz: String(b.odkaz) === 'false' ? 'false' : 'true',
+      predmet: s(b.predmet, 200), text: String(b.text == null ? '' : b.text).slice(0, 8000), zadani: s(b.zadani, 1000), at: new Date().toISOString() };
+    if (!k.predmet && !k.zadani && !k.text.trim()) p.koncept = null; else p.koncept = k; // updated_at se nemění, ať seznam neskáče
+    await save(list);
+    res.json({ ok: true, koncept: p.koncept });
   } catch (e) { next(e); }
 });
 

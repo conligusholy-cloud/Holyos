@@ -15,6 +15,13 @@ function dnu(s){if(!s)return null;return Math.floor((Date.now()-new Date(s+'T00:
 function dt(s){if(!s)return '—';var d=new Date(s.length===10?s+'T00:00:00':s);if(isNaN(d))return e(s);return d.toLocaleDateString('cs-CZ',{day:'numeric',month:'numeric',year:'numeric'})+(s.length>10?' '+d.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}):'');}
 function nowLocal(){var d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);}
 function byId(id){return (list||[]).filter(function(x){return x.id===id;})[0];}
+function spShow(p){return p.spravce_jmeno||spName(p.spravce_email)||p.spravce_email||'';}
+function spCell(p){
+ var vol=SP.filter(function(x){return /Holý/i.test(x.jmeno);});if(!vol.length)vol=SP;
+ var cur=String(p.spravce_email||'').toLowerCase(),has=!cur||vol.some(function(x){return x.email.toLowerCase()===cur;});
+ return '<select class="orl-sp" data-orl-sp="'+p.id+'" title="Kdo má kontakt na starost (z jeho jména odcházejí e-maily)"><option value="">—</option>'
+  +(has?'':'<option value="'+e(p.spravce_email)+'" selected>'+e(spShow(p))+'</option>')
+  +vol.map(function(x){return '<option value="'+e(x.email)+'"'+(x.email.toLowerCase()===cur?' selected':'')+'>'+e(x.jmeno)+'</option>';}).join('')+'</select>';}
 function krokCell(p){
  if(!p.krok&&!p.krok_at)return '<td class="small muted">—</td>';
  var t=p.krok_at?new Date(p.krok_at.length===10?p.krok_at+'T00:00:00':p.krok_at):null,cls='',txt='';
@@ -67,6 +74,17 @@ var PRESETS={
  po_hovoru:{l:'Po telefonátu',t:'Navazuji na telefonát — zavolal jsem na obecný kontakt firmy a přepojili mě na tuto osobu. Stručně představ projekt prádlomatů a spolupráci s Orlenem (hledáme strategického kapitálového partnera), pošli odkaz na stránky a navrhni hovor.'},
  pripomenuti:{l:'Připomenutí',t:'Zdvořilé připomenutí po našem předchozím e-mailu o spolupráci s Orlenem a hledání strategického kapitálového partnera. Bez nátlaku, krátce, nabídni hovor nebo schůzku.'},
  schuzka:{l:'Pozvání na schůzku',t:'Pozvi na osobní nebo online schůzku, kde představíme projekt prádlomatů, model spolupráce s Orlenem a roli kapitálového partnera. Navrhni, ať odpoví s termíny, které mu vyhovují.'}};
+// ── Koncept e-mailu: ukládá se na server (přežije obnovení stránky i přepnutí zařízení) ──
+var KT={};
+function mfGet(mb){var m={};mb.querySelectorAll('[data-mf]').forEach(function(i){var k=i.getAttribute('data-mf');if(k!=='test_na')m[k]=i.value;});return m;}
+function applyDraft(root,p){
+ var mb=root&&root.querySelector('.orl-mail');if(!mb||!p||!p.koncept)return;
+ Object.keys(p.koncept).forEach(function(k){var i=mb.querySelector('[data-mf='+k+']');if(i&&p.koncept[k]!=null&&k!=='at')i.value=p.koncept[k];});
+ var st=mb.querySelector('.orl-kon');if(st)st.textContent='💾 Rozepsaný koncept z '+dt(p.koncept.at);}
+function saveDraft(mb,silent){
+ var pid=+mb.getAttribute('data-pid'),m=mfGet(mb),st=mb.querySelector('.orl-kon');
+ return req('/admin/api/orlen/'+pid+'/koncept',m).then(function(j){var p=byId(pid);if(p)p.koncept=j.koncept;if(st){st.style.color='';st.textContent='💾 Koncept uložen '+dt(j.koncept&&j.koncept.at);}})
+  .catch(function(er){if(st){st.style.color='#f87171';st.textContent='Koncept se neuložil: '+er.message;}});}
 function mailBox(p){
  var prij=[];if(p.email)prij.push({e:p.email,n:p.osoba||p.firma||'obecný kontakt'});
  (p.osoby||[]).forEach(function(o){if(o.email)prij.push({e:o.email,n:o.jmeno+(o.role?' ('+o.role+')':'')});});
@@ -74,21 +92,22 @@ function mailBox(p){
  var od=p.spravce_email?((p.spravce_jmeno||spName(p.spravce_email)||'')+' <'+lpf(p.spravce_email)+'@laundromats.eu> · odpovědi půjdou na '+p.spravce_email):'<span class="muted">není nastaven správce — odejde z vaší schránky ('+e(ME||'výchozí')+')</span>';
  var nav=(p.navstevy||[]).filter(function(v){return !v.bot;}),sent=(p.komunikace||[]).filter(function(k){return k.typ==='email'&&k.smer==='ven';}).length;
  var st=nav.length?'👀 Odkaz otevřen '+nav.length+'×, naposledy '+dt(nav[nav.length-1].at):(sent?'Odkaz zatím nikdo neotevřel':'');
- var jm=p.osoba||'';
+ var jm=p.osoba||'',kd=p.koncept||{};
  var tpl='Dobrý den'+(jm?', '+jm:'')+',\n\n\n\nS pozdravem\n'+(spName(p.spravce_email)||p.spravce_jmeno||'');
  return '<div class="orl-mail card" data-pid="'+p.id+'" style="margin-top:14px"><div class="orl-dh"><b>✉️ Napsat e-mail</b><span class="muted small" style="margin-left:auto">'+st+'</span></div>'
   +'<div class="small" style="margin-bottom:8px">Od: '+(p.spravce_email?e(od):od)+'</div>'
   +'<div class="orl-ai"><div class="small" style="margin-bottom:6px"><b>✨ Rychlý návrh e-mailu</b> <span class="muted">— vyberte typ nebo napište krátké zadání a AI sestaví předmět i text</span></div>'
   +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'+Object.keys(PRESETS).map(function(k){return '<button class="btn sec sm" data-orl-preset="'+k+'">'+PRESETS[k].l+'</button>';}).join('')+'</div>'
-  +'<div style="display:flex;gap:8px"><input data-mf="zadani" maxlength="1000" placeholder="např. první kontakt, pošli odkaz na stránky a úvodní informace o spolupráci s Orlenem" style="flex:1"><button class="btn sm" data-orl-gen="'+p.id+'">✨ Vygenerovat</button></div></div>'
-  +'<div class="orl-grid" style="margin-top:10px"><div class="w2"><label>Komu</label><select data-mf="komu">'+(prij.length?prij.map(function(x){return '<option value="'+e(x.e)+'">'+e(x.n)+' — '+e(x.e)+'</option>';}).join(''):'<option value="">(partner nemá e-mail)</option>')+'</select></div>'
-  +'<div><label>Jazyk</label><select data-mf="jazyk"><option value="cs">Čeština</option><option value="en">English</option><option value="pl">Polski</option></select></div>'
-  +'<div><label>Odkaz na stránky</label><select data-mf="odkaz"><option value="true">Vložit jedinečný odkaz</option><option value="false">Bez odkazu</option></select></div>'
-  +'<div class="w4"><label>Předmět</label><input data-mf="predmet" maxlength="200" placeholder="např. Spolupráce na prádlomatech u stanic Orlen"></div>'
-  +'<div class="w4"><label>Text e-mailu (pod ním se zobrazí tlačítko s jedinečným odkazem)</label><textarea data-mf="text" rows="8" maxlength="8000">'+e(tpl)+'</textarea></div></div>'
+  +'<div style="display:flex;gap:8px"><input data-mf="zadani" maxlength="1000" value="'+e(kd.zadani||'')+'" placeholder="např. první kontakt, pošli odkaz na stránky a úvodní informace o spolupráci s Orlenem" style="flex:1"><button class="btn sm" data-orl-gen="'+p.id+'">✨ Vygenerovat</button></div></div>'
+  +'<div class="orl-grid" style="margin-top:10px"><div class="w2"><label>Komu</label><select data-mf="komu">'+(prij.length?prij.map(function(x){return '<option value="'+e(x.e)+'"'+(kd.komu===x.e?' selected':'')+'>'+e(x.n)+' — '+e(x.e)+'</option>';}).join(''):'<option value="">(partner nemá e-mail)</option>')+'</select></div>'
+  +'<div><label>Jazyk</label><select data-mf="jazyk"><option value="cs">Čeština</option><option value="en"'+(kd.jazyk==='en'?' selected':'')+'>English</option><option value="pl"'+(kd.jazyk==='pl'?' selected':'')+'>Polski</option></select></div>'
+  +'<div><label>Odkaz na stránky</label><select data-mf="odkaz"><option value="true">Vložit jedinečný odkaz</option><option value="false"'+(kd.odkaz==='false'?' selected':'')+'>Bez odkazu</option></select></div>'
+  +'<div class="w4"><label>Předmět</label><input data-mf="predmet" maxlength="200" value="'+e(kd.predmet||'')+'" placeholder="např. Spolupráce na prádlomatech u stanic Orlen"></div>'
+  +'<div class="w4"><label>Text e-mailu (pod ním se zobrazí tlačítko s jedinečným odkazem)</label><textarea data-mf="text" rows="8" maxlength="8000">'+e(kd.text!=null&&kd.text!==''?kd.text:tpl)+'</textarea></div></div>'
   +'<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm" data-orl-mailsend="'+p.id+'">Odeslat partnerovi</button>'
   +'<span class="muted small" style="margin-left:12px">Nejdřív test na:</span><input data-mf="test_na" value="'+e(ME)+'" placeholder="váš e-mail" style="width:240px"><button class="btn sec sm" data-orl-mailtest="'+p.id+'">Poslat test</button>'
-  +'<span class="orl-mres small"></span></div></div>';}
+  +'<button class="btn sec sm" data-orl-kon="'+p.id+'" title="Uloží rozepsaný e-mail (ukládá se i samo)">💾 Uložit koncept</button>'
+  +'<span class="orl-mres small"></span></div><div class="orl-kon muted small" style="margin-top:6px">'+(kd.at?'💾 Rozepsaný koncept z '+dt(kd.at):'')+'</div></div>';}
 function detail(p){
  var os=(p.osoby||[]).map(function(o){return osobaHtml(p,o);}).join('')||'<div class="muted small">Zatím žádná kontaktní osoba. Když vás obecný kontakt přepojí na konkrétního člověka, založte ho zde.</div>';
  var opts='<option value="">Obecný kontakt firmy</option>'+(p.osoby||[]).map(function(o){return '<option value="'+e(o.jmeno)+'">'+e(o.jmeno)+(o.role?' ('+e(o.role)+')':'')+'</option>';}).join('');
@@ -108,6 +127,7 @@ function detail(p){
 var COLS=[
  {key:'firma',label:'Firma / osoba',type:'text',ph:'Firma, osoba…',enum:false,get:function(p){return [p.firma,p.osoba,p.poznamka].concat((p.osoby||[]).map(function(o){return o.jmeno;})).filter(Boolean).join(' ');},sortGet:function(p){return (p.firma||p.osoba||'').toLowerCase();}},
  {key:'kontakt',label:'Kontakt',type:'text',ph:'E-mail, telefon…',enum:false,get:function(p){return [p.email,p.telefon].concat((p.osoby||[]).map(function(o){return (o.email||'')+' '+(o.telefon||'');})).filter(Boolean).join(' ');}},
+ {key:'spravce',label:'Správce',type:'text',enum:true,get:function(p){return spShow(p)||'—';}},
  {key:'region',label:'Region',type:'text',ph:'Region…',get:function(p){return p.region||'';}},
  {key:'kusu',label:'Prádlomatů',type:'num',ph:'…',get:function(p){return p.kusu;}},
  {key:'investice',label:'Investice',type:'num',ph:'…',get:function(p){return p.investice;}},
@@ -122,6 +142,7 @@ function rowHtml(p){
     +(p.poznamka?'<div class="muted small">'+e(p.poznamka.length>120?p.poznamka.slice(0,120)+'…':p.poznamka)+'</div>':'')
     +((n||k)?'<div class="small" style="margin-top:3px"><span class="orl-chip">👤 '+n+'</span> <span class="orl-chip">💬 '+k+'</span></div>':'')+'</td>'
   +'<td class="small">'+(p.email?'<a href="mailto:'+e(p.email)+'">'+e(p.email)+'</a>':'—')+(p.telefon?'<div class="muted">'+e(p.telefon)+'</div>':'')+'</td>'
+  +'<td class="small">'+spCell(p)+'</td>'
   +'<td class="small">'+e(p.region||'—')+'</td>'
   +'<td class="num">'+cis(p.kusu)+'</td>'
   +'<td class="num">'+(p.investice?cis(p.investice)+' Kč':'—')+'</td>'
@@ -131,26 +152,27 @@ function rowHtml(p){
   +'<td class="a"><button class="btn sec sm" data-orl-kont="'+p.id+'" title="Zapsat, že jsem se dnes ozval">✓ Ozval jsem se</button> '
     +'<button class="btn sec sm" data-orl-edit="'+p.id+'">Upravit</button> '
     +'<button class="btn sec sm" data-orl-del="'+p.id+'" title="Smazat" style="color:#f87171">🗑</button></td></tr>'
-  +'<tr class="orl-det" data-for="'+p.id+'"'+(open?'':' hidden')+'><td colspan="9">'+(open?detail(p):'')+'</td></tr>';}
+  +'<tr class="orl-det" data-for="'+p.id+'"'+(open?'':' hidden')+'><td colspan="10">'+(open?detail(p):'')+'</td></tr>';}
 function renderList(){
  var w=P.querySelector('.orl-list');
  if(!list){w.innerHTML='<div class="muted">Načítám…</div>';return;}
  if(!list.length){w.innerHTML='<div class="muted">Zatím žádný partner. Klikněte na „+ Nový partner“.</div>';T=null;return;}
  if(!P.querySelector('.orl-tbl')){
-  w.innerHTML='<table class="orl-tbl"><thead><tr><th>Firma / osoba</th><th>Kontakt</th><th>Region</th><th class="num">Prádlomatů</th><th class="num">Investice</th><th>Stav</th><th>Další krok</th><th>Poslední kontakt</th><th></th></tr></thead><tbody></tbody></table>';
+  w.innerHTML='<table class="orl-tbl"><thead><tr><th>Firma / osoba</th><th>Kontakt</th><th>Správce</th><th>Region</th><th class="num">Prádlomatů</th><th class="num">Investice</th><th>Stav</th><th>Další krok</th><th>Poslední kontakt</th><th></th></tr></thead><tbody></tbody></table>';
   T=null;}
  if(window.ColFilters&&!T){T=window.ColFilters.table({table:function(){return P.querySelector('.orl-tbl');},columns:COLS,renderRow:rowHtml,progressive:true,noun:'partnerů',emptyText:'Žádný partner neodpovídá filtru.'});}
  if(T)T.setRows(list);else P.querySelector('.orl-tbl tbody').innerHTML=list.map(rowHtml).join('');}
 function toggle(id){
  OPEN[id]=!OPEN[id];var tr=P.querySelector('tr.orl-lr[data-pid="'+id+'"]'),dr=P.querySelector('tr.orl-det[data-for="'+id+'"]');
  if(tr){tr.classList.toggle('open',!!OPEN[id]);var ar=tr.querySelector('.orl-ar');if(ar)ar.textContent=OPEN[id]?'▾':'▸';}
- if(dr){dr.hidden=!OPEN[id];dr.firstElementChild.innerHTML=OPEN[id]?detail(byId(id)):'';}}
+ if(dr){dr.hidden=!OPEN[id];dr.firstElementChild.innerHTML=OPEN[id]?detail(byId(id)):'';if(OPEN[id])applyDraft(dr,byId(id));}}
 function upd(partner){
  var i=list.findIndex(function(x){return x.id===partner.id;});if(i>=0)list[i]=partner;souhrn();
  var tr=P.querySelector('tr.orl-lr[data-pid="'+partner.id+'"]');if(!tr){renderList();return;}
  // přerenderovat jen tohoto partnera (řádek + detail), filtr a pozice v tabulce zůstanou
  var tmp=document.createElement('tbody');tmp.innerHTML=rowHtml(partner);var dr=P.querySelector('tr.orl-det[data-for="'+partner.id+'"]');
- tr.replaceWith(tmp.children[0]);if(dr)dr.replaceWith(tmp.children[0]);}
+ tr.replaceWith(tmp.children[0]);if(dr)dr.replaceWith(tmp.children[0]);
+ if(OPEN[partner.id])applyDraft(P.querySelector('tr.orl-det[data-for="'+partner.id+'"]'),partner);}
 function form(p){
  cur=p||{stav:'oslovit'};
  var b=P.querySelector('.orl-edit');b.style.display='';
@@ -217,6 +239,7 @@ P.addEventListener('click',function(ev){
    req('/admin/api/orlen/'+mb2.getAttribute('data-pid')+'/email-navrh',{zadani:zi.value,jazyk:mb2.querySelector('[data-mf=jazyk]').value,komu:mb2.querySelector('[data-mf=komu]').value,odkaz:mb2.querySelector('[data-mf=odkaz]').value!=='false'})
     .then(function(j){mb2.querySelector('[data-mf=predmet]').value=j.predmet;pt.value=j.text;rs.style.color='#22c55e';rs.textContent='Návrh vložen — zkontrolujte, upravte a nejdřív pošlete test.';})
     .catch(function(er){rs.style.color='#f87171';rs.textContent=er.message;}).then(function(){gb.disabled=false;gb.textContent='✨ Vygenerovat';});return;}
+ var kn=t.closest('[data-orl-kon]');if(kn){var kb2=kn.closest('.orl-mail');clearTimeout(KT[kb2.getAttribute('data-pid')]);kn.disabled=true;saveDraft(kb2).then(function(){kn.disabled=false;});return;}
  // — detail: e-mail —
  var ms=t.closest('[data-orl-mailsend],[data-orl-mailtest]');if(ms){var test=ms.hasAttribute('data-orl-mailtest'),mb=ms.closest('.orl-mail'),m={test:test},res=mb.querySelector('.orl-mres');
    mb.querySelectorAll('[data-mf]').forEach(function(i){m[i.getAttribute('data-mf')]=i.value;});m.odkaz=m.odkaz!=='false';
@@ -229,6 +252,13 @@ P.addEventListener('click',function(ev){
  // — rozkliknutí řádku —
  var tr=t.closest('tr.orl-lr');if(tr&&!t.closest('button,a,input,select,textarea'))toggle(+tr.getAttribute('data-pid'));
 });
+// Automatické ukládání rozepsaného e-mailu (1,5 s po poslední změně)
+function autoKon(ev){var i=ev.target;if(!i.matches||!i.matches('[data-mf]')||i.getAttribute('data-mf')==='test_na')return;var mb=i.closest('.orl-mail');if(!mb)return;
+ var pid=mb.getAttribute('data-pid');clearTimeout(KT[pid]);var st=mb.querySelector('.orl-kon');if(st){st.style.color='';st.textContent='Rozepsáno…';}
+ KT[pid]=setTimeout(function(){if(document.body.contains(mb))saveDraft(mb,true);},1500);}
+P.addEventListener('input',autoKon);P.addEventListener('change',autoKon);
+P.addEventListener('change',function(ev){var sel=ev.target.closest&&ev.target.closest('[data-orl-sp]');if(!sel)return;
+ sel.disabled=true;req('/admin/api/orlen/'+sel.getAttribute('data-orl-sp')+'/spravce',{spravce_email:sel.value,spravce_jmeno:spName(sel.value)}).then(function(j){upd(j.partner);}).catch(function(er){alert(er.message);sel.disabled=false;});});
 window.__lmOrlenLoad=function(){if(list===null)load();};
 if(P.style.display!=='none')load(); // obnovení stránky (F5) na záložce Orlen
 })();
