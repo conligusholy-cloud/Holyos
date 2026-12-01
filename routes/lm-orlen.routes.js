@@ -158,7 +158,7 @@ router.post('/:id(\\d+)/email', async (req, res, next) => {
     if (!from) { try { from = await require('./compounder.routes').funnelMailFrom('schuzka', lang === 'pl' ? 'pl' : undefined); } catch (e) { from = null; } }
     from = from || process.env.COMPOUNDER_MAIL_FROM || undefined;
     const r = await require('../services/email').sendMail({
-      to: komu, from, fromName: fromName ? fromName + ' · Laundromats.eu' : 'Laundromats.eu', brand: 'pradlomaty', lang,
+      to: komu, from, fromName: fromName ? fromName + ' · Laundromats.eu' : 'Laundromats.eu', brand: 'laundromats:' + lang, lang, // hlavička 💧 LAUNDROMATS 💧 i v češtině
       subject: (test ? '[TEST] ' : '') + predmet, body: text, link: link || undefined, noLink: !link, linkLabel: LINK_LABEL[lang],
       replyTo: osobni || from || undefined, unsubscribe: false,
     });
