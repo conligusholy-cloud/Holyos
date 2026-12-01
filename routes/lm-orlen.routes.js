@@ -145,14 +145,22 @@ router.post('/:id(\\d+)/email', async (req, res, next) => {
     // Test odkaz nepočítá návštěvy (?x=0)
     const link = b.odkaz === false || b.odkaz === 'false' ? null : base() + '/o/' + p.token + (test ? '?x=0' : '');
     // Odesílatel: správce partnera → přihlášený admin → výchozí schránka
-    let from = p.spravce_email || s(b.admin_email, 160) || null;
-    let fromName = p.spravce_email ? (p.spravce_jmeno || '') : s(b.admin_jmeno, 120);
+    // Odchází z domény laundromats.eu (jmeno@laundromats.eu podle schránky správce), odpovědi jdou do jeho skutečné schránky
+    const osobni = p.spravce_email || s(b.admin_email, 160) || null;
+    const fromName = p.spravce_email ? (p.spravce_jmeno || '') : s(b.admin_jmeno, 120);
+    const dom = process.env.LM_ORLEN_MAIL_DOMAIN || 'laundromats.eu';
+    let from = null;
+    if (osobni) {
+      const lp = osobni.split('@')[0].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9._-]/g, '');
+      if (lp) from = lp + '@' + dom;
+    }
+    if (!from) from = process.env.LM_OFFER_FROM || process.env.GM_MAIL_FROM || null;
     if (!from) { try { from = await require('./compounder.routes').funnelMailFrom('schuzka', lang === 'pl' ? 'pl' : undefined); } catch (e) { from = null; } }
     from = from || process.env.COMPOUNDER_MAIL_FROM || undefined;
     const r = await require('../services/email').sendMail({
       to: komu, from, fromName: fromName ? fromName + ' · Laundromats.eu' : 'Laundromats.eu', brand: 'pradlomaty', lang,
       subject: (test ? '[TEST] ' : '') + predmet, body: text, link: link || undefined, noLink: !link, linkLabel: LINK_LABEL[lang],
-      replyTo: from || undefined, unsubscribe: false,
+      replyTo: osobni || from || undefined, unsubscribe: false,
     });
     console.log('[lm-orlen] e-mail #' + p.id + ' → ' + komu + (test ? ' (test)' : '') + ' z ' + from + ': ' + JSON.stringify({ sent: !!(r && r.sent), error: r && (r.error || r.skipped) }));
     if (!r || !r.sent) { await save(list); return res.status(502).json({ error: (r && (r.error || r.skipped)) || 'E-mail se nepodařilo odeslat' }); }

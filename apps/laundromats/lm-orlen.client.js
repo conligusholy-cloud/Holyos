@@ -70,7 +70,8 @@ var PRESETS={
 function mailBox(p){
  var prij=[];if(p.email)prij.push({e:p.email,n:p.osoba||p.firma||'obecný kontakt'});
  (p.osoby||[]).forEach(function(o){if(o.email)prij.push({e:o.email,n:o.jmeno+(o.role?' ('+o.role+')':'')});});
- var od=p.spravce_email?((p.spravce_jmeno||spName(p.spravce_email)||'')+' <'+p.spravce_email+'>'):'<span class="muted">není nastaven správce — odejde z vaší schránky ('+e(ME||'výchozí')+')</span>';
+ var lpf=function(em){return String(em||'').split('@')[0].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9._-]/g,'');};
+ var od=p.spravce_email?((p.spravce_jmeno||spName(p.spravce_email)||'')+' <'+lpf(p.spravce_email)+'@laundromats.eu> · odpovědi půjdou na '+p.spravce_email):'<span class="muted">není nastaven správce — odejde z vaší schránky ('+e(ME||'výchozí')+')</span>';
  var nav=(p.navstevy||[]).filter(function(v){return !v.bot;}),sent=(p.komunikace||[]).filter(function(k){return k.typ==='email'&&k.smer==='ven';}).length;
  var st=nav.length?'👀 Odkaz otevřen '+nav.length+'×, naposledy '+dt(nav[nav.length-1].at):(sent?'Odkaz zatím nikdo neotevřel':'');
  var jm=p.osoba||'';
