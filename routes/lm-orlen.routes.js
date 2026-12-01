@@ -171,6 +171,35 @@ router.post('/:id(\\d+)/email', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// POST /:id/email-navrh {zadani, jazyk, komu, odkaz, od_jmeno} — AI sestaví předmět a text e-mailu z krátkého zadání
+router.post('/:id(\\d+)/email-navrh', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const p = (await load()).find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    const zadani = s(b.zadani, 1000);
+    if (!zadani) return res.status(400).json({ error: 'Napište krátké zadání, o čem má e-mail být' });
+    const lang = ['cs', 'en', 'pl'].includes(b.jazyk) ? b.jazyk : 'cs';
+    const jazyk = { cs: 'česky', en: 'anglicky', pl: 'polsky' }[lang];
+    const osoba = (p.osoby || []).find((o) => o.email && o.email.toLowerCase() === s(b.komu, 160).toLowerCase());
+    const komuJm = osoba ? osoba.jmeno : (p.osoba || '');
+    const posledni = (p.komunikace || []).slice(-3).map((k) => '- ' + String(k.at).slice(0, 10) + ' ' + k.typ + ': ' + String(k.text).slice(0, 300)).join('\n');
+    const sys = 'Jsi obchodník značky Laundromats.eu (Best Series s.r.o.) a píšeš e-maily potenciálním investorům a partnerům. '
+      + 'Kontext: Best Series vyrábí samoobslužné prádlomaty (laundromats). Hledáme strategického kapitálového partnera, který by nám pomohl projekt realizovat; model spolupráce s Orlenem počítá s tím, že partner prádlomaty zainvestuje a koupí, Best Series je vyrobí a dodá a Orlen poskytne místa u svých čerpacích stanic a prodejen. '
+      + 'Piš ' + jazyk + ', věcně, lidsky, zdvořile, bez frází a bez přehnaných slibů; konkrétní čísla si nevymýšlej. Délka 90–170 slov, krátké odstavce. '
+      + (b.odkaz === false ? 'V textu žádný odkaz nezmiňuj. ' : 'Pod e-mailem se automaticky zobrazí tlačítko s odkazem na stránky Laundromats — v textu na něj odkaž větou typu „Na odkazu níže se můžete podívat, jak projekt vypadá“, ale odkaz (URL) sám nevkládej. ')
+      + 'Oslovení: ' + (komuJm ? 'osloví konkrétní osobu (' + komuJm + ')' : 'neznáme jméno adresáta, použij „Dobrý den,“') + '. Podpis: ' + (s(b.od_jmeno, 120) || 'Best Series') + '. '
+      + 'Odpověz POUZE platným JSON bez markdownu: {"predmet":"<předmět do 70 znaků>","text":"<celý text e-mailu včetně oslovení a podpisu, odstavce odděl prázdným řádkem>"}.';
+    const usr = 'Zadání: ' + zadani + '\nPartner: ' + [p.firma, p.osoba].filter(Boolean).join(' / ') + (p.region ? '\nRegion: ' + p.region : '') + (p.poznamka ? '\nPoznámka: ' + p.poznamka.slice(0, 500) : '') + (osoba ? '\nAdresát: ' + osoba.jmeno + (osoba.role ? ' (' + osoba.role + ')' : '') : '') + (posledni ? '\nPoslední komunikace:\n' + posledni : '\nDosud jsme se nekontaktovali.');
+    const Anthropic = require('@anthropic-ai/sdk');
+    const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+    const msg = await client.messages.create({ model: process.env.LM_ORLEN_MAIL_MODEL || 'claude-sonnet-4-6', max_tokens: 1200, system: sys, messages: [{ role: 'user', content: usr }] });
+    const t = ((msg && msg.content && msg.content[0] && msg.content[0].text) || '').replace(/^```(json)?/i, '').replace(/```\s*$/, '').trim();
+    let j; try { j = JSON.parse(t); } catch (e) { return res.status(502).json({ error: 'AI vrátila nečitelnou odpověď, zkuste to znovu' }); }
+    res.json({ ok: true, predmet: s(j.predmet, 200), text: s(j.text, 8000) });
+  } catch (e) { next(e); }
+});
+
 // POST /public/:token/visit — návštěva z jedinečného odkazu (volá server Laundromats; IP a prohlížeč v X-Fwd-*)
 router.post('/public/:token([a-f0-9]{32})/visit', async (req, res, next) => {
   try {

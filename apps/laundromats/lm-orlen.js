@@ -36,6 +36,7 @@ module.exports = function (app, ctx) {
   app.get('/admin/api/orlen/spravci', requireAdmin, J((req) => hos('GET', '/spravci').then((j) => Object.assign(j, { me: (req.admin && req.admin.email) || '' }))));
   app.post('/admin/api/orlen/:id(\\d+)/email', requireAdmin, js, J((req) => hos('POST', '/' + req.params.id + '/email', Object.assign({}, req.body || {}, {
     admin_email: (req.admin && req.admin.email) || '', admin_jmeno: (req.admin && req.admin.name) || '', kdo: (req.admin && (req.admin.name || req.admin.email)) || '' }))));
+  app.post('/admin/api/orlen/:id(\\d+)/email-navrh', requireAdmin, js, J((req) => hos('POST', '/' + req.params.id + '/email-navrh', Object.assign({}, req.body || {}, { od_jmeno: req.body && req.body.od_jmeno || (req.admin && req.admin.name) || '' }))));
   // Jedinečný odkaz z e-mailu: zapíše návštěvu a pošle na stránky Laundromats (?x=0 = test, nepočítá se)
   app.get('/o/:token([a-f0-9]{32})', async (req, res) => {
     if (req.query.x !== '0' && LM_SECRET) {

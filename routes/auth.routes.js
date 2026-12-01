@@ -411,7 +411,7 @@ router.get('/sso/laundromats', requireAuth, async (req, res, next) => {
   try {
     if (!(await lmAllowed(req.user))) return res.status(403).send('Do této sekce nemáš přístup.');
     const p = req.user.person;
-    const token = jwt.sign({ uid: req.user.id, pid: p.id, name: ((p.first_name || '') + ' ' + (p.last_name || '')).trim(), aud: 'laundromats', iss: 'holyos' }, process.env.LM_SSO_SECRET, { expiresIn: '2m' });
+    const token = jwt.sign({ uid: req.user.id, pid: p.id, name: ((p.first_name || '') + ' ' + (p.last_name || '')).trim(), email: p.email || req.user.email || '', aud: 'laundromats', iss: 'holyos' }, process.env.LM_SSO_SECRET, { expiresIn: '2m' });
     res.redirect(String(process.env.LM_URL).replace(/\/$/, '') + '/sso?t=' + encodeURIComponent(token));
   } catch (err) { next(err); }
 });

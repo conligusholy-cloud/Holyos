@@ -62,6 +62,11 @@ function timeline(p){
   if(x.v)return '<div class="orl-tl sys"><div class="orl-tl-h"><span>👀 Otevřel(a) odkaz na stránky Laundromats <span class="muted">· '+e(x.v.device||'')+'</span></span><span class="muted" style="margin-left:auto">'+dt(x.v.at)+'</span></div></div>';
   var h=x.h;return '<div class="orl-tl sys"><div class="orl-tl-h"><span class="muted">⚙ '+(h.krok?'Krok splněn: '+e(h.krok):'Stav: '+e(ST[h.z]||h.z)+' → '+e(ST[h.na]||h.na))+'</span><span class="muted" style="margin-left:auto">'+dt(h.at)+'</span></div></div>';
  }).join('');}
+var PRESETS={
+ prvni:{l:'První kontakt',t:'První kontakt: představ nás, pošli odkaz na stránky Laundromats a úvodní informace o spolupráci s Orlenem. Hledáme strategického kapitálového partnera, který by nám pomohl projekt realizovat. Navrhni krátký hovor nebo schůzku.'},
+ po_hovoru:{l:'Po telefonátu',t:'Navazuji na telefonát — zavolal jsem na obecný kontakt firmy a přepojili mě na tuto osobu. Stručně představ projekt prádlomatů a spolupráci s Orlenem (hledáme strategického kapitálového partnera), pošli odkaz na stránky a navrhni hovor.'},
+ pripomenuti:{l:'Připomenutí',t:'Zdvořilé připomenutí po našem předchozím e-mailu o spolupráci s Orlenem a hledání strategického kapitálového partnera. Bez nátlaku, krátce, nabídni hovor nebo schůzku.'},
+ schuzka:{l:'Pozvání na schůzku',t:'Pozvi na osobní nebo online schůzku, kde představíme projekt prádlomatů, model spolupráce s Orlenem a roli kapitálového partnera. Navrhni, ať odpoví s termíny, které mu vyhovují.'}};
 function mailBox(p){
  var prij=[];if(p.email)prij.push({e:p.email,n:p.osoba||p.firma||'obecný kontakt'});
  (p.osoby||[]).forEach(function(o){if(o.email)prij.push({e:o.email,n:o.jmeno+(o.role?' ('+o.role+')':'')});});
@@ -72,7 +77,10 @@ function mailBox(p){
  var tpl='Dobrý den'+(jm?', '+jm:'')+',\n\n\n\nS pozdravem\n'+(spName(p.spravce_email)||p.spravce_jmeno||'');
  return '<div class="orl-mail card" data-pid="'+p.id+'" style="margin-top:14px"><div class="orl-dh"><b>✉️ Napsat e-mail</b><span class="muted small" style="margin-left:auto">'+st+'</span></div>'
   +'<div class="small" style="margin-bottom:8px">Od: '+(p.spravce_email?e(od):od)+'</div>'
-  +'<div class="orl-grid"><div class="w2"><label>Komu</label><select data-mf="komu">'+(prij.length?prij.map(function(x){return '<option value="'+e(x.e)+'">'+e(x.n)+' — '+e(x.e)+'</option>';}).join(''):'<option value="">(partner nemá e-mail)</option>')+'</select></div>'
+  +'<div class="orl-ai"><div class="small" style="margin-bottom:6px"><b>✨ Rychlý návrh e-mailu</b> <span class="muted">— vyberte typ nebo napište krátké zadání a AI sestaví předmět i text</span></div>'
+  +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'+Object.keys(PRESETS).map(function(k){return '<button class="btn sec sm" data-orl-preset="'+k+'">'+PRESETS[k].l+'</button>';}).join('')+'</div>'
+  +'<div style="display:flex;gap:8px"><input data-mf="zadani" maxlength="1000" placeholder="např. první kontakt, pošli odkaz na stránky a úvodní informace o spolupráci s Orlenem" style="flex:1"><button class="btn sm" data-orl-gen="'+p.id+'">✨ Vygenerovat</button></div></div>'
+  +'<div class="orl-grid" style="margin-top:10px"><div class="w2"><label>Komu</label><select data-mf="komu">'+(prij.length?prij.map(function(x){return '<option value="'+e(x.e)+'">'+e(x.n)+' — '+e(x.e)+'</option>';}).join(''):'<option value="">(partner nemá e-mail)</option>')+'</select></div>'
   +'<div><label>Jazyk</label><select data-mf="jazyk"><option value="cs">Čeština</option><option value="en">English</option><option value="pl">Polski</option></select></div>'
   +'<div><label>Odkaz na stránky</label><select data-mf="odkaz"><option value="true">Vložit jedinečný odkaz</option><option value="false">Bez odkazu</option></select></div>'
   +'<div class="w4"><label>Předmět</label><input data-mf="predmet" maxlength="200" placeholder="např. Spolupráce na prádlomatech u stanic Orlen"></div>'
@@ -197,6 +205,17 @@ P.addEventListener('click',function(ev){
    ks.disabled=true;req('/admin/api/orlen/'+kf.getAttribute('data-pid')+'/komunikace',kb).then(function(j){upd(j.partner);}).catch(function(er){alert(er.message);ks.disabled=false;});return;}
  var kd=t.closest('[data-orl-kdel]');if(kd){var q3=pair(kd.getAttribute('data-orl-kdel'));if(!confirm('Smazat tento záznam komunikace?'))return;
    req('/admin/api/orlen/'+q3.id+'/komunikace/'+encodeURIComponent(q3.oid)+'/delete',{}).then(function(j){upd(j.partner);}).catch(function(er){alert(er.message);});return;}
+ // — detail: AI návrh e-mailu —
+ var pr=t.closest('[data-orl-preset]'),gn=t.closest('[data-orl-gen]');
+ if(pr||gn){var mb2=t.closest('.orl-mail'),zi=mb2.querySelector('[data-mf=zadani]'),rs=mb2.querySelector('.orl-mres');
+   if(pr)zi.value=PRESETS[pr.getAttribute('data-orl-preset')].t;
+   if(!zi.value.trim()){alert('Napište krátké zadání nebo vyberte typ e-mailu.');return;}
+   var pt=mb2.querySelector('[data-mf=text]');
+   if(pt.value.replace(/Dobrý den[^\n]*|S pozdravem|\s/g,'').length>0&&!confirm('Přepsat aktuální text e-mailu návrhem od AI?'))return;
+   var gb=mb2.querySelector('[data-orl-gen]');gb.disabled=true;gb.textContent='Píšu…';rs.style.color='';rs.textContent='';
+   req('/admin/api/orlen/'+mb2.getAttribute('data-pid')+'/email-navrh',{zadani:zi.value,jazyk:mb2.querySelector('[data-mf=jazyk]').value,komu:mb2.querySelector('[data-mf=komu]').value,odkaz:mb2.querySelector('[data-mf=odkaz]').value!=='false'})
+    .then(function(j){mb2.querySelector('[data-mf=predmet]').value=j.predmet;pt.value=j.text;rs.style.color='#22c55e';rs.textContent='Návrh vložen — zkontrolujte, upravte a nejdřív pošlete test.';})
+    .catch(function(er){rs.style.color='#f87171';rs.textContent=er.message;}).then(function(){gb.disabled=false;gb.textContent='✨ Vygenerovat';});return;}
  // — detail: e-mail —
  var ms=t.closest('[data-orl-mailsend],[data-orl-mailtest]');if(ms){var test=ms.hasAttribute('data-orl-mailtest'),mb=ms.closest('.orl-mail'),m={test:test},res=mb.querySelector('.orl-mres');
    mb.querySelectorAll('[data-mf]').forEach(function(i){m[i.getAttribute('data-mf')]=i.value;});m.odkaz=m.odkaz!=='false';

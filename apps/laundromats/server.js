@@ -409,13 +409,13 @@ const crypto = require('crypto');
 const SESSION_KEY = LM_SECRET ? crypto.createHmac('sha256', LM_SECRET).update('lm-admin-session').digest('hex') : '';
 const COOKIE = 'lm_admin';
 const readCookie = (req, name) => { const m = String(req.headers.cookie || '').split(/;\s*/).map((c) => c.split('=')).find((p) => p[0] === name); return m ? decodeURIComponent(m.slice(1).join('=')) : ''; };
-function adminOf(req) { if (!SESSION_KEY) return null; try { const t = jwt.verify(readCookie(req, COOKIE), SESSION_KEY, { audience: 'laundromats-admin', issuer: 'laundromats' }); return { name: t.name || '' }; } catch (e) { return null; } }
+function adminOf(req) { if (!SESSION_KEY) return null; try { const t = jwt.verify(readCookie(req, COOKIE), SESSION_KEY, { audience: 'laundromats-admin', issuer: 'laundromats' }); return { name: t.name || '', email: t.email || '' }; } catch (e) { return null; } }
 const toHolyos = () => HOLYOS_URL + '/api/auth/sso/laundromats';
 app.get('/sso', (req, res) => {
   try {
     if (!LM_SECRET) return res.status(500).type('text/plain').send('Chybí LM_SSO_SECRET');
     const t = jwt.verify(String(req.query.t || ''), LM_SECRET, { audience: 'laundromats', issuer: 'holyos' });
-    const session = jwt.sign({ name: t.name || '', aud: 'laundromats-admin', iss: 'laundromats' }, SESSION_KEY, { expiresIn: '8h' });
+    const session = jwt.sign({ name: t.name || '', email: t.email || '', aud: 'laundromats-admin', iss: 'laundromats' }, SESSION_KEY, { expiresIn: '8h' });
     res.set('Set-Cookie', COOKIE + '=' + encodeURIComponent(session) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + 8 * 3600 + ckDomain(req));
     res.set('Cache-Control', 'no-store').redirect(302, '/admin/meetings');
   } catch (e) { res.status(401).type('text/plain').send('Přihlášení vypršelo. Otevři sekci Laundromats znovu z HolyOS.'); }
