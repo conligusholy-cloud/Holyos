@@ -180,6 +180,47 @@ router.post('/:id(\\d+)/email', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// GET /:id/aktivita — co partner dělal na webu po otevření odkazu (události z track.js: stránky, kliky, sekce, doba)
+router.get('/:id(\\d+)/aktivita', async (req, res, next) => {
+  try {
+    const p = (await load()).find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    if (!p.token) return res.set('Cache-Control', 'no-store').json({ sessions: [] });
+    const { prisma } = require('../config/database');
+    const first = await prisma.compounderEvent.findMany({ where: { props: { path: ['o'], equals: p.token } }, select: { sid: true, created_at: true }, orderBy: { created_at: 'asc' }, take: 3000 });
+    if (!first.length) return res.set('Cache-Control', 'no-store').json({ sessions: [] });
+    const sids = [...new Set(first.map((e) => e.sid))].slice(0, 20);
+    const since = first[0].created_at;
+    const ev = await prisma.compounderEvent.findMany({ where: { sid: { in: sids }, created_at: { gte: since } }, orderBy: { created_at: 'asc' }, take: 5000 });
+    const sessions = [];
+    const bySid = {};
+    ev.forEach((e) => {
+      const arr = bySid[e.sid] || (bySid[e.sid] = []);
+      const last = arr[arr.length - 1];
+      let cur = last && last[last.length - 1];
+      if (!cur || e.created_at - cur.created_at > 30 * 60000) arr.push([e]); else last.push(e);
+    });
+    Object.keys(bySid).forEach((sid) => bySid[sid].forEach((grp) => {
+      const tl = []; let ms = 0, depth = 0; const pages = new Set(); let clicks = 0;
+      grp.forEach((e) => {
+        const pr = (e.props && typeof e.props === 'object') ? e.props : {};
+        const at = e.created_at.toISOString();
+        if (e.event === 'page_view') tl.push({ at, k: 'vstup', txt: 'Vstup na web' + (pr.ref ? ' z ' + String(pr.ref).slice(0, 80) : '') });
+        else if (e.event === 'page_switch') { tl.push({ at, k: 'stranka', txt: String(pr.title || e.path || '').slice(0, 100), path: e.path || '' }); if (e.path) pages.add(e.path); }
+        else if (e.event === 'click' || e.event === 'cta_click') { clicks++; tl.push({ at, k: 'klik', txt: String(pr.label || '').slice(0, 100), sec: pr.sec || '', cta: e.event === 'cta_click' }); }
+        else if (e.event === 'section_view') tl.push({ at, k: 'sekce', txt: String(pr.section || '').slice(0, 100) });
+        else if (e.event === 'visit_end') { ms += Number(pr.ms) || 0; depth = Math.max(depth, Number(pr.depth) || 0); tl.push({ at, k: 'konec', ms: Number(pr.ms) || 0, depth: Number(pr.depth) || 0 }); }
+        else tl.push({ at, k: 'jine', txt: String(e.event).slice(0, 60) });
+      });
+      const ua = (grp[0].ua || '');
+      sessions.push({ sid, start: grp[0].created_at.toISOString(), end: grp[grp.length - 1].created_at.toISOString(), ms, depth, pages: pages.size, clicks,
+        device: /mobi|android|iphone/i.test(ua) ? 'mobil' : 'počítač', ip: grp[0].ip || null, bot: BOT_RE.test(ua), timeline: tl.slice(0, 400) });
+    }));
+    sessions.sort((a, b) => b.start.localeCompare(a.start));
+    res.set('Cache-Control', 'no-store').json({ sessions: sessions.filter((x) => !x.bot).slice(0, 30) });
+  } catch (e) { next(e); }
+});
+
 // POST /:id/spravce {spravce_email, spravce_jmeno} — rychlá změna správce kontaktu ze seznamu
 router.post('/:id(\\d+)/spravce', async (req, res, next) => {
   try {

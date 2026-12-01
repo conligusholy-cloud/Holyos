@@ -22,6 +22,9 @@
   if (t || l) { set('lm_tl', JSON.stringify({ t: t || '', l: l || '' })); }
   else { try { var s = JSON.parse(get('lm_tl') || 'null'); if (s) { t = s.t; l = s.l; } } catch (e) {} }
   window.lmSid = function () { return sid; };
+  // Jedinečný odkaz partnera (Orlen): ?o=<token> → pamatuj a přidej ke každé události, ať je vidět celý pohyb po webu
+  var orl = q.get('o'); if (orl && /^[a-f0-9]{32}$/.test(orl)) set('lm_orl', orl); else orl = get('lm_orl');
+  if (orl && !/^[a-f0-9]{32}$/.test(orl)) orl = null;
 
   // ── stránka ──
   var path = location.pathname, pl = /^\/cesta\/pl(\/|$)/.test(path);
@@ -31,7 +34,7 @@
   var lang = pl ? 'pl' : 'cs';
 
   function send(event, props, beacon) {
-    var body = JSON.stringify({ sid: sid, event: event, path: path, lang: lang, props: Object.assign({ site: 'laundromats', page: page, t: t || undefined, l: l || undefined }, props || {}) });
+    var body = JSON.stringify({ sid: sid, event: event, path: path, lang: lang, props: Object.assign({ site: 'laundromats', page: page, t: t || undefined, l: l || undefined, o: orl || undefined }, props || {}) });
     try {
       if (beacon && navigator.sendBeacon) { navigator.sendBeacon('/api/cesta/track', new Blob([body], { type: 'application/json' })); return; }
       fetch('/api/cesta/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
