@@ -1,0 +1,177 @@
+(function(){
+var root=document.getElementById('mt'),P=root&&root.querySelector('.mt-orl');if(!P)return;
+var list=null,cur=null,T=null,OPEN={};
+var ST={oslovit:'oslovit',osloven:'osloven',schuzka:'schůzka',jedna:'jedná se',dohodnuto:'dohodnuto',odmitl:'odmítl'};
+var PORADI=['oslovit','osloven','schuzka','jedna','dohodnuto','odmitl'];
+var TYP={hovor:'📞 Hovor',email:'✉️ E-mail',schuzka:'🤝 Schůzka',zprava:'💬 Zpráva',jine:'📝 Jiné'};
+var SMER={ven:'my → oni',dovnitr:'oni → nám'};
+function req(u,b){return fetch(u,{method:b===undefined?'GET':'POST',headers:b===undefined?{}:{'Content-Type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('Chyba '+r.status));return j;});});}
+function e(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function cis(n){return (n==null||n==='')?'—':Number(n).toLocaleString('cs-CZ');}
+function den(s){return s?new Date(s+'T00:00:00').toLocaleDateString('cs-CZ',{day:'numeric',month:'numeric',year:'numeric'}):'—';}
+function dnu(s){if(!s)return null;return Math.floor((Date.now()-new Date(s+'T00:00:00').getTime())/86400000);}
+function dt(s){if(!s)return '—';var d=new Date(s.length===10?s+'T00:00:00':s);if(isNaN(d))return e(s);return d.toLocaleDateString('cs-CZ',{day:'numeric',month:'numeric',year:'numeric'})+(s.length>10?' '+d.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}):'');}
+function nowLocal(){var d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);}
+function byId(id){return (list||[]).filter(function(x){return x.id===id;})[0];}
+function krokCell(p){
+ if(!p.krok&&!p.krok_at)return '<td class="small muted">—</td>';
+ var t=p.krok_at?new Date(p.krok_at.length===10?p.krok_at+'T00:00:00':p.krok_at):null,cls='',txt='';
+ if(t&&!isNaN(t)){var dnes=new Date();dnes.setHours(0,0,0,0);var den0=new Date(t);den0.setHours(0,0,0,0);
+  cls=den0<dnes?' po':(den0.getTime()===dnes.getTime()?' dnes':'');
+  txt=t.toLocaleDateString('cs-CZ',{weekday:'short',day:'numeric',month:'numeric',year:'numeric'})+(p.krok_at.length>10?' '+t.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}):'')+(cls===' po'?' · po termínu':cls===' dnes'?' · dnes':'');}
+ return '<td class="small orl-krok'+cls+'"><b>'+e(p.krok||'—')+'</b>'+(txt?'<div class="t">'+txt+'</div>':'')+'<div><button class="btn sec sm" data-orl-krok="'+p.id+'" title="Krok je splněný — zapíše se do historie a pole se vyprázdní">✓ Hotovo</button></div></td>';}
+function souhrn(){
+ var w=P.querySelector('.orl-sum');if(!list){w.innerHTML='';return;}
+ var zive=list.filter(function(p){return p.stav!=='odmitl';});
+ var dohodnuti=list.filter(function(p){return p.stav==='dohodnuto';});
+ var kusuD=dohodnuti.reduce(function(a,p){return a+(p.kusu||0);},0);
+ var kusuZ=zive.reduce(function(a,p){return a+(p.kusu||0);},0);
+ var invD=dohodnuti.reduce(function(a,p){return a+(p.investice||0);},0);
+ w.innerHTML='<div class="orl-kpi">'
+  +'<div><b>'+cis(zive.length)+'</b><span>partnerů v jednání</span></div>'
+  +'<div><b>'+cis(dohodnuti.length)+'</b><span>dohodnuto</span></div>'
+  +'<div><b>'+cis(kusuD)+' <span style="font-size:13px;color:var(--text2)">z '+cis(kusuZ)+'</span></b><span>prádlomatů dohodnuto / v jednání</span></div>'
+  +'<div><b>'+cis(invD)+' Kč</b><span>dohodnutá investice</span></div></div>';}
+
+// ── Rozkliknutý detail společnosti: osoby + historie komunikace ──
+function osobaHtml(p,o){
+ return '<div class="orl-os" data-oid="'+e(o.id)+'"><div><b>'+e(o.jmeno)+'</b>'+(o.role?' <span class="muted">· '+e(o.role)+'</span>':'')+'</div>'
+  +'<div class="small">'+(o.email?'<a href="mailto:'+e(o.email)+'">'+e(o.email)+'</a>':'')+(o.email&&o.telefon?' · ':'')+(o.telefon?e(o.telefon):'')+(!o.email&&!o.telefon?'<span class="muted">bez kontaktu</span>':'')+'</div>'
+  +(o.poznamka?'<div class="muted small">'+e(o.poznamka)+'</div>':'')
+  +'<div class="orl-os-a"><button class="btn sec sm" data-orl-oedit="'+p.id+':'+e(o.id)+'">Upravit</button> <button class="btn sec sm" data-orl-odel="'+p.id+':'+e(o.id)+'" style="color:#f87171">🗑</button></div></div>';}
+function osobaForm(p,o){
+ o=o||{};
+ return '<div class="orl-osf card" data-pid="'+p.id+'" data-oid="'+e(o.id||'')+'"><div class="orl-grid">'
+  +'<div class="w2"><label>Jméno *</label><input data-of="jmeno" maxlength="160" value="'+e(o.jmeno||'')+'"></div>'
+  +'<div class="w2"><label>Pozice / role</label><input data-of="role" maxlength="120" placeholder="např. investiční ředitel, asistentka" value="'+e(o.role||'')+'"></div>'
+  +'<div class="w2"><label>E-mail</label><input data-of="email" maxlength="160" value="'+e(o.email||'')+'"></div>'
+  +'<div class="w2"><label>Telefon</label><input data-of="telefon" maxlength="60" value="'+e(o.telefon||'')+'"></div>'
+  +'<div class="w4"><label>Poznámka</label><input data-of="poznamka" maxlength="1000" placeholder="např. doporučil ji recepční, je to ta správná osoba pro investice" value="'+e(o.poznamka||'')+'"></div></div>'
+  +'<div style="margin-top:8px"><button class="btn sm" data-orl-osave="'+p.id+'">Uložit osobu</button> <button class="btn sec sm" data-orl-ocancel="1">Zrušit</button></div></div>';}
+function timeline(p){
+ var it=[];
+ (p.komunikace||[]).forEach(function(k){it.push({at:k.at,k:k});});
+ (p.historie||[]).forEach(function(h){it.push({at:h.at,h:h});});
+ it.sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''));});
+ if(!it.length)return '<div class="muted small">Zatím žádná zapsaná komunikace.</div>';
+ return it.map(function(x){
+  if(x.k){var k=x.k;return '<div class="orl-tl"><div class="orl-tl-h"><b>'+(TYP[k.typ]||TYP.jine)+'</b> <span class="muted">· '+(SMER[k.smer]||'')+'</span>'+(k.osoba?' · <b>'+e(k.osoba)+'</b>':'')+'<span class="muted" style="margin-left:auto">'+dt(k.at)+(k.kdo?' · '+e(k.kdo):'')+'</span><button class="btn sec sm" data-orl-kdel="'+p.id+':'+e(k.id)+'" title="Smazat záznam" style="color:#f87171;padding:0 6px">🗑</button></div><div class="orl-tl-t">'+e(k.text)+'</div></div>';}
+  var h=x.h;return '<div class="orl-tl sys"><div class="orl-tl-h"><span class="muted">⚙ '+(h.krok?'Krok splněn: '+e(h.krok):'Stav: '+e(ST[h.z]||h.z)+' → '+e(ST[h.na]||h.na))+'</span><span class="muted" style="margin-left:auto">'+dt(h.at)+'</span></div></div>';
+ }).join('');}
+function detail(p){
+ var os=(p.osoby||[]).map(function(o){return osobaHtml(p,o);}).join('')||'<div class="muted small">Zatím žádná kontaktní osoba. Když vás obecný kontakt přepojí na konkrétního člověka, založte ho zde.</div>';
+ var opts='<option value="">Obecný kontakt firmy</option>'+(p.osoby||[]).map(function(o){return '<option value="'+e(o.jmeno)+'">'+e(o.jmeno)+(o.role?' ('+e(o.role)+')':'')+'</option>';}).join('');
+ return '<div class="orl-d" data-pid="'+p.id+'"><div class="orl-d2">'
+  +'<div><div class="orl-dh"><b>Kontaktní osoby</b><button class="btn sec sm" data-orl-onew="'+p.id+'">＋ Přidat osobu</button></div><div class="orl-osbox">'+os+'</div><div class="orl-osslot"></div></div>'
+  +'<div><div class="orl-dh"><b>Zapsat komunikaci</b></div><div class="orl-kf" data-pid="'+p.id+'"><div class="orl-grid">'
+  +'<div><label>Druh</label><select data-kf="typ">'+Object.keys(TYP).map(function(k){return '<option value="'+k+'">'+TYP[k]+'</option>';}).join('')+'</select></div>'
+  +'<div><label>Směr</label><select data-kf="smer"><option value="ven">my → oni</option><option value="dovnitr">oni → nám</option></select></div>'
+  +'<div class="w2"><label>S kým</label><select data-kf="osoba">'+opts+'</select></div>'
+  +'<div class="w2"><label>Kdy</label><input data-kf="at" type="datetime-local" value="'+nowLocal()+'" style="color-scheme:dark"></div>'
+  +'<div class="w4"><label>Co se řešilo / na čem jsme se domluvili *</label><textarea data-kf="text" rows="3" maxlength="4000" placeholder="např. volal jsem na obecný kontakt, přepojili mě na e-mail pana … (toho založte vlevo jako osobu)"></textarea></div></div>'
+  +'<div style="margin-top:8px"><button class="btn sm" data-orl-ksave="'+p.id+'">Zapsat</button></div></div></div></div>'
+  +'<div class="orl-dh" style="margin-top:14px"><b>Historie komunikace</b></div><div class="orl-tlbox">'+timeline(p)+'</div></div>';}
+
+// ── Tabulka se standardním filtrem (ColFilters) ──
+var COLS=[
+ {key:'firma',label:'Firma / osoba',type:'text',ph:'Firma, osoba…',enum:false,get:function(p){return [p.firma,p.osoba,p.poznamka].concat((p.osoby||[]).map(function(o){return o.jmeno;})).filter(Boolean).join(' ');},sortGet:function(p){return (p.firma||p.osoba||'').toLowerCase();}},
+ {key:'kontakt',label:'Kontakt',type:'text',ph:'E-mail, telefon…',enum:false,get:function(p){return [p.email,p.telefon].concat((p.osoby||[]).map(function(o){return (o.email||'')+' '+(o.telefon||'');})).filter(Boolean).join(' ');}},
+ {key:'region',label:'Region',type:'text',ph:'Region…',get:function(p){return p.region||'';}},
+ {key:'kusu',label:'Prádlomatů',type:'num',ph:'…',get:function(p){return p.kusu;}},
+ {key:'investice',label:'Investice',type:'num',ph:'…',get:function(p){return p.investice;}},
+ {key:'stav',label:'Stav',type:'text',enum:true,get:function(p){return ST[p.stav]||p.stav;}},
+ {key:'krok',label:'Další krok',type:'text',ph:'Krok…',enum:false,get:function(p){return p.krok||'';}},
+ {key:'kontakt_at',label:'Poslední kontakt',type:'date',ph:'dd.mm.rrrr',get:function(p){return p.kontakt_at||'';}},
+ null];
+function rowHtml(p){
+ var d=dnu(p.kontakt_at),spi=(d!=null&&d>30&&p.stav!=='dohodnuto'&&p.stav!=='odmitl'),open=!!OPEN[p.id],n=(p.osoby||[]).length,k=(p.komunikace||[]).length;
+ return '<tr class="orl-lr'+(p.stav==='odmitl'?' pryc':'')+(open?' open':'')+'" data-pid="'+p.id+'" title="Klikněte pro detail — osoby a historie komunikace">'
+  +'<td><span class="orl-ar">'+(open?'▾':'▸')+'</span> <b>'+e(p.firma||p.osoba)+'</b>'+(p.firma&&p.osoba?'<div class="muted small">'+e(p.osoba)+'</div>':'')
+    +(p.poznamka?'<div class="muted small">'+e(p.poznamka.length>120?p.poznamka.slice(0,120)+'…':p.poznamka)+'</div>':'')
+    +((n||k)?'<div class="small" style="margin-top:3px"><span class="orl-chip">👤 '+n+'</span> <span class="orl-chip">💬 '+k+'</span></div>':'')+'</td>'
+  +'<td class="small">'+(p.email?'<a href="mailto:'+e(p.email)+'">'+e(p.email)+'</a>':'—')+(p.telefon?'<div class="muted">'+e(p.telefon)+'</div>':'')+'</td>'
+  +'<td class="small">'+e(p.region||'—')+'</td>'
+  +'<td class="num">'+cis(p.kusu)+'</td>'
+  +'<td class="num">'+(p.investice?cis(p.investice)+' Kč':'—')+'</td>'
+  +'<td><span class="orl-st '+e(p.stav)+'">'+e(ST[p.stav]||p.stav)+'</span></td>'
+  +krokCell(p)
+  +'<td class="small'+(spi?' orl-stale':'')+'">'+den(p.kontakt_at)+(d!=null?'<div class="muted">před '+d+' dny</div>':'')+'</td>'
+  +'<td class="a"><button class="btn sec sm" data-orl-kont="'+p.id+'" title="Zapsat, že jsem se dnes ozval">✓ Ozval jsem se</button> '
+    +'<button class="btn sec sm" data-orl-edit="'+p.id+'">Upravit</button> '
+    +'<button class="btn sec sm" data-orl-del="'+p.id+'" title="Smazat" style="color:#f87171">🗑</button></td></tr>'
+  +'<tr class="orl-det" data-for="'+p.id+'"'+(open?'':' hidden')+'><td colspan="9">'+(open?detail(p):'')+'</td></tr>';}
+function renderList(){
+ var w=P.querySelector('.orl-list');
+ if(!list){w.innerHTML='<div class="muted">Načítám…</div>';return;}
+ if(!list.length){w.innerHTML='<div class="muted">Zatím žádný partner. Klikněte na „+ Nový partner“.</div>';T=null;return;}
+ if(!P.querySelector('.orl-tbl')){
+  w.innerHTML='<table class="orl-tbl"><thead><tr><th>Firma / osoba</th><th>Kontakt</th><th>Region</th><th class="num">Prádlomatů</th><th class="num">Investice</th><th>Stav</th><th>Další krok</th><th>Poslední kontakt</th><th></th></tr></thead><tbody></tbody></table>';
+  T=null;}
+ if(window.ColFilters&&!T){T=window.ColFilters.table({table:function(){return P.querySelector('.orl-tbl');},columns:COLS,renderRow:rowHtml,progressive:true,noun:'partnerů',emptyText:'Žádný partner neodpovídá filtru.'});}
+ if(T)T.setRows(list);else P.querySelector('.orl-tbl tbody').innerHTML=list.map(rowHtml).join('');}
+function toggle(id){
+ OPEN[id]=!OPEN[id];var tr=P.querySelector('tr.orl-lr[data-pid="'+id+'"]'),dr=P.querySelector('tr.orl-det[data-for="'+id+'"]');
+ if(tr){tr.classList.toggle('open',!!OPEN[id]);var ar=tr.querySelector('.orl-ar');if(ar)ar.textContent=OPEN[id]?'▾':'▸';}
+ if(dr){dr.hidden=!OPEN[id];dr.firstElementChild.innerHTML=OPEN[id]?detail(byId(id)):'';}}
+function upd(partner){
+ var i=list.findIndex(function(x){return x.id===partner.id;});if(i>=0)list[i]=partner;souhrn();
+ var tr=P.querySelector('tr.orl-lr[data-pid="'+partner.id+'"]');if(!tr){renderList();return;}
+ // přerenderovat jen tohoto partnera (řádek + detail), filtr a pozice v tabulce zůstanou
+ var tmp=document.createElement('tbody');tmp.innerHTML=rowHtml(partner);var dr=P.querySelector('tr.orl-det[data-for="'+partner.id+'"]');
+ tr.replaceWith(tmp.children[0]);if(dr)dr.replaceWith(tmp.children[0]);}
+function form(p){
+ cur=p||{stav:'oslovit'};
+ var b=P.querySelector('.orl-edit');b.style.display='';
+ b.innerHTML='<div class="mt-bar"><h3 style="margin:0">'+(cur.id?'Upravit partnera':'Nový partner')+'</h3><span style="flex:1"></span><button class="btn sec sm orl-close">Zavřít</button></div>'
+  +'<div class="orl-grid" style="margin-top:10px">'
+  +'<div class="w2"><label>Firma</label><input data-f="firma" maxlength="160" value="'+e(cur.firma||'')+'"></div>'
+  +'<div class="w2"><label>Kontaktní osoba</label><input data-f="osoba" maxlength="160" value="'+e(cur.osoba||'')+'"></div>'
+  +'<div class="w2"><label>E-mail</label><input data-f="email" maxlength="160" value="'+e(cur.email||'')+'"></div>'
+  +'<div class="w2"><label>Telefon</label><input data-f="telefon" maxlength="60" value="'+e(cur.telefon||'')+'"></div>'
+  +'<div class="w2"><label>Region / lokality, kde by investoval</label><input data-f="region" maxlength="200" placeholder="např. Morava, Olomoucký a Zlínský kraj" value="'+e(cur.region||'')+'"></div>'
+  +'<div><label>Prádlomatů (ks)</label><input data-f="kusu" type="number" min="1" value="'+e(cur.kusu||'')+'"></div>'
+  +'<div><label>Investice (Kč)</label><input data-f="investice" type="number" min="1" value="'+e(cur.investice||'')+'"></div>'
+  +'<div class="w2"><label>Stav jednání</label><select data-f="stav">'+PORADI.map(function(k){return '<option value="'+k+'"'+(cur.stav===k?' selected':'')+'>'+ST[k]+'</option>';}).join('')+'</select></div>'
+  +'<div class="w2"><label>Poslední kontakt</label><input data-f="kontakt_at" type="date" value="'+e(cur.kontakt_at||'')+'"></div>'
+  +'<div class="w2"><label>Další krok — na čem jsme se domluvili</label><input data-f="krok" maxlength="300" placeholder="např. poslat nabídku na 10 ks, schůzka v Praze, zavolat po poradě" value="'+e(cur.krok||'')+'"></div>'
+  +'<div class="w2"><label>Termín dalšího kroku (datum a čas)</label><input data-f="krok_at" type="datetime-local" value="'+e(cur.krok_at||'')+'" style="color-scheme:dark"></div>'
+  +'<div class="w4"><label>Poznámka</label><textarea data-f="poznamka" rows="4" maxlength="4000" placeholder="Co kdo řekl, co se slíbilo, na čem to stojí…">'+e(cur.poznamka||'')+'</textarea></div>'
+  +'</div>'
+  +'<div style="margin-top:12px"><button class="btn orl-save">Uložit</button></div>';
+ b.scrollIntoView({behavior:'smooth',block:'nearest'});}
+function sber(){var o=cur.id?{id:cur.id}:{};P.querySelectorAll('.orl-edit [data-f]').forEach(function(i){o[i.getAttribute('data-f')]=i.value;});return o;}
+function load(){return req('/admin/api/orlen').then(function(j){list=j.partneri||[];souhrn();renderList();}).catch(function(er){P.querySelector('.orl-list').innerHTML='<div class="muted" style="color:#f87171">'+e(er.message)+'</div>';});}
+P.querySelector('.orl-new').onclick=function(){form(null);};
+function pair(v){var a=String(v).split(':');return {id:+a[0],oid:a.slice(1).join(':')};}
+P.addEventListener('click',function(ev){
+ var t=ev.target;
+ if(t.closest('.orl-close')){P.querySelector('.orl-edit').style.display='none';cur=null;return;}
+ if(t.closest('.orl-save')){var btn=t.closest('.orl-save');btn.disabled=true;
+   req('/admin/api/orlen',sber()).then(function(){P.querySelector('.orl-edit').style.display='none';cur=null;return load();})
+    .catch(function(er){alert(er.message);}).then(function(){btn.disabled=false;});return;}
+ var ed=t.closest('[data-orl-edit]');if(ed){form(byId(+ed.getAttribute('data-orl-edit')));return;}
+ var kr=t.closest('[data-orl-krok]');if(kr){kr.disabled=true;req('/admin/api/orlen/'+kr.getAttribute('data-orl-krok')+'/krok-hotovo',{}).then(function(j){upd(j.partner);}).catch(function(er){alert(er.message);kr.disabled=false;});return;}
+ var ko=t.closest('[data-orl-kont]');if(ko){ko.disabled=true;req('/admin/api/orlen/'+ko.getAttribute('data-orl-kont')+'/kontakt',{}).then(function(j){upd(j.partner);}).catch(function(er){alert(er.message);});return;}
+ var de=t.closest('[data-orl-del]');if(de){var p=byId(+de.getAttribute('data-orl-del'))||{};
+   if(!confirm('Smazat partnera '+(p.firma||p.osoba||'')+'? Zpět to nevrátíte.'))return;
+   req('/admin/api/orlen/'+de.getAttribute('data-orl-del')+'/delete',{}).then(load).catch(function(er){alert(er.message);});return;}
+ // — detail: osoby —
+ var on=t.closest('[data-orl-onew]');if(on){var p1=byId(+on.getAttribute('data-orl-onew'));var d1=on.closest('.orl-d');d1.querySelector('.orl-osslot').innerHTML=osobaForm(p1);d1.querySelector('.orl-osslot input').focus();return;}
+ var oe=t.closest('[data-orl-oedit]');if(oe){var q=pair(oe.getAttribute('data-orl-oedit')),p2=byId(q.id),o2=(p2.osoby||[]).filter(function(x){return x.id===q.oid;})[0];var d2=oe.closest('.orl-d');d2.querySelector('.orl-osslot').innerHTML=osobaForm(p2,o2);return;}
+ if(t.closest('[data-orl-ocancel]')){t.closest('.orl-osslot').innerHTML='';return;}
+ var os=t.closest('[data-orl-osave]');if(os){var f=os.closest('.orl-osf'),b={oid:f.getAttribute('data-oid')||undefined};f.querySelectorAll('[data-of]').forEach(function(i){b[i.getAttribute('data-of')]=i.value;});
+   os.disabled=true;req('/admin/api/orlen/'+f.getAttribute('data-pid')+'/osoba',b).then(function(j){upd(j.partner);}).catch(function(er){alert(er.message);os.disabled=false;});return;}
+ var od=t.closest('[data-orl-odel]');if(od){var q2=pair(od.getAttribute('data-orl-odel'));if(!confirm('Smazat kontaktní osobu? Zapsaná komunikace zůstane.'))return;
+   req('/admin/api/orlen/'+q2.id+'/osoba/'+encodeURIComponent(q2.oid)+'/delete',{}).then(function(j){upd(j.partner);}).catch(function(er){alert(er.message);});return;}
+ // — detail: komunikace —
+ var ks=t.closest('[data-orl-ksave]');if(ks){var kf=ks.closest('.orl-kf'),kb={};kf.querySelectorAll('[data-kf]').forEach(function(i){kb[i.getAttribute('data-kf')]=i.value;});
+   if(!String(kb.text||'').trim()){alert('Napište, co se řešilo.');return;}
+   ks.disabled=true;req('/admin/api/orlen/'+kf.getAttribute('data-pid')+'/komunikace',kb).then(function(j){upd(j.partner);}).catch(function(er){alert(er.message);ks.disabled=false;});return;}
+ var kd=t.closest('[data-orl-kdel]');if(kd){var q3=pair(kd.getAttribute('data-orl-kdel'));if(!confirm('Smazat tento záznam komunikace?'))return;
+   req('/admin/api/orlen/'+q3.id+'/komunikace/'+encodeURIComponent(q3.oid)+'/delete',{}).then(function(j){upd(j.partner);}).catch(function(er){alert(er.message);});return;}
+ // — rozkliknutí řádku —
+ var tr=t.closest('tr.orl-lr');if(tr&&!t.closest('button,a,input,select,textarea'))toggle(+tr.getAttribute('data-pid'));
+});
+window.__lmOrlenLoad=function(){if(list===null)load();};
+if(P.style.display!=='none')load(); // obnovení stránky (F5) na záložce Orlen
+})();

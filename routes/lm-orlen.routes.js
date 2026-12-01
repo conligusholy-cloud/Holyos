@@ -107,6 +107,80 @@ router.post('/:id(\\d+)/krok-hotovo', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// ── Kontaktní osoby a historie komunikace u partnera ──
+// Obecný kontakt firmy často přeposlal na kompetentní osobu: ta se založí jako osoba u firmy
+// a komunikace se zapisuje s vazbou na ni (hovor, e-mail, schůzka …).
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const TYPY = ['hovor', 'email', 'schuzka', 'zprava', 'jine'];
+const SMERY = ['ven', 'dovnitr']; // ven = my jim, dovnitř = oni nám
+
+// POST /:id/osoba — {oid?, jmeno, role, email, telefon, poznamka}
+router.post('/:id(\\d+)/osoba', async (req, res, next) => {
+  try {
+    const list = await load();
+    const p = list.find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    const b = req.body || {};
+    const jmeno = s(b.jmeno, 160);
+    if (!jmeno) return res.status(400).json({ error: 'Vyplňte jméno osoby' });
+    const email = s(b.email, 160);
+    if (email && !EMAIL_RE.test(email)) return res.status(400).json({ error: 'Neplatný e-mail' });
+    p.osoby = Array.isArray(p.osoby) ? p.osoby : [];
+    let o = b.oid ? p.osoby.find((x) => x.id === String(b.oid)) : null;
+    if (b.oid && !o) return res.status(404).json({ error: 'Osoba nenalezena' });
+    if (!o) { o = { id: rid(), created_at: new Date().toISOString() }; p.osoby.push(o); }
+    Object.assign(o, { jmeno, role: s(b.role, 120), email, telefon: s(b.telefon, 60), poznamka: s(b.poznamka, 1000) });
+    p.osoby = p.osoby.slice(0, 60);
+    p.updated_at = new Date().toISOString();
+    await save(list);
+    res.json({ ok: true, partner: p });
+  } catch (e) { next(e); }
+});
+router.delete('/:id(\\d+)/osoba/:oid', async (req, res, next) => {
+  try {
+    const list = await load();
+    const p = list.find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    p.osoby = (p.osoby || []).filter((x) => x.id !== req.params.oid);
+    p.updated_at = new Date().toISOString();
+    await save(list);
+    res.json({ ok: true, partner: p });
+  } catch (e) { next(e); }
+});
+
+// POST /:id/komunikace — {typ, smer, osoba, text, at?, kdo?}
+router.post('/:id(\\d+)/komunikace', async (req, res, next) => {
+  try {
+    const list = await load();
+    const p = list.find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    const b = req.body || {};
+    const text = s(b.text, 4000);
+    if (!text) return res.status(400).json({ error: 'Napište, co se řešilo' });
+    const now = new Date().toISOString();
+    const at = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(s(b.at, 16)) ? s(b.at, 16) : now;
+    const e = { id: rid(), at, typ: TYPY.includes(b.typ) ? b.typ : 'jine', smer: SMERY.includes(b.smer) ? b.smer : 'ven',
+      osoba: s(b.osoba, 160), text, kdo: s(b.kdo, 120), created_at: now };
+    p.komunikace = (Array.isArray(p.komunikace) ? p.komunikace : []).concat([e]).slice(-1000);
+    const den = at.slice(0, 10);
+    if (!p.kontakt_at || den > p.kontakt_at) p.kontakt_at = den;
+    p.updated_at = now;
+    await save(list);
+    res.json({ ok: true, partner: p });
+  } catch (e) { next(e); }
+});
+router.delete('/:id(\\d+)/komunikace/:kid', async (req, res, next) => {
+  try {
+    const list = await load();
+    const p = list.find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    p.komunikace = (p.komunikace || []).filter((x) => x.id !== req.params.kid);
+    p.updated_at = new Date().toISOString();
+    await save(list);
+    res.json({ ok: true, partner: p });
+  } catch (e) { next(e); }
+});
+
 // DELETE /:id
 router.delete('/:id(\\d+)', async (req, res, next) => {
   try {
