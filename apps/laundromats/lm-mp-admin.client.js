@@ -116,4 +116,5 @@ P.addEventListener('click',function(e){var dd=e.target.closest('[data-mpd]');if(
   if(e.target.closest('[data-mpadd]')){var v=P.querySelector('.mp-add').value;if(!v)return;api('/admin/api/users/'+v+'/marketplace',{on:true}).then(load).catch(function(er){alert(er.message);});return;}
   if(e.target.closest('.mp-reload'))load();});
 window.__lmMpLoad=function(){load();};
+if(P.style.display!=='none')load(); // obnovení stránky (F5) na záložce Marketplace
 })();

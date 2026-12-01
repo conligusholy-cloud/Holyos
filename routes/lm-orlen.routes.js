@@ -69,6 +69,9 @@ router.post('/', async (req, res, next) => {
       kusu: cele(b.kusu), investice: cele(b.investice),
       stav, poznamka: s(b.poznamka, 4000),
       kontakt_at: s(b.kontakt_at, 10) || p.kontakt_at || null,
+      // Další krok: na čem jsme se domluvili + termín (datum a čas, místní čas „RRRR-MM-DDTHH:MM“)
+      krok: b.krok !== undefined ? s(b.krok, 300) : (p.krok || ''),
+      krok_at: b.krok_at !== undefined ? (/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(s(b.krok_at, 16)) ? s(b.krok_at, 16) : null) : (p.krok_at || null),
       updated_at: now,
     });
     await save(list);
@@ -85,6 +88,20 @@ router.post('/:id(\\d+)/kontakt', async (req, res, next) => {
     const now = new Date();
     p.kontakt_at = now.toISOString().slice(0, 10);
     p.updated_at = now.toISOString();
+    await save(list);
+    res.json({ ok: true, partner: p });
+  } catch (e) { next(e); }
+});
+
+// POST /:id/krok-hotovo — další krok je splněný: zapíše se do historie a pole se vyprázdní
+router.post('/:id(\\d+)/krok-hotovo', async (req, res, next) => {
+  try {
+    const list = await load();
+    const p = list.find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    const now = new Date().toISOString();
+    if (p.krok) p.historie = (p.historie || []).concat([{ at: now, krok: p.krok, krok_at: p.krok_at || null }]).slice(-40);
+    p.krok = ''; p.krok_at = null; p.kontakt_at = now.slice(0, 10); p.updated_at = now;
     await save(list);
     res.json({ ok: true, partner: p });
   } catch (e) { next(e); }
