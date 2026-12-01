@@ -1944,9 +1944,22 @@ function adminVyberyPayouts({ migCount = 0, okCount = 0, verified = [], booked =
   const nm = (r) => esc([r.last_name, r.first_name].filter(Boolean).join(' ') || r.nick || r.email);
   const sumTxt = Object.keys(sums).map(c => '<b>' + money(sums[c], c) + '</b>').join(' + ') || '0';
   const mLabel = month === 'all' ? 'všechny měsíce' : month;
-  const monthNav = tab === 'vyplata'
-    ? `<a class="btn sec sm" href="/admin/vybery?tab=vyplata">Aktuální měsíc (${esc(curM)})</a> <a class="btn sec sm" href="/admin/vybery?tab=vyplata&m=all">Všechny nevyřízené</a>`
-    : `<form method="get" action="/admin/vybery" class="row" style="gap:6px;display:inline-flex"><input type="hidden" name="tab" value="${tab === 'zadosti' ? 'zadosti' : 'vyplaceno'}"><input name="m" value="${month === 'all' ? '' : esc(month)}" placeholder="RRRR-MM (prázdné = vše)" style="width:190px"><button class="btn sec sm" type="submit">Zobrazit</button></form>`;
+  // Přepínač roku a měsíce (nahoře u Výplata / Žádosti / Vyplaceno): rok + měsíc, rychlé tlačítka Tento / Minulý měsíc a Vše
+  const monthNav = (() => {
+    const T = ['vyplata', 'zadosti'].includes(tab) ? tab : 'vyplaceno';
+    const cy = Number(String(curM).slice(0, 4)) || new Date().getFullYear(), cmo = Number(String(curM).slice(5, 7)) || 1;
+    const pm = cmo === 1 ? (cy - 1) + '-12' : cy + '-' + String(cmo - 1).padStart(2, '0');
+    const sel = /^(\d{4})(?:-(\d{2}))?$/.exec(month) || [];
+    const sy = sel[1] || '', sm = sel[2] || '';
+    const MN = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
+    const ys = []; for (let y = cy; y >= Math.min(2025, cy); y--) ys.push(y);
+    const lnk = (m, t, on) => `<a class="btn ${on ? '' : 'sec '}sm" href="/admin/vybery?tab=${T}&m=${m}">${t}</a>`;
+    return `<form method="get" action="/admin/vybery" class="row" style="gap:6px;display:inline-flex;align-items:center;flex-wrap:wrap"><input type="hidden" name="tab" value="${T}">
+      <select name="y" onchange="var m=this.form.mo;this.form.m.value=this.value?this.value+(m.value?'-'+m.value:''):'all';this.form.submit()" title="Rok"><option value="">Všechny roky</option>${ys.map((y) => `<option value="${y}"${String(y) === sy ? ' selected' : ''}>${y}</option>`).join('')}</select>
+      <select name="mo" onchange="var y=this.form.y.value||'${cy}';this.form.y.value=y;this.form.m.value=y+(this.value?'-'+this.value:'');this.form.submit()" title="Měsíc"><option value="">Celý rok</option>${MN.map((n, k) => { const mm = String(k + 1).padStart(2, '0'); return `<option value="${mm}"${mm === sm ? ' selected' : ''}>${n}</option>`; }).join('')}</select>
+      <input type="hidden" name="m" value="${esc(month)}">
+      ${lnk(curM, 'Tento měsíc', month === curM)}${lnk(pm, 'Minulý měsíc', month === pm)}${lnk('all', tab === 'vyplata' ? 'Všechny nevyřízené' : 'Vše', month === 'all')}</form>`;
+  })();
   const ST = { requested: ['invited', 'čeká na výplatu'], paid: ['active', 'vyplaceno'], rejected: ['blocked', 'zamítnuto'] };
   // Poznámka zkrácená na 3 slova; celý text v bublině při najetí myší
   const shortNote = (t) => { t = String(t == null ? '' : t).trim(); if (!t) return ''; const w = t.split(/\s+/); const sh = w.length > 3 ? w.slice(0, 3).join(' ') + '…' : t; return `<span title="${esc(t)}" style="cursor:help;display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom">${esc(sh)}</span>`; };
