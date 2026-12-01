@@ -40,17 +40,32 @@ module.exports = function (app, ctx) {
   app.get('/admin/api/orlen/:id(\\d+)/aktivita', requireAdmin, J((req) => hos('GET', '/' + req.params.id + '/aktivita')));
   app.post('/admin/api/orlen/:id(\\d+)/koncept', requireAdmin, js, J((req) => hos('POST', '/' + req.params.id + '/koncept', req.body || {})));
   app.post('/admin/api/orlen/:id(\\d+)/email-navrh', requireAdmin, js, J((req) => hos('POST', '/' + req.params.id + '/email-navrh', Object.assign({}, req.body || {}, { od_jmeno: req.body && req.body.od_jmeno || (req.admin && req.admin.name) || '' }))));
-  // Jedinečný odkaz z e-mailu: zapíše návštěvu a pošle na stránky Laundromats (?x=0 = test, nepočítá se)
+  // Jedinečný odkaz z e-mailu: zapíše návštěvu a pošle na web. ?x=0 = test z administrace (zapíše se jako „test“, ať to jde ověřit)
+  const fwd = (req) => ({ Authorization: 'Bearer ' + tok(), 'X-Fwd-Ip': req.ip || '', 'X-Fwd-Ua': String(req.headers['user-agent'] || '').slice(0, 300) });
   app.get('/o/:token([a-f0-9]{32})', async (req, res) => {
-    if (req.query.x !== '0' && LM_SECRET) {
-      try {
-        await fetch(HOLYOS_URL + BASE + '/public/' + req.params.token + '/visit', { method: 'POST',
-          headers: { Authorization: 'Bearer ' + tok(), 'X-Fwd-Ip': req.ip || '', 'X-Fwd-Ua': String(req.headers['user-agent'] || '').slice(0, 300) }, signal: AbortSignal.timeout(8000) });
-      } catch (e) { /* návštěvu neevidujeme, ale člověka na web pustíme */ }
+    if (LM_SECRET) {
+      try { await fetch(HOLYOS_URL + BASE + '/public/' + req.params.token + '/visit' + (req.query.x === '0' ? '?test=1' : ''), { method: 'POST', headers: fwd(req), signal: AbortSignal.timeout(8000) }); }
+      catch (e) { /* návštěvu neevidujeme, ale člověka na web pustíme */ }
     }
-    // Návštěvník nese token dál (track.js ho připojí ke všem událostem) → v detailu partnera uvidíme celý pohyb po webu. Test (?x=0) nesleduje.
-    res.redirect(302, req.query.x === '0' ? '/' : '/?o=' + req.params.token);
+    // Token jde dál: track.js ho připojí ke všem událostem → v detailu partnera je vidět celý pohyb po webu
+    res.redirect(302, '/?o=' + req.params.token + (req.query.x === '0' ? '&tst=1' : ''));
   });
+  // Neviditelný obrázek v e-mailu (= pravděpodobně přečteno)
+  const GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+  app.get('/o/:token([a-f0-9]{32})/p.gif', async (req, res) => {
+    res.set({ 'Content-Type': 'image/gif', 'Cache-Control': 'no-store, max-age=0' }).send(GIF);
+    if (!LM_SECRET) return;
+    try { await fetch(HOLYOS_URL + BASE + '/public/' + req.params.token + '/pixel', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, fwd(req)), body: JSON.stringify({ m: String(req.query.m || '').slice(0, 20) }), signal: AbortSignal.timeout(8000) }); } catch (e) { /* best-effort */ }
+  });
+  // Záznam pohybu myši / prstu z track.js
+  app.post('/o/:token([a-f0-9]{32})/mv', express.json({ limit: '64kb' }), (req, res) => {
+    res.status(204).end();
+    if (!LM_SECRET) return;
+    fetch(HOLYOS_URL + BASE + '/public/' + req.params.token + '/mv', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, fwd(req)), body: JSON.stringify(req.body || {}), signal: AbortSignal.timeout(10000) }).catch(() => {});
+  });
+  app.get('/admin/api/orlen/:id(\\d+)/zaznam/:view', requireAdmin, J((req) => hos('GET', '/' + req.params.id + '/zaznam/' + encodeURIComponent(req.params.view))));
+  app.post('/admin/api/orlen/:id(\\d+)/skryt-relaci', requireAdmin, js, J((req) => hos('POST', '/' + req.params.id + '/skryt-relaci', req.body || {})));
+  app.post('/admin/api/orlen/:id(\\d+)/smazat-navstevu', requireAdmin, js, J((req) => hos('POST', '/' + req.params.id + '/smazat-navstevu', req.body || {})));
   app.post('/admin/api/orlen/:id(\\d+)/kontakt', requireAdmin, J((req) => hos('POST', '/' + req.params.id + '/kontakt')));
   app.post('/admin/api/orlen/:id(\\d+)/krok-hotovo', requireAdmin, J((req) => hos('POST', '/' + req.params.id + '/krok-hotovo')));
   // Kontaktní osoby a historie komunikace u partnera
@@ -79,7 +94,7 @@ module.exports.CSS = `.orl-grid{display:grid;grid-template-columns:repeat(4,1fr)
 .orl-kpi b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.orl-kpi span{font-size:12px;color:var(--text2)}
 .orl-stale{color:#fbbf24}
 .orl-krok b{font-weight:600}.orl-krok .t{font-size:12px;color:var(--text2);white-space:nowrap}.orl-krok.dnes .t{color:#fbbf24;font-weight:700}.orl-krok.po .t{color:#f87171;font-weight:700}.orl-krok button{margin-top:4px}
-.orl-sp{background:var(--bg2,#0b1220);color:var(--text);border:1px solid var(--border2);border-radius:8px;padding:4px 6px;font:inherit;font-size:13px;max-width:130px}.orl-ws{border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:8px}.orl-ws summary{cursor:pointer;font-size:13.5px}.orl-wl{margin-top:8px;max-height:360px;overflow:auto;border-top:1px solid var(--border);padding-top:6px}.orl-wr{font-size:13px;padding:2px 0}.orl-lr{cursor:pointer}.orl-lr:hover td{background:rgba(148,163,184,.07)}.orl-lr.open td{background:rgba(148,163,184,.1)}.orl-ar{color:var(--text2);display:inline-block;width:12px}
+.orl-sp{background:var(--bg2,#0b1220);color:var(--text);border:1px solid var(--border2);border-radius:8px;padding:4px 6px;font:inherit;font-size:13px;max-width:130px}.orl-ws{border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:8px}.orl-ws summary{cursor:pointer;font-size:13.5px}.orl-wl{margin-top:8px;max-height:360px;overflow:auto;border-top:1px solid var(--border);padding-top:6px}.orl-wr{font-size:13px;padding:2px 0}.orl-ws.tst{opacity:.65;border-style:dashed}.orl-lr{cursor:pointer}.orl-lr:hover td{background:rgba(148,163,184,.07)}.orl-lr.open td{background:rgba(148,163,184,.1)}.orl-ar{color:var(--text2);display:inline-block;width:12px}
 .orl-chip{display:inline-block;font-size:11.5px;border:1px solid var(--border2);border-radius:99px;padding:0 7px;color:var(--text2)}
 .orl-det>td{background:rgba(148,163,184,.05);padding:12px 14px!important}.orl-det[hidden]{display:none}
 .orl-d2{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:900px){.orl-d2{grid-template-columns:1fr}}

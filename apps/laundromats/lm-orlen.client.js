@@ -62,11 +62,13 @@ function timeline(p){
  (p.komunikace||[]).forEach(function(k){it.push({at:k.at,k:k});});
  (p.historie||[]).forEach(function(h){it.push({at:h.at,h:h});});
  (p.navstevy||[]).filter(function(v){return !v.bot;}).forEach(function(v){it.push({at:v.at,v:v});});
+ (p.precteno||[]).forEach(function(v){it.push({at:v.at,r:v});});
  it.sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''));});
  if(!it.length)return '<div class="muted small">Zatím žádná zapsaná komunikace.</div>';
  return it.map(function(x){
   if(x.k){var k=x.k;return '<div class="orl-tl"><div class="orl-tl-h"><b>'+(TYP[k.typ]||TYP.jine)+'</b> <span class="muted">· '+(SMER[k.smer]||'')+'</span>'+(k.osoba?' · <b>'+e(k.osoba)+'</b>':'')+'<span class="muted" style="margin-left:auto">'+dt(k.at)+(k.kdo?' · '+e(k.kdo):'')+'</span><button class="btn sec sm" data-orl-kdel="'+p.id+':'+e(k.id)+'" title="Smazat záznam" style="color:#f87171;padding:0 6px">🗑</button></div><div class="orl-tl-t">'+e(k.text)+'</div></div>';}
-  if(x.v)return '<div class="orl-tl sys"><div class="orl-tl-h"><span>👀 Otevřel(a) odkaz na stránky Laundromats <span class="muted">· '+e(x.v.device||'')+'</span></span><span class="muted" style="margin-left:auto">'+dt(x.v.at)+'</span></div></div>';
+  if(x.r)return '<div class="orl-tl sys"><div class="orl-tl-h"><span>📬 E-mail se načetl v poštovním klientu <span class="muted">· '+(x.r.proxy?'přes proxy (mohlo se načíst předem)':'pravděpodobně přečten')+'</span></span><span class="muted" style="margin-left:auto">'+dt(x.r.at)+'</span></div></div>';
+  if(x.v)return '<div class="orl-tl sys"><div class="orl-tl-h"><span>'+(x.v.test?'🧪 Test (vaše otevření odkazu)':'👀 Otevřel(a) odkaz na stránky Laundromats')+' <span class="muted">· '+e(x.v.device||'')+'</span></span><span class="muted" style="margin-left:auto">'+dt(x.v.at)+'</span><button class="btn sec sm" data-orl-nsdel="'+p.id+':'+e(x.v.at)+'" title="Odebrat tento záznam" style="color:#f87171;padding:0 6px">🗑</button></div></div>';
   var h=x.h;return '<div class="orl-tl sys"><div class="orl-tl-h"><span class="muted">⚙ '+(h.krok?'Krok splněn: '+e(h.krok):'Stav: '+e(ST[h.z]||h.z)+' → '+e(ST[h.na]||h.na))+'</span><span class="muted" style="margin-left:auto">'+dt(h.at)+'</span></div></div>';
  }).join('');}
 var PRESETS={
@@ -90,7 +92,7 @@ var WEB={};
 function tm(a){var d=new Date(a);return isNaN(d)?'':d.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
 function durMs(ms){var s=Math.round((ms||0)/1000);return s>=60?Math.floor(s/60)+' min '+(s%60)+' s':s+' s';}
 var WK={vstup:'🚪',stranka:'📄',klik:'👆',sekce:'👁',konec:'⏹',jine:'•'};
-function webBody(ss){
+function webBody(ss,pid){
  if(ss===undefined)return '<div class="muted small">Načítám…</div>';
  if(!ss.length)return '<div class="muted small">Partner zatím na webu nebyl (odkaz z e-mailu ještě nikdo neotevřel).</div>';
  return ss.map(function(v,i){
@@ -101,16 +103,44 @@ function webBody(ss){
    if(x.k==='stranka')return '<div class="orl-wr">'+t+'Stránka: <b>'+e(x.txt||x.path)+'</b> <span class="muted">'+e(x.path||'')+'</span></div>';
    if(x.k==='sekce')return '<div class="orl-wr">'+t+'Prohlédl(a) sekci: '+e(x.txt)+'</div>';
    return '<div class="orl-wr">'+t+e(x.txt||'')+'</div>';}).join('');
-  return '<details class="orl-ws"'+(i===0?' open':'')+'><summary><b>'+dt(v.start)+'</b> · '+(v.device==='mobil'?'📱':'💻')+' '+v.device+' · '+(v.ms?durMs(v.ms):'—')+' · '+v.pages+' stránek · '+v.clicks+' kliků'+(v.depth?' · scroll '+v.depth+' %':'')+(v.ip?' <span class="muted">· IP '+e(v.ip)+'</span>':'')+'</summary><div class="orl-wl">'+rows+'</div></details>';}).join('');}
-function webHtml(p){return '<div class="orl-web card" data-pid="'+p.id+'" style="margin-top:14px"><div class="orl-dh"><b>🌐 Návštěva na webu</b><button class="btn sec sm" data-orl-webref="'+p.id+'">↻ Obnovit</button></div><div class="orl-webbody">'+webBody(WEB[p.id])+'</div></div>';}
-function loadWeb(id){return req('/admin/api/orlen/'+id+'/aktivita').then(function(j){WEB[id]=j.sessions||[];var b=P.querySelector('.orl-web[data-pid="'+id+'"] .orl-webbody');if(b)b.innerHTML=webBody(WEB[id]);}).catch(function(er){var b=P.querySelector('.orl-web[data-pid="'+id+'"] .orl-webbody');if(b)b.innerHTML='<div class="muted small" style="color:#f87171">'+e(er.message)+'</div>';});}
+  var zz=(v.zaznamy||[]).map(function(z){return '<button class="btn sec sm" data-orl-replay="'+pid+'|'+e(z.view)+'" title="Přehrát pohyb myši / prstu na této stránce">▶ Přehrát '+e(z.path||'stránku')+'</button>';}).join(' ');
+  return '<details class="orl-ws'+(v.test?' tst':'')+'"'+(i===0?' open':'')+'><summary>'+(v.test?'🧪 Test · ':'')+'<b>'+dt(v.start)+'</b> · '+(v.device==='mobil'?'📱':'💻')+' '+v.device+' · '+(v.ms?durMs(v.ms):'—')+' · '+v.pages+' stránek · '+v.clicks+' kliků'+(v.depth?' · scroll '+v.depth+' %':'')+(v.ip?' <span class="muted">· IP '+e(v.ip)+'</span>':'')+'</summary>'
+   +'<div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap">'+zz+'<button class="btn sec sm" data-orl-skryt="'+pid+'|'+e(v.sid)+'" title="Odebere tuto návštěvu z přehledu (např. když jste to byli vy)" style="margin-left:auto">🚫 Nebyl to partner</button></div>'
+   +'<div class="orl-wl">'+rows+'</div></details>';}).join('');}
+function webHtml(p){return '<div class="orl-web card" data-pid="'+p.id+'" style="margin-top:14px"><div class="orl-dh"><b>🌐 Návštěva na webu</b><button class="btn sec sm" data-orl-webref="'+p.id+'">↻ Obnovit</button></div><div class="orl-webbody">'+webBody(WEB[p.id],p.id)+'</div></div>';}
+function loadWeb(id){return req('/admin/api/orlen/'+id+'/aktivita').then(function(j){WEB[id]=j.sessions||[];var b=P.querySelector('.orl-web[data-pid="'+id+'"] .orl-webbody');if(b)b.innerHTML=webBody(WEB[id],id);}).catch(function(er){var b=P.querySelector('.orl-web[data-pid="'+id+'"] .orl-webbody');if(b)b.innerHTML='<div class="muted small" style="color:#f87171">'+e(er.message)+'</div>';});}
+
+// ── Přehrání pohybu myši / prstu partnera na stránce (iframe stránky + kurzor) ──
+function replay(pid,view){req('/admin/api/orlen/'+pid+'/zaznam/'+encodeURIComponent(view)).then(function(j){
+ var mv=j.mv||[];if(!mv.length){alert('Záznam pohybu není k dispozici.');return;}
+ var vw=j.vw||1200,vh=j.vh||800;mv.forEach(function(m){if(m[1]===3&&m[0]===0){vw=m[2]||vw;vh=m[3]||vh;}});
+ var src=(j.path||'/cesta')+((j.path||'').indexOf('?')<0?'?':'&')+'nt=1';
+ var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;gap:8px';
+ var sc=Math.min(1,(innerWidth-30)/vw,(innerHeight-120)/vh);
+ ov.innerHTML='<div style="display:flex;gap:10px;align-items:center;color:#fff;font-size:13px;flex-wrap:wrap;justify-content:center"><b>Záznam pohybu — '+e(j.path||'')+'</b><button class="btn sm rp-play" type="button">⏸</button><select class="rp-sp"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select><input class="rp-rng" type="range" min="0" max="1000" value="0" style="width:min(380px,50vw)"><span class="rp-t">0:00</span><button class="btn sec sm rp-x" type="button">✕ Zavřít</button></div>'
+ +'<div style="position:relative;overflow:hidden;background:#fff;width:'+Math.round(vw*sc)+'px;height:'+Math.round(vh*sc)+'px;border-radius:6px"><div style="position:absolute;left:0;top:0;width:'+vw+'px;height:'+vh+'px;transform:scale('+sc+');transform-origin:0 0"><iframe class="rp-fr" src="'+e(src)+'" style="width:'+vw+'px;height:'+vh+'px;border:0;pointer-events:none"></iframe><div class="rp-cur" style="position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:rgba(239,68,68,.75);border:2px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.5);pointer-events:none;display:none"></div></div></div>';
+ document.body.appendChild(ov);var fr=ov.querySelector('.rp-fr'),cu=ov.querySelector('.rp-cur'),pl=ov.querySelector('.rp-play'),rg=ov.querySelector('.rp-rng'),tl=ov.querySelector('.rp-t'),sp=ov.querySelector('.rp-sp');
+ var total=mv[mv.length-1][0]+500,t=0,idx=0,run=true,ready=false,sy=0,cx=0,cy=0,lt=0,raf=0;
+ function fmt(ms){var s=Math.round(ms/1000);return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);}
+ function show(){cu.style.display='';cu.style.left=cx+'px';cu.style.top=(cy-sy)+'px';}
+ function apply(m){if(m[1]===0){cx=m[2];cy=m[3];show();}else if(m[1]===1){sy=m[2];try{fr.contentWindow.scrollTo(0,sy);}catch(x){}show();}else if(m[1]===2){cx=m[2];cy=m[3];show();cu.style.background='rgba(34,197,94,.9)';setTimeout(function(){cu.style.background='rgba(239,68,68,.75)';},250);}}
+ function seek(to){t=to;idx=0;sy=0;cx=0;cy=0;try{fr.contentWindow.scrollTo(0,0);}catch(x){}while(idx<mv.length&&mv[idx][0]<=t){apply(mv[idx]);idx++;}}
+ function frame(n){raf=requestAnimationFrame(frame);var d=n-lt;lt=n;if(!run||!ready)return;if(d>200)d=16;t+=d*Number(sp.value);if(idx<mv.length&&mv[idx][0]-t>2500)t=mv[idx][0]-400;while(idx<mv.length&&mv[idx][0]<=t){apply(mv[idx]);idx++;}
+  if(t>=total){t=total;run=false;pl.textContent='▶';}rg.value=Math.round(t/total*1000);tl.textContent=fmt(t)+' / '+fmt(total);}
+ fr.addEventListener('load',function(){setTimeout(function(){ready=true;},600);});
+ pl.onclick=function(){if(t>=total)seek(0);run=!run;pl.textContent=run?'⏸':'▶';};
+ rg.oninput=function(){seek(Number(rg.value)/1000*total);};
+ function close(){cancelAnimationFrame(raf);ov.remove();}
+ ov.querySelector('.rp-x').onclick=close;ov.addEventListener('click',function(ev){if(ev.target===ov)close();});
+ raf=requestAnimationFrame(frame);
+}).catch(function(er){alert(er.message);});}
 function mailBox(p){
  var prij=[];if(p.email)prij.push({e:p.email,n:p.osoba||p.firma||'obecný kontakt'});
  (p.osoby||[]).forEach(function(o){if(o.email)prij.push({e:o.email,n:o.jmeno+(o.role?' ('+o.role+')':'')});});
  var lpf=function(em){return String(em||'').split('@')[0].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9._-]/g,'');};
  var od=p.spravce_email?((p.spravce_jmeno||spName(p.spravce_email)||'')+' <'+lpf(p.spravce_email)+'@laundromats.eu> · odpovědi půjdou na '+p.spravce_email):'<span class="muted">není nastaven správce — odejde z vaší schránky ('+e(ME||'výchozí')+')</span>';
- var nav=(p.navstevy||[]).filter(function(v){return !v.bot;}),sent=(p.komunikace||[]).filter(function(k){return k.typ==='email'&&k.smer==='ven';}).length;
- var st=nav.length?'👀 Odkaz otevřen '+nav.length+'×, naposledy '+dt(nav[nav.length-1].at):(sent?'Odkaz zatím nikdo neotevřel':'');
+ var nav=(p.navstevy||[]).filter(function(v){return !v.bot&&!v.test;}),sent=(p.komunikace||[]).filter(function(k){return k.typ==='email'&&k.smer==='ven';}).length;
+ var rd=(p.precteno||[]).length,st=(nav.length?'👀 Odkaz otevřen '+nav.length+'×, naposledy '+dt(nav[nav.length-1].at):(sent?'Odkaz zatím nikdo neotevřel':''))+(rd?(nav.length?' · ':'')+'📬 e-mail načten '+rd+'×':'');
  var jm=p.osoba||'',kd=p.koncept||{};
  var tpl='Dobrý den'+(jm?', '+jm:'')+',\n\n\n\nS pozdravem\n'+(spName(p.spravce_email)||p.spravce_jmeno||'');
  return '<div class="orl-mail card" data-pid="'+p.id+'" style="margin-top:14px"><div class="orl-dh"><b>✉️ Napsat e-mail</b><span class="muted small" style="margin-left:auto">'+st+'</span></div>'
@@ -259,6 +289,12 @@ P.addEventListener('click',function(ev){
    req('/admin/api/orlen/'+mb2.getAttribute('data-pid')+'/email-navrh',{zadani:zi.value,jazyk:mb2.querySelector('[data-mf=jazyk]').value,komu:mb2.querySelector('[data-mf=komu]').value,odkaz:mb2.querySelector('[data-mf=odkaz]').value!=='false'})
     .then(function(j){mb2.querySelector('[data-mf=predmet]').value=j.predmet;pt.value=j.text;rs.style.color='#22c55e';rs.textContent='Návrh vložen — zkontrolujte, upravte a nejdřív pošlete test.';})
     .catch(function(er){rs.style.color='#f87171';rs.textContent=er.message;}).then(function(){gb.disabled=false;gb.textContent='✨ Vygenerovat';});return;}
+
+ var sk=t.closest('[data-orl-skryt]');if(sk){var a=sk.getAttribute('data-orl-skryt').split('|');if(!confirm('Odebrat tuto návštěvu z přehledu? (použijte, když to nebyl partner)'))return;
+   req('/admin/api/orlen/'+a[0]+'/skryt-relaci',{sid:a[1]}).then(function(j){upd(j.partner);return loadWeb(+a[0]);}).catch(function(er){alert(er.message);});return;}
+ var nd=t.closest('[data-orl-nsdel]');if(nd){var q4=pair(nd.getAttribute('data-orl-nsdel'));if(!confirm('Odebrat tento záznam otevření odkazu?'))return;
+   req('/admin/api/orlen/'+q4.id+'/smazat-navstevu',{at:q4.oid}).then(function(j){upd(j.partner);}).catch(function(er){alert(er.message);});return;}
+ var rp=t.closest('[data-orl-replay]');if(rp){var b2=rp.getAttribute('data-orl-replay').split('|');replay(+b2[0],b2[1]);return;}
  var wr=t.closest('[data-orl-webref]');if(wr){loadWeb(+wr.getAttribute('data-orl-webref'));return;}
  var kn=t.closest('[data-orl-kon]');if(kn){var kb2=kn.closest('.orl-mail');clearTimeout(KT[kb2.getAttribute('data-pid')]);kn.disabled=true;saveDraft(kb2).then(function(){kn.disabled=false;});return;}
  // — detail: e-mail —

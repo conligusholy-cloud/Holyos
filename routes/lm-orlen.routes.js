@@ -161,6 +161,7 @@ router.post('/:id(\\d+)/email', async (req, res, next) => {
       to: komu, from, fromName: fromName ? fromName + ' · Laundromats.eu' : 'Laundromats.eu', brand: 'laundromats:' + lang, lang, // hlavička 💧 LAUNDROMATS 💧 i v češtině
       subject: (test ? '[TEST] ' : '') + predmet, body: text, link: link || undefined, noLink: !link, linkLabel: LINK_LABEL[lang],
       replyTo: osobni || from || undefined, unsubscribe: false,
+      trackingPixel: test ? undefined : base() + '/o/' + p.token + '/p.gif?m=' + Date.now().toString(36), // pravděpodobně přečteno
     });
     console.log('[lm-orlen] e-mail #' + p.id + ' → ' + komu + (test ? ' (test)' : '') + ' z ' + from + ': ' + JSON.stringify({ sent: !!(r && r.sent), error: r && (r.error || r.skipped) }));
     if (!r || !r.sent) { await save(list); return res.status(502).json({ error: (r && (r.error || r.skipped)) || 'E-mail se nepodařilo odeslat' }); }
@@ -213,11 +214,15 @@ router.get('/:id(\\d+)/aktivita', async (req, res, next) => {
         else tl.push({ at, k: 'jine', txt: String(e.event).slice(0, 60) });
       });
       const ua = (grp[0].ua || '');
-      sessions.push({ sid, start: grp[0].created_at.toISOString(), end: grp[grp.length - 1].created_at.toISOString(), ms, depth, pages: pages.size, clicks,
+      const t0 = grp[0].created_at.getTime() - 5000, t1 = grp[grp.length - 1].created_at.getTime() + 10 * 60000;
+      const zazn = (p.zaznamy || []).filter((z) => z.sid === sid && new Date(z.at).getTime() >= t0 && new Date(z.at).getTime() <= t1 && z.mvn).map((z) => ({ view: z.view, path: z.path, at: z.at, mvn: z.mvn }));
+      const test = grp.some((e) => e.props && e.props.tst);
+      sessions.push({ sid, test, zaznamy: zazn, start: grp[0].created_at.toISOString(), end: grp[grp.length - 1].created_at.toISOString(), ms, depth, pages: pages.size, clicks,
         device: /mobi|android|iphone/i.test(ua) ? 'mobil' : 'počítač', ip: grp[0].ip || null, bot: BOT_RE.test(ua), timeline: tl.slice(0, 400) });
     }));
     sessions.sort((a, b) => b.start.localeCompare(a.start));
-    res.set('Cache-Control', 'no-store').json({ sessions: sessions.filter((x) => !x.bot).slice(0, 30) });
+    const skryte = new Set(p.skryte_sid || []);
+    res.set('Cache-Control', 'no-store').json({ sessions: sessions.filter((x) => !x.bot && !skryte.has(x.sid)).slice(0, 30) });
   } catch (e) { next(e); }
 });
 
@@ -280,19 +285,116 @@ router.post('/:id(\\d+)/email-navrh', async (req, res, next) => {
 });
 
 // POST /public/:token/visit — návštěva z jedinečného odkazu (volá server Laundromats; IP a prohlížeč v X-Fwd-*)
+// Zápisy z webu (návštěva, pixel, pohyb myši) chodí často naráz → po jednom, ať se neztratí data
+let _chain = Promise.resolve();
+const serial = (fn) => { const r = _chain.then(fn, fn); _chain = r.catch(() => {}); return r; };
+
 router.post('/public/:token([a-f0-9]{32})/visit', async (req, res, next) => {
   try {
-    const list = await load();
-    const p = list.find((x) => x.token === req.params.token);
-    if (!p) return res.status(404).json({ error: 'Odkaz nenalezen' });
+    const test = req.query.test === '1';
     const ua = s(req.headers['x-fwd-ua'], 300), ip = s(req.headers['x-fwd-ip'], 60).replace(/^::ffff:/, '');
     const bot = BOT_RE.test(ua);
-    const now = new Date().toISOString();
-    p.navstevy = (Array.isArray(p.navstevy) ? p.navstevy : []).concat([{ at: now, ip: ip || null, ua: s(ua, 200), device: /mobi|android|iphone/i.test(ua) ? 'mobil' : 'počítač', bot }]).slice(-100);
-    const prvni = !bot && p.navstevy.filter((v) => !v.bot).length === 1;
-    await save(list);
+    const out = await serial(async () => {
+      const list = await load();
+      const p = list.find((x) => x.token === req.params.token);
+      if (!p) return null;
+      const now = new Date().toISOString();
+      p.navstevy = (Array.isArray(p.navstevy) ? p.navstevy : []).concat([{ at: now, ip: ip || null, ua: s(ua, 200), device: /mobi|android|iphone/i.test(ua) ? 'mobil' : 'počítač', bot, test }]).slice(-100);
+      const prvni = !test && !bot && p.navstevy.filter((v) => !v.bot && !v.test).length === 1;
+      await save(list);
+      return { prvni, name: p.firma || p.osoba, who: p.osoba || p.firma };
+    });
+    if (!out) return res.status(404).json({ error: 'Odkaz nenalezen' });
     res.json({ ok: true });
-    if (prvni) notifyBoss('👀 Orlen partner otevřel odkaz: ' + (p.firma || p.osoba), 'Stránky Laundromats z e-mailu otevřel(a) ' + (p.osoba || p.firma) + '.');
+    if (out.prvni) notifyBoss('👀 Orlen partner otevřel odkaz: ' + out.name, 'Stránky Laundromats z e-mailu otevřel(a) ' + out.who + '.');
+  } catch (e) { next(e); }
+});
+
+// POST /public/:token/pixel {m} — načtení neviditelného obrázku v e-mailu (= pravděpodobně přečteno; poštovní klienti ho často načtou předem)
+router.post('/public/:token([a-f0-9]{32})/pixel', async (req, res, next) => {
+  try {
+    const ua = s(req.headers['x-fwd-ua'], 300), ip = s(req.headers['x-fwd-ip'], 60).replace(/^::ffff:/, '');
+    const m = s((req.body || {}).m, 20);
+    const prvni = await serial(async () => {
+      const list = await load();
+      const p = list.find((x) => x.token === req.params.token);
+      if (!p) return null;
+      const arr = Array.isArray(p.precteno) ? p.precteno : [];
+      const jizByl = arr.some((x) => x.m === m);
+      p.precteno = arr.concat([{ at: new Date().toISOString(), m, ua: s(ua, 160), ip: ip || null, proxy: /googleimageproxy|ggpht|apple|yahoo|mail\.ru|proxy/i.test(ua) }]).slice(-60);
+      await save(list);
+      return { first: !jizByl, name: p.firma || p.osoba };
+    });
+    res.json({ ok: true });
+    if (prvni && prvni.first) notifyBoss('📬 Orlen e-mail otevřen: ' + prvni.name, 'E-mail se načetl v poštovním klientu (pravděpodobně přečten).');
+  } catch (e) { next(e); }
+});
+
+// POST /public/:token/mv {view, sid, path, vw, vh, mv:[[ms,druh,a,b]]} — záznam pohybu myši / prstu na jedné stránce
+// druhy: 0 pohyb (x,y na stránce), 1 scroll (y), 2 klik/dotek (x,y), 3 velikost okna (šířka,výška)
+const MV_KEY = (id, view) => 'lm_orlen_mv.' + id + '.' + view;
+const MV_MAX = 3000;
+router.post('/public/:token([a-f0-9]{32})/mv', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const view = s(b.view, 40);
+    if (!/^[a-z0-9-]{6,40}$/.test(view)) return res.status(400).json({ error: 'Chybí záznam' });
+    const mv = (Array.isArray(b.mv) ? b.mv : []).slice(0, 320).map((m) => Array.isArray(m) ? [Math.round(Number(m[0])) || 0, Math.round(Number(m[1])) || 0, Math.round(Number(m[2])) || 0, Math.round(Number(m[3])) || 0] : null).filter((m) => m && m[1] >= 0 && m[1] <= 3);
+    const out = await serial(async () => {
+      const list = await load();
+      const p = list.find((x) => x.token === req.params.token);
+      if (!p) return null;
+      if (mv.length) {
+        const cur = await settings.getSetting(MV_KEY(p.id, view), { type: 'json', defaultValue: null }).catch(() => null) || { mv: [] };
+        if (cur.mv.length < MV_MAX) { cur.mv = cur.mv.concat(mv).slice(0, MV_MAX); await settings.setSetting(MV_KEY(p.id, view), cur, { type: 'json', scope: 'laundromats' }); }
+        p.zaznamy = Array.isArray(p.zaznamy) ? p.zaznamy : [];
+        let z = p.zaznamy.find((x) => x.view === view);
+        if (!z) { z = { view, at: new Date().toISOString(), sid: s(b.sid, 64), path: s(b.path, 200), vw: Math.round(Number(b.vw)) || null, vh: Math.round(Number(b.vh)) || null, test: !!b.tst }; p.zaznamy.push(z); if (p.zaznamy.length > 200) p.zaznamy = p.zaznamy.slice(-200); }
+        z.mvn = cur.mv.length;
+        await save(list);
+      }
+      return true;
+    });
+    if (!out) return res.status(404).json({ error: 'Odkaz nenalezen' });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// GET /:id/zaznam/:view — záznam pohybu jedné stránky (přehrání v administraci)
+router.get('/:id(\\d+)/zaznam/:view([a-z0-9-]{6,40})', async (req, res, next) => {
+  try {
+    const p = (await load()).find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    const z = (p.zaznamy || []).find((x) => x.view === req.params.view);
+    const t = await settings.getSetting(MV_KEY(p.id, req.params.view), { type: 'json', defaultValue: null }).catch(() => null);
+    res.set('Cache-Control', 'no-store').json({ mv: (t && t.mv) || [], vw: z && z.vw, vh: z && z.vh, path: z && z.path });
+  } catch (e) { next(e); }
+});
+
+// POST /:id/skryt-relaci {sid} — „tohle nebyl partner" (např. vaše vlastní otevření odkazu): relace se skryje
+router.post('/:id(\\d+)/skryt-relaci', async (req, res, next) => {
+  try {
+    const list = await load();
+    const p = list.find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    const sid = s((req.body || {}).sid, 64);
+    if (!sid) return res.status(400).json({ error: 'Chybí relace' });
+    p.skryte_sid = Array.from(new Set((p.skryte_sid || []).concat([sid]))).slice(-100);
+    await save(list);
+    res.json({ ok: true, partner: p });
+  } catch (e) { next(e); }
+});
+
+// POST /:id/smazat-navstevu {at} — odebere zapsané otevření odkazu (např. vaše vlastní)
+router.post('/:id(\\d+)/smazat-navstevu', async (req, res, next) => {
+  try {
+    const list = await load();
+    const p = list.find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    const at = s((req.body || {}).at, 40);
+    p.navstevy = (p.navstevy || []).filter((v) => v.at !== at);
+    await save(list);
+    res.json({ ok: true, partner: p });
   } catch (e) { next(e); }
 });
 

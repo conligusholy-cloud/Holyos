@@ -4,6 +4,8 @@
 (function () {
   'use strict';
   if (window.lmTrack) return;
+  // ?nt=1 = náhled z administrace (přehrávání záznamu): nic se neměří
+  if (/[?&]nt=1(&|$)/.test(location.search)) { window.lmTrack = function () {}; window.lmSid = function () { return ''; }; return; }
   var LS = null; try { LS = window.localStorage; } catch (e) {}
   var get = function (k) { try { return LS ? LS.getItem(k) : null; } catch (e) { return null; } };
   var set = function (k, v) { try { if (LS) LS.setItem(k, v); } catch (e) {} };
@@ -25,6 +27,33 @@
   // Jedinečný odkaz partnera (Orlen): ?o=<token> → pamatuj a přidej ke každé události, ať je vidět celý pohyb po webu
   var orl = q.get('o'); if (orl && /^[a-f0-9]{32}$/.test(orl)) set('lm_orl', orl); else orl = get('lm_orl');
   if (orl && !/^[a-f0-9]{32}$/.test(orl)) orl = null;
+  // tst=1: odkaz otevřen z testovacího e-mailu (vaše vlastní ověření) → události se označí jako test a nepočítají se jako partner
+  var tst = false;
+  if (q.get('o')) { if (q.get('tst') === '1') set('lm_orl_t', '1'); else set('lm_orl_t', ''); }
+  if (orl && get('lm_orl_t') === '1') tst = true;
+
+
+  // ── záznam pohybu myši / prstu (jen pro návštěvníka z jedinečného odkazu partnera) → přehrání v detailu partnera ──
+  if (orl) {
+    var VW = 'v' + Date.now().toString(36) + rnd(), mv = [], t0 = Date.now(), lmv = 0, lsc = 0, lx = -1, ly = -1;
+    var now0 = function () { return Date.now() - t0; };
+    var pos = function (e) { var p = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e; return [Math.round(p.pageX || 0), Math.round(p.pageY || 0)]; };
+    mv.push([0, 3, window.innerWidth, window.innerHeight]);
+    window.addEventListener('resize', function () { mv.push([now0(), 3, window.innerWidth, window.innerHeight]); });
+    window.addEventListener('scroll', function () { var n = Date.now(); if (n - lsc > 150) { lsc = n; mv.push([now0(), 1, Math.round(window.pageYOffset), 0]); } }, { passive: true });
+    var mov = function (e) { var n = Date.now(); if (n - lmv < 120) return; lmv = n; var p = pos(e); if (p[0] === lx && p[1] === ly) return; lx = p[0]; ly = p[1]; mv.push([now0(), 0, p[0], p[1]]); };
+    document.addEventListener('mousemove', mov, { passive: true }); document.addEventListener('touchmove', mov, { passive: true });
+    var clk = function (e) { var p = pos(e); mv.push([now0(), 2, p[0], p[1]]); };
+    document.addEventListener('mousedown', clk, { passive: true }); document.addEventListener('touchstart', clk, { passive: true });
+    var flush = function (beacon) {
+      if (mv.length < 2 && !beacon) return; if (!mv.length) return;
+      var body = JSON.stringify({ view: VW, sid: sid, path: path, vw: window.innerWidth, vh: window.innerHeight, tst: tst ? 1 : 0, mv: mv.splice(0, 300) });
+      try { if (beacon && navigator.sendBeacon) navigator.sendBeacon('/o/' + orl + '/mv', new Blob([body], { type: 'application/json' })); else fetch('/o/' + orl + '/mv', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {}); } catch (e) {}
+    };
+    setInterval(function () { flush(false); }, 4000);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) flush(true); });
+    window.addEventListener('pagehide', function () { flush(true); });
+  }
 
   // ── stránka ──
   var path = location.pathname, pl = /^\/cesta\/pl(\/|$)/.test(path);
@@ -34,7 +63,7 @@
   var lang = pl ? 'pl' : 'cs';
 
   function send(event, props, beacon) {
-    var body = JSON.stringify({ sid: sid, event: event, path: path, lang: lang, props: Object.assign({ site: 'laundromats', page: page, t: t || undefined, l: l || undefined, o: orl || undefined }, props || {}) });
+    var body = JSON.stringify({ sid: sid, event: event, path: path, lang: lang, props: Object.assign({ site: 'laundromats', page: page, t: t || undefined, l: l || undefined, o: orl || undefined, tst: tst ? 1 : undefined }, props || {}) });
     try {
       if (beacon && navigator.sendBeacon) { navigator.sendBeacon('/api/cesta/track', new Blob([body], { type: 'application/json' })); return; }
       fetch('/api/cesta/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
