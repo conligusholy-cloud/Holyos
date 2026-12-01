@@ -56,6 +56,8 @@ router.post('/', async (req, res, next) => {
     if (!firma && !osoba) return res.status(400).json({ error: 'Vyplňte firmu nebo jméno' });
     const email = s(b.email, 160);
     if (email && !EMAIL_RE.test(email)) return res.status(400).json({ error: 'Neplatný e-mail' });
+    const spravceEmail = s(b.spravce_email, 160);
+    if (spravceEmail && !EMAIL_RE.test(spravceEmail)) return res.status(400).json({ error: 'Neplatný e-mail správce' });
     if (!p) { p = { id: list.reduce((m, x) => Math.max(m, x.id || 0), 0) + 1, created_at: now, historie: [] }; list.push(p); }
     const stav = STAVY.includes(b.stav) ? b.stav : (p.stav || 'oslovit');
     // Změna stavu se zapíše do historie — podle ní se pozná, kde jednání stojí
@@ -72,6 +74,9 @@ router.post('/', async (req, res, next) => {
       // Další krok: na čem jsme se domluvili + termín (datum a čas, místní čas „RRRR-MM-DDTHH:MM“)
       krok: b.krok !== undefined ? s(b.krok, 300) : (p.krok || ''),
       krok_at: b.krok_at !== undefined ? (/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(s(b.krok_at, 16)) ? s(b.krok_at, 16) : null) : (p.krok_at || null),
+      // Správce kontaktu z naší strany: z jeho schránky odcházejí e-maily partnerovi
+      spravce_email: b.spravce_email !== undefined ? spravceEmail : (p.spravce_email || ''),
+      spravce_jmeno: b.spravce_email !== undefined ? s(b.spravce_jmeno, 120) : (p.spravce_jmeno || ''),
       updated_at: now,
     });
     await save(list);
@@ -106,6 +111,91 @@ router.post('/:id(\\d+)/krok-hotovo', async (req, res, next) => {
     res.json({ ok: true, partner: p });
   } catch (e) { next(e); }
 });
+
+// ── E-mail partnerovi s jedinečným odkazem na stránky Laundromats ──
+const crypto = require('crypto');
+const BOT_RE = /bot|crawl|spider|preview|headless|python|curl|wget|safelinks|proofpoint|mimecast|barracuda|slurp|facebookexternalhit|whatsapp|telegram|skype|outlook|lighthouse/i;
+const LINK_LABEL = { cs: 'Prohlédnout stránky Laundromats', en: 'Visit the Laundromats website', pl: 'Zobacz stronę Laundromats' };
+const base = () => String(process.env.LM_URL || 'https://laundromats.eu').replace(/\/$/, '');
+
+// GET /spravci — lidé, ze kterých schránek lze odesílat (aktivní s e-mailem)
+router.get('/spravci', async (req, res, next) => {
+  try {
+    const { prisma } = require('../config/database');
+    const ps = await prisma.person.findMany({ where: { active: true, email: { not: null } }, select: { first_name: true, last_name: true, email: true }, orderBy: { last_name: 'asc' }, take: 300 });
+    res.set('Cache-Control', 'no-store').json({ spravci: ps.filter((p) => p.email && EMAIL_RE.test(p.email)).map((p) => ({ jmeno: (p.first_name + ' ' + p.last_name).trim(), email: p.email })) });
+  } catch (e) { next(e); }
+});
+
+// POST /:id/email {komu, predmet, text, jazyk, odkaz, test, test_na, admin_email, admin_jmeno, kdo}
+router.post('/:id(\\d+)/email', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const list = await load();
+    const p = list.find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    const test = !!b.test;
+    const komu = s(test ? b.test_na : b.komu, 160);
+    if (!komu || !EMAIL_RE.test(komu)) return res.status(400).json({ error: test ? 'Zadejte e-mail pro test' : 'Vyberte příjemce s platným e-mailem' });
+    const predmet = s(b.predmet, 200), text = s(b.text, 8000);
+    if (!predmet) return res.status(400).json({ error: 'Vyplňte předmět' });
+    if (!text) return res.status(400).json({ error: 'Napište text e-mailu' });
+    const lang = ['cs', 'en', 'pl'].includes(b.jazyk) ? b.jazyk : 'cs';
+    if (!p.token) p.token = crypto.randomBytes(16).toString('hex');
+    // Test odkaz nepočítá návštěvy (?x=0)
+    const link = b.odkaz === false || b.odkaz === 'false' ? null : base() + '/o/' + p.token + (test ? '?x=0' : '');
+    // Odesílatel: správce partnera → přihlášený admin → výchozí schránka
+    let from = p.spravce_email || s(b.admin_email, 160) || null;
+    let fromName = p.spravce_email ? (p.spravce_jmeno || '') : s(b.admin_jmeno, 120);
+    if (!from) { try { from = await require('./compounder.routes').funnelMailFrom('schuzka', lang === 'pl' ? 'pl' : undefined); } catch (e) { from = null; } }
+    from = from || process.env.COMPOUNDER_MAIL_FROM || undefined;
+    const r = await require('../services/email').sendMail({
+      to: komu, from, fromName: fromName ? fromName + ' · Laundromats.eu' : 'Laundromats.eu', brand: 'pradlomaty', lang,
+      subject: (test ? '[TEST] ' : '') + predmet, body: text, link: link || undefined, noLink: !link, linkLabel: LINK_LABEL[lang],
+      replyTo: from || undefined, unsubscribe: false,
+    });
+    console.log('[lm-orlen] e-mail #' + p.id + ' → ' + komu + (test ? ' (test)' : '') + ' z ' + from + ': ' + JSON.stringify({ sent: !!(r && r.sent), error: r && (r.error || r.skipped) }));
+    if (!r || !r.sent) { await save(list); return res.status(502).json({ error: (r && (r.error || r.skipped)) || 'E-mail se nepodařilo odeslat' }); }
+    if (!test) {
+      const now = new Date().toISOString();
+      const osoba = (p.osoby || []).find((o) => o.email && o.email.toLowerCase() === komu.toLowerCase());
+      p.komunikace = (Array.isArray(p.komunikace) ? p.komunikace : []).concat([{ id: rid(), at: now, typ: 'email', smer: 'ven',
+        osoba: osoba ? osoba.jmeno : (komu.toLowerCase() === String(p.email || '').toLowerCase() ? '' : komu),
+        text: 'Předmět: ' + predmet + (link ? '\nOdkaz: ' + link : '') + '\nOd: ' + (r.from || from || '') + ' → ' + komu + '\n\n' + text, kdo: s(b.kdo, 120), created_at: now }]).slice(-1000);
+      p.kontakt_at = now.slice(0, 10);
+      if (p.stav === 'oslovit') { p.historie = (p.historie || []).concat([{ at: now, z: 'oslovit', na: 'osloven' }]).slice(-40); p.stav = 'osloven'; }
+      p.updated_at = now;
+    }
+    await save(list);
+    res.json({ ok: true, partner: p, test, od: r.from || from || null, komu });
+  } catch (e) { next(e); }
+});
+
+// POST /public/:token/visit — návštěva z jedinečného odkazu (volá server Laundromats; IP a prohlížeč v X-Fwd-*)
+router.post('/public/:token([a-f0-9]{32})/visit', async (req, res, next) => {
+  try {
+    const list = await load();
+    const p = list.find((x) => x.token === req.params.token);
+    if (!p) return res.status(404).json({ error: 'Odkaz nenalezen' });
+    const ua = s(req.headers['x-fwd-ua'], 300), ip = s(req.headers['x-fwd-ip'], 60).replace(/^::ffff:/, '');
+    const bot = BOT_RE.test(ua);
+    const now = new Date().toISOString();
+    p.navstevy = (Array.isArray(p.navstevy) ? p.navstevy : []).concat([{ at: now, ip: ip || null, ua: s(ua, 200), device: /mobi|android|iphone/i.test(ua) ? 'mobil' : 'počítač', bot }]).slice(-100);
+    const prvni = !bot && p.navstevy.filter((v) => !v.bot).length === 1;
+    await save(list);
+    res.json({ ok: true });
+    if (prvni) notifyBoss('👀 Orlen partner otevřel odkaz: ' + (p.firma || p.osoba), 'Stránky Laundromats z e-mailu otevřel(a) ' + (p.osoba || p.firma) + '.');
+  } catch (e) { next(e); }
+});
+
+async function notifyBoss(title, body) {
+  try {
+    const { prisma } = require('../config/database');
+    const { notifyPerson } = require('../services/push/expo-push');
+    const ps = await prisma.person.findMany({ where: { active: true, last_name: { equals: 'Holý', mode: 'insensitive' }, first_name: { in: ['Jan', 'Tomáš'], mode: 'insensitive' } }, select: { id: true } });
+    for (const x of ps) notifyPerson(prisma, x.id, { title, body, data: { type: 'lm_orlen' }, sound: 'default' }).catch(() => {});
+  } catch (e) { console.warn('[lm-orlen] notifikace:', e.message); }
+}
 
 // ── Kontaktní osoby a historie komunikace u partnera ──
 // Obecný kontakt firmy často přeposlal na kompetentní osobu: ta se založí jako osoba u firmy

@@ -27,7 +27,25 @@ module.exports = function (app, ctx) {
   const js = express.json({ limit: '256kb' });
 
   app.get('/admin/api/orlen', requireAdmin, J(() => hos('GET', '/')));
-  app.post('/admin/api/orlen', requireAdmin, js, J((req) => hos('POST', '/', req.body || {})));
+  // Nový partner dostane za správce přihlášeného admina (e-maily půjdou z jeho schránky)
+  app.post('/admin/api/orlen', requireAdmin, js, J((req) => {
+    const b = Object.assign({}, req.body || {});
+    if (!b.id && !b.spravce_email && req.admin && req.admin.email) { b.spravce_email = req.admin.email; b.spravce_jmeno = req.admin.name || ''; }
+    return hos('POST', '/', b);
+  }));
+  app.get('/admin/api/orlen/spravci', requireAdmin, J((req) => hos('GET', '/spravci').then((j) => Object.assign(j, { me: (req.admin && req.admin.email) || '' }))));
+  app.post('/admin/api/orlen/:id(\\d+)/email', requireAdmin, js, J((req) => hos('POST', '/' + req.params.id + '/email', Object.assign({}, req.body || {}, {
+    admin_email: (req.admin && req.admin.email) || '', admin_jmeno: (req.admin && req.admin.name) || '', kdo: (req.admin && (req.admin.name || req.admin.email)) || '' }))));
+  // Jedinečný odkaz z e-mailu: zapíše návštěvu a pošle na stránky Laundromats (?x=0 = test, nepočítá se)
+  app.get('/o/:token([a-f0-9]{32})', async (req, res) => {
+    if (req.query.x !== '0' && LM_SECRET) {
+      try {
+        await fetch(HOLYOS_URL + BASE + '/public/' + req.params.token + '/visit', { method: 'POST',
+          headers: { Authorization: 'Bearer ' + tok(), 'X-Fwd-Ip': req.ip || '', 'X-Fwd-Ua': String(req.headers['user-agent'] || '').slice(0, 300) }, signal: AbortSignal.timeout(8000) });
+      } catch (e) { /* návštěvu neevidujeme, ale člověka na web pustíme */ }
+    }
+    res.redirect(302, '/?o=' + req.params.token.slice(0, 8));
+  });
   app.post('/admin/api/orlen/:id(\\d+)/kontakt', requireAdmin, J((req) => hos('POST', '/' + req.params.id + '/kontakt')));
   app.post('/admin/api/orlen/:id(\\d+)/krok-hotovo', requireAdmin, J((req) => hos('POST', '/' + req.params.id + '/krok-hotovo')));
   // Kontaktní osoby a historie komunikace u partnera
@@ -63,7 +81,8 @@ module.exports.CSS = `.orl-grid{display:grid;grid-template-columns:repeat(4,1fr)
 .orl-dh{display:flex;align-items:center;gap:10px;margin-bottom:8px}.orl-dh .btn{margin-left:auto}
 .orl-os{border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:8px}.orl-os-a{margin-top:6px}
 .orl-osf,.orl-kf{margin-bottom:8px}.orl-osf label,.orl-kf label{display:block;font-size:12.5px;color:var(--text2);margin-bottom:3px}
-.orl-osf input,.orl-kf input,.orl-kf select,.orl-kf textarea{width:100%;box-sizing:border-box;background:var(--bg2,#0b1220);color:var(--text);border:1px solid var(--border2);border-radius:8px;padding:7px 9px;font:inherit}
+.orl-mail label{display:block;font-size:12.5px;color:var(--text2);margin-bottom:3px}.orl-mail .orl-grid{margin-bottom:0}
+.orl-mail input,.orl-mail select,.orl-mail textarea,.orl-osf input,.orl-kf input,.orl-kf select,.orl-kf textarea{width:100%;box-sizing:border-box;background:var(--bg2,#0b1220);color:var(--text);border:1px solid var(--border2);border-radius:8px;padding:7px 9px;font:inherit}
 .orl-tlbox{max-height:420px;overflow:auto}.orl-tl{border-left:3px solid #60a5fa;padding:4px 10px;margin-bottom:8px}.orl-tl.sys{border-left-color:var(--border2)}
 .orl-tl-h{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}.orl-tl-t{white-space:pre-wrap;font-size:13.5px;margin-top:2px}
 `;
