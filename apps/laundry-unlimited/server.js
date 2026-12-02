@@ -145,6 +145,12 @@ async function initDb() {
   // Partnerský portál: přístup a viditelné sekce nastavuje admin v detailu leadu
   await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS portal_access BOOLEAN NOT NULL DEFAULT false');
   await q("ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS portal_sections JSONB NOT NULL DEFAULT '[]'::jsonb");
+  // Sledování chování návštěvníků webu (TRACK_JS) — připojuje se k leadu přes inquiries.vid
+  await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS vid TEXT');
+  await q(`CREATE TABLE IF NOT EXISTS lu_events (id BIGSERIAL PRIMARY KEY, vid TEXT NOT NULL, sid TEXT, inquiry_id INTEGER, at TIMESTAMPTZ NOT NULL DEFAULT now(), type TEXT NOT NULL, path TEXT, label TEXT, data JSONB, ip TEXT)`);
+  await q('CREATE INDEX IF NOT EXISTS lu_events_vid ON lu_events (vid, at)');
+  await q('CREATE INDEX IF NOT EXISTS lu_events_inq ON lu_events (inquiry_id, at)');
+  await q('CREATE INDEX IF NOT EXISTS inquiries_vid ON inquiries (vid)');
   await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS portal_login_at TIMESTAMPTZ');
   await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS portal_link_at TIMESTAMPTZ');
   // Zdroj leadu: web = online kampaň / formulář na webu, akvizice = ručně zadaný z vlastní akviziční práce
@@ -319,6 +325,38 @@ const LG = {
   pl: { h: 'Logowanie', lead: 'Podaj e-mail. Wyślemy Ci link do logowania — dla partnerów i zespołu.', email: 'E-mail', send: 'Wyślij link', sent: 'Jeśli ten e-mail ma dostęp, wysłaliśmy link do logowania. Ważny 1 godzinę.', team: 'Członek zespołu?', holyos: 'Zaloguj przez HolyOS' },
   de: { h: 'Anmelden', lead: 'E-Mail eingeben. Wir senden Ihnen einen Anmeldelink — für Partner und Team.', email: 'E-Mail', send: 'Anmeldelink senden', sent: 'Wenn diese E-Mail Zugang hat, haben wir Ihnen einen Anmeldelink gesendet. Gültig 1 Stunde.', team: 'Teammitglied?', holyos: 'Mit HolyOS anmelden' },
 };
+// ── Sledování chování návštěvníků (vlastní, first-party) ─────────────────────
+// Cookie lu_vid = anonymní ID návštěvníka. Události: zobrazení stránky, kliknutí, scroll 25/50/75/100 %,
+// čas strávený v sekcích webu, aktivní čas na stránce, kliknutí do polí formuláře (bez hodnot).
+// Jakmile návštěvník vyplní kontakt v poptávce, celá jeho historie (i zpětně) se připojí k leadu.
+const TRACK_JS = `(function(){try{if(navigator.webdriver)return;var m=document.cookie.match(/(?:^|; )lu_vid=([a-z0-9]+)/),vid=m?m[1]:(Date.now().toString(36)+Math.random().toString(36).slice(2,10));
+if(!m)document.cookie='lu_vid='+vid+'; Path=/; Max-Age=31536000; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');
+var sid;try{sid=sessionStorage.getItem('lu_sid');if(!sid){sid=Math.random().toString(36).slice(2,12);sessionStorage.setItem('lu_sid',sid)}}catch(x){sid='x'}
+var q=[],act=0,last=Date.now(),vis=!document.hidden,ff={};
+function ev(t,l,d){q.push({t:t,p:location.pathname+location.hash,l:String(l||'').slice(0,160),d:d||null,at:Date.now()});if(q.length>=20)flush()}
+function flush(){if(!q.length)return;var b=JSON.stringify({vid:vid,sid:sid,ev:q.splice(0)});try{if(navigator.sendBeacon&&navigator.sendBeacon('/t',b))return}catch(x){}try{fetch('/t',{method:'POST',body:b,keepalive:true})}catch(x){}}
+ev('view',document.title,{ref:(document.referrer||'').slice(0,200),q:location.search.slice(0,200),w:innerWidth});
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a,button,summary,label,[data-track]');if(!a)return;var txt=(a.getAttribute('data-track')||a.innerText||a.getAttribute('aria-label')||a.title||'').replace(/\\s+/g,' ').trim();var sec=a.closest('section[id]');ev('click',txt||'(bez textu)',{href:a.getAttribute('href')||null,sec:sec?sec.id:null})},true);
+var marks=[25,50,75,100];addEventListener('scroll',function(){var h=document.documentElement,p=Math.round((h.scrollTop+innerHeight)/Math.max(1,h.scrollHeight)*100);while(marks.length&&p>=marks[0])ev('scroll',marks.shift()+' %')},{passive:true});
+if('IntersectionObserver' in window){var st={};var io=new IntersectionObserver(function(es){es.forEach(function(x){var id=x.target.id;if(x.isIntersecting){st[id]=Date.now()}else if(st[id]){var s=Math.round((Date.now()-st[id])/1000);delete st[id];if(s>=3)ev('section',id,{s:s})}})},{threshold:.4});document.querySelectorAll('section[id]').forEach(function(s){io.observe(s)});
+addEventListener('pagehide',function(){Object.keys(st).forEach(function(id){var s=Math.round((Date.now()-st[id])/1000);if(s>=3)ev('section',id,{s:s})});st={}})}
+document.addEventListener('focusin',function(e){var n=e.target&&e.target.name;if(n&&n!=='website'&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&!ff[n]){ff[n]=1;var lb=e.target.closest('label')||(e.target.previousElementSibling&&e.target.previousElementSibling.tagName==='LABEL'?e.target.previousElementSibling:null);ev('field',lb?lb.textContent.trim():n,{n:n})}});
+function tick(){var n=Date.now();if(vis&&n-last<30000)act+=n-last;last=n}
+['mousemove','keydown','scroll','touchstart','click'].forEach(function(t){addEventListener(t,tick,{passive:true})});
+function tm(){tick();var s=Math.round(act/1000);if(s>=2)ev('time',s+' s',{s:s});act=0}
+document.addEventListener('visibilitychange',function(){if(document.hidden){tm();flush()}else{last=Date.now()}vis=!document.hidden});
+addEventListener('pagehide',function(){tm();flush()});setInterval(function(){flush()},15000);
+}catch(e){}})();`;
+const TRACK_TAG = `<script>${TRACK_JS}</script>`;
+const TRACK_TYPES = ['view', 'click', 'scroll', 'section', 'field', 'time'];
+// Připojí historii návštěvníka (cookie lu_vid) k leadu — i zpětně
+async function linkVisitor(req, token) {
+  const vid = readCookie(req, 'lu_vid'); if (!/^[a-z0-9]{8,30}$/.test(vid)) return;
+  try {
+    const r = (await q('UPDATE inquiries SET vid=COALESCE(vid,$2) WHERE token=$1 RETURNING id, vid', [token, vid])).rows[0];
+    if (r) await q('UPDATE lu_events SET inquiry_id=$1 WHERE vid=$2 AND inquiry_id IS NULL', [r.id, r.vid]);
+  } catch (e) { console.warn('[lu] linkVisitor:', e.message); }
+}
 function page({ lang, title, desc, body, canonicalPath, noindex }) {
   const t = T[lang];
   const alts = LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${PUBLIC_URL}${l === 'en' ? '' : '/' + l}${canonicalPath === '/' ? '' : canonicalPath}">`).join('');
@@ -343,7 +381,7 @@ var fine=matchMedia('(hover:hover) and (pointer:fine)').matches&&!matchMedia('(p
 if(fine){document.addEventListener('pointermove',function(e){var g=e.target.closest&&e.target.closest('.gl');if(g){var r=g.getBoundingClientRect();g.style.setProperty('--mx',(e.clientX-r.left)+'px');g.style.setProperty('--my',(e.clientY-r.top)+'px')}
 var t=e.target.closest&&e.target.closest('.tilt');if(t){var q=t.getBoundingClientRect(),x=(e.clientX-q.left)/q.width-.5,y=(e.clientY-q.top)/q.height-.5;t.style.transition='transform .1s';t.style.transform='perspective(900px) rotateY('+(x*7)+'deg) rotateX('+(-y*7)+'deg) translateZ(0)'}});
 document.addEventListener('pointerout',function(e){var t=e.target.closest&&e.target.closest('.tilt');if(t&&!t.contains(e.relatedTarget)){t.style.transition='transform .6s cubic-bezier(.16,1,.3,1)';t.style.transform=''}})}
-})()</script>
+})()</script>${noindex ? '' : TRACK_TAG}
 </body></html>`;
 }
 
@@ -516,6 +554,27 @@ app.get('/sitemap.xml', (req, res) => {
 });
 
 const form = express.urlencoded({ extended: false, limit: '40kb' });
+// Sběr událostí z TRACK_JS (sendBeacon posílá text/plain)
+app.post('/t', express.text({ type: '*/*', limit: '30kb' }), async (req, res) => {
+  res.status(204).end();
+  try {
+    if (!pool || /bot|crawl|spider|slurp|preview|headless/i.test(String(req.headers['user-agent'] || ''))) return;
+    if (adminOf(req)) return; // tým se nesleduje
+    if (limited('t:' + req.ip, 400, 3600e3)) return;
+    const b = JSON.parse(String(req.body || '{}'));
+    const vid = String(b.vid || ''); if (!/^[a-z0-9]{8,30}$/.test(vid)) return;
+    const sid = String(b.sid || '').slice(0, 20);
+    const evs = (Array.isArray(b.ev) ? b.ev : []).slice(0, 50).filter((e) => e && TRACK_TYPES.includes(e.t));
+    if (!evs.length) return;
+    const inq = (await q('SELECT id FROM inquiries WHERE vid=$1 ORDER BY id DESC LIMIT 1', [vid])).rows[0];
+    const now = Date.now();
+    for (const e of evs) {
+      const at = Number(e.at); const when = Number.isFinite(at) && Math.abs(now - at) < 86400e3 ? new Date(at) : new Date();
+      let d = null; try { d = e.d && typeof e.d === 'object' ? JSON.stringify(e.d).slice(0, 1000) : null; } catch (x) { d = null; }
+      await q('INSERT INTO lu_events (vid, sid, inquiry_id, at, type, path, label, data, ip) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9)', [vid, sid, inq ? inq.id : null, when, e.t, String(e.p || '').slice(0, 300), String(e.l || '').slice(0, 200), d, req.ip]);
+    }
+  } catch (e) { /* sběr nesmí nic shodit */ }
+});
 // Krok 1 poptávky: po „Pokračovat k dotazníku" se kontakt hned uloží jako lead (i když dotazník nedokončí).
 // Vrací token leadu; finální odeslání pak tentýž lead jen doplní (žádný duplikát).
 app.post('/apply/contact', form, async (req, res) => {
@@ -528,11 +587,12 @@ app.post('/apply/contact', form, async (req, res) => {
     const tok = /^[\w-]{10,40}$/.test(String(b.lead || '')) ? String(b.lead) : null;
     if (tok) {
       const u = await q('UPDATE inquiries SET name=$2, email=$3, phone=$4, company=$5, country=$6 WHERE token=$1 AND answered_at IS NULL RETURNING token', [tok, v.name, v.email, v.phone || null, v.company || null, v.country || null]);
-      if (u.rows[0]) return res.json({ ok: true, lead: tok });
+      if (u.rows[0]) { await linkVisitor(req, tok); return res.json({ ok: true, lead: tok }); }
     }
     const token = crypto.randomBytes(18).toString('base64url');
     let utm = null; try { const x = JSON.parse(String(b.utm || '{}')); if (x && typeof x === 'object') utm = JSON.stringify(x).slice(0, 1000); } catch (e) { /* bez UTM */ }
     await q('INSERT INTO inquiries (token, lang, name, email, phone, company, country, ip, user_agent, utm) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)', [token, lang, v.name, v.email, v.phone || null, v.company || null, v.country || null, req.ip, String(req.headers['user-agent'] || '').slice(0, 300), utm]);
+    await linkVisitor(req, token);
     notifyHolyos('🧺 Nová poptávka (územní exkluzivita)', v.name + (v.country ? ' · ' + v.country : '') + ' · ' + v.email + ' — vyplňuje dotazník', '/');
     res.json({ ok: true, lead: token });
   } catch (e) { console.error('[lu] apply/contact:', e.message); res.status(500).json({ error: 'server' }); }
@@ -549,11 +609,12 @@ app.post('/apply', form, async (req, res) => {
     // Lead už vznikl v kroku 1 → jen doplnit kontakt + odpovědi (bez duplikátu a bez druhé notifikace)
     if (v.lead) {
       const u = await q('UPDATE inquiries SET name=$2, email=$3, phone=$4, company=$5, country=$6, answers=COALESCE($7::jsonb, answers), answered_at=CASE WHEN $7::jsonb IS NULL THEN answered_at ELSE now() END WHERE token=$1 RETURNING token', [v.lead, v.name, v.email, v.phone || null, v.company || null, v.country || null, hasAns ? JSON.stringify(ans) : null]);
-      if (u.rows[0]) { if (hasAns) notifyHolyos('📝 Poptávka: dotazník vyplněn', v.name + ' · ' + v.email, '/'); return res.redirect(303, (lang === 'en' ? '' : '/' + lang) + (hasAns ? '/thanks' : '/questionnaire/' + v.lead)); }
+      if (u.rows[0]) { await linkVisitor(req, v.lead); if (hasAns) notifyHolyos('📝 Poptávka: dotazník vyplněn', v.name + ' · ' + v.email, '/'); return res.redirect(303, (lang === 'en' ? '' : '/' + lang) + (hasAns ? '/thanks' : '/questionnaire/' + v.lead)); }
     }
     const token = crypto.randomBytes(18).toString('base64url');
     let utm = null; try { const u = JSON.parse(String(b.utm || '{}')); if (u && typeof u === 'object') utm = JSON.stringify(u).slice(0, 1000); } catch (e) { /* bez UTM */ }
     await q('INSERT INTO inquiries (token, lang, name, email, phone, company, country, ip, user_agent, utm, answers, answered_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12)', [token, lang, v.name, v.email, v.phone || null, v.company || null, v.country || null, req.ip, String(req.headers['user-agent'] || '').slice(0, 300), utm, hasAns ? JSON.stringify(ans) : null, hasAns ? new Date() : null]);
+    await linkVisitor(req, token);
     notifyHolyos('🧺 Nová poptávka (územní exkluzivita)', v.name + (v.country ? ' · ' + v.country : '') + ' · ' + v.email, '/');
     res.redirect(303, (lang === 'en' ? '' : '/' + lang) + (hasAns ? '/thanks' : '/questionnaire/' + token));
   } catch (e) { console.error('[lu] apply:', e.message); res.status(500).send(applyPage(lang, t.f_err_server, v)); }
@@ -897,7 +958,7 @@ app.get('/admin', requireAdmin, async (req, res) => {
   const rows = (await q("SELECT *, to_char(followup_at,'YYYY-MM-DD') AS fu_s FROM inquiries ORDER BY created_at DESC LIMIT 3000")).rows;
   const ans = (a) => a ? QSEC.en.map((sec) => { const rows = sec.f.filter((f) => Array.isArray(f) && a[f[0]]).map((f) => `<div><span class="k">${esc(f[2])}</span> ${esc(a[f[0]])}</div>`).join(''); return rows ? `<div class="k" style="margin-top:8px"><b>${esc(sec.h)}</b></div>${rows}` : ''; }).join('') || '<div class="mut">Dotazník je prázdný.</div>' : '<div class="mut">Dotazník zatím nevyplněn.</div>';
   const det = (r) => `<div class="det"><div class="g"><div><div class="k">E-mail</div>${r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : '—'}</div><div><div class="k">Telefon</div>${r.phone ? `<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>` : '—'}</div></div>
-<div class="ans">${ans(r.answers)}</div>${r.utm && Object.keys(r.utm).length ? `<div class="mut small">Zdroj: ${esc(JSON.stringify(r.utm))}</div>` : ''}
+<div class="ans">${ans(r.answers)}</div><div class="luact" style="margin:10px 0"><button type="button" class="btn sec sm actbtn" data-id="${r.id}">🕵️ Chování na webu</button><div class="actbox"></div></div>${r.utm && Object.keys(r.utm).length ? `<div class="mut small">Zdroj: ${esc(JSON.stringify(r.utm))}</div>` : ''}
 <div class="act"><div class="rgrow"><label><span class="k">Země</span><input class="rg-country" list="dl-cty" maxlength="80" value="${esc(r.country || '')}" placeholder="Země"></label><label><span class="k">Město</span><input class="rg-city" list="dl-city" maxlength="80" value="${esc(r.city || '')}" placeholder="Město"></label><label><span class="k">Firma</span><input class="rg-company" maxlength="160" value="${esc(r.company || '')}" placeholder="Firma"></label></div>
 <div class="rgrow"><label style="flex:0 0 220px;min-width:180px"><span class="k">Datum dalšího kontaktu / follow-up</span><input type="date" class="rg-fu" value="${esc(r.fu_s || '')}"></label><label style="flex:1 1 320px"><span class="k">Detail follow-upu — s čím se vrátíme do diskuse</span><textarea class="rg-fun" rows="2" maxlength="2000" placeholder="Co slíbit, na co navázat, jaký argument / nabídku přinést…">${esc(r.followup_note || '')}</textarea></label></div>
 <select data-id="${r.id}" class="st">${STATUSES.map((x) => `<option value="${x[0]}"${x[0] === r.status ? ' selected' : ''}>${x[1]}</option>`).join('')}</select>
@@ -959,6 +1020,22 @@ var r=await fetch('/admin/api/inquiry/new',{method:'POST',headers:{'content-type
 </script>
 <script>
 async function call(url,body){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});return r.json()}
+var ACT_SEC={about:'O nás',machines:'Prádlomaty',model:'Franšízový model',offer:'Co získáte',who:'Co děláme a očekáváme'};
+var ACT_TY={view:'👁 Stránka',click:'🖱 Klik',scroll:'↕ Scroll',section:'⏱ Sekce',field:'✍️ Pole formuláře',time:'⌛ Aktivní čas'};
+function aesc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function adur(s){s=Math.round(s||0);return s>=3600?Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+' min':s>=60?Math.floor(s/60)+' min '+(s%60)+' s':s+' s'}
+function adt(d){return d?new Date(d).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—'}
+document.addEventListener('click',async function(e){var b=e.target.closest('.actbtn');if(!b)return;e.stopPropagation();var box=b.parentNode.querySelector('.actbox');if(box.innerHTML){box.innerHTML='';return}box.innerHTML='<div class="mut small">Načítám…</div>';
+try{var r=await fetch('/admin/api/inquiry/'+b.dataset.id+'/activity',{credentials:'same-origin'});var j=await r.json();if(!j.ok)throw new Error(j.error||r.status);
+if(!j.events.length){box.innerHTML='<div class="mut small" style="margin-top:6px">Zatím žádná zaznamenaná aktivita. Sleduje se od nasazení měření; u leadů zadaných ručně (vlastní akvizice) se aktivita objeví, jen když přijdou na web a vyplní kontakt.</div>';return}
+var S=j.summary,h='<div style="margin-top:8px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:rgba(255,255,255,.02)">';
+h+='<div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:8px"><div><div class="k">Návštěv</div><b>'+S.visits+'</b></div><div><div class="k">Aktivní čas</div><b>'+adur(S.time_s)+'</b></div><div><div class="k">Zobrazení stránek</div><b>'+S.views+'</b></div><div><div class="k">Max. scroll</div><b>'+S.max_scroll+' %</b></div><div><div class="k">Poprvé</div><b>'+adt(S.first)+'</b></div><div><div class="k">Naposledy</div><b>'+adt(S.last)+'</b></div></div>';
+var bar=function(list,fmt){if(!list.length)return '<div class="mut small">—</div>';var mx=list[0][1]||1;return list.map(function(x){return '<div style="display:flex;align-items:center;gap:8px;font-size:13px;margin:2px 0"><span style="flex:0 0 46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+aesc(x[0])+'">'+aesc(ACT_SEC[x[0]]||x[0])+'</span><span style="flex:1;height:7px;border-radius:4px;background:rgba(34,230,255,.12)"><i style="display:block;height:7px;border-radius:4px;background:linear-gradient(90deg,#22e6ff,#2f7bff);width:'+Math.max(4,Math.round(x[1]/mx*100))+'%"></i></span><b style="flex:0 0 70px;text-align:right">'+fmt(x[1])+'</b></div>'}).join('')};
+h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px"><div><div class="k" style="margin-bottom:4px">Co ho zajímalo (čas v sekcích)</div>'+bar(S.sections,adur)+'</div><div><div class="k" style="margin-bottom:4px">Na co klikal</div>'+bar(S.clicks,function(n){return n+'×'})+'</div><div><div class="k" style="margin-bottom:4px">Stránky</div>'+bar(S.pages,function(n){return n+'×'})+'</div></div>';
+var last='',rows=j.events.slice().reverse().map(function(ev){var sep='';if(ev.sid!==last){last=ev.sid;sep='<div class="k" style="margin:10px 0 2px;color:#22e6ff">Návštěva · '+adt(ev.at)+'</div>'}var d=ev.data||{},extra=ev.type==='section'?' — '+adur(d.s):ev.type==='click'&&d.sec?' <span class="mut">(sekce '+aesc(ACT_SEC[d.sec]||d.sec)+')</span>':ev.type==='view'&&d.ref?' <span class="mut">z '+aesc(d.ref)+'</span>':'';
+return sep+'<div style="display:flex;gap:10px;font-size:12.5px;padding:2px 0;border-bottom:1px dashed rgba(255,255,255,.05)"><span class="mut" style="flex:0 0 120px">'+adt(ev.at)+'</span><span style="flex:0 0 140px">'+(ACT_TY[ev.type]||ev.type)+'</span><span style="flex:1;min-width:0">'+aesc(ev.type==='section'?(ACT_SEC[ev.label]||ev.label):ev.label)+extra+' <span class="mut">'+aesc(ev.type==='view'?ev.path:'')+'</span></span></div>'}).join('');
+h+='<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Časová osa ('+j.events.length+' událostí, nejnovější nahoře)</summary><div style="max-height:420px;overflow:auto;margin-top:6px">'+rows+'</div></details></div>';
+box.innerHTML=h}catch(x){box.innerHTML='<div class="mut small">Chyba: '+aesc(x.message)+'</div>'}},true);
 document.addEventListener('click',async e=>{const pl=e.target.closest('.plink');if(pl){const box=pl.closest('.act'),m=box.querySelector('.msg');if(!confirm('Poslat partnerovi e-mail s přihlašovacím odkazem do portálu? (Nejdřív ulož změny.)'))return;pl.disabled=true;const j=await call('/admin/api/inquiry/'+pl.dataset.id+'/portal-link',{});pl.disabled=false;m.textContent=j.ok?'Odkaz odeslán ✓':(j.error||'Chyba');return}
 const b=e.target.closest('.save,.del');if(!b)return;const id=b.dataset.id,box=b.closest('.act'),m=box.querySelector('.msg');
 if(b.classList.contains('del')){if(!confirm('Opravdu smazat tuto poptávku? Nelze vrátit.'))return;const j=await call('/admin/api/inquiry/'+id+'/delete',{});if(j.ok)location.reload();else m.textContent=j.error||'Chyba';return}
@@ -1682,6 +1759,26 @@ app.post('/admin/api/inquiry/:id(\\d+)/portal-link', requireAdmin, express.json(
   res.locals.audit = { label: r.name, summary: 'Odkaz do portálu pro ' + r.name + ' (' + r.email + ')' };
   const ok = await sendPortalLink(r);
   res.status(ok ? 200 : 502).json(ok ? { ok: true } : { ok: false, error: 'E-mail se nepodařilo odeslat' });
+});
+// Chování leadu na webu: souhrn + časová osa (z lu_events)
+app.get('/admin/api/inquiry/:id(\\d+)/activity', requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const inq = (await q('SELECT id, vid FROM inquiries WHERE id=$1', [id])).rows[0];
+    if (!inq) return res.status(404).json({ ok: false, error: 'Lead nenalezen' });
+    const ev = (await q('SELECT at, sid, type, path, label, data FROM lu_events WHERE inquiry_id=$1 OR ($2::text IS NOT NULL AND vid=$2) ORDER BY at ASC LIMIT 3000', [id, inq.vid])).rows;
+    const secs = {}, clicks = {}, pages = {}, sessions = new Set(); let time = 0, maxScroll = 0;
+    ev.forEach((e) => {
+      sessions.add(e.sid || '?');
+      if (e.type === 'time') time += Number(e.data && e.data.s) || 0;
+      if (e.type === 'section') secs[e.label] = (secs[e.label] || 0) + (Number(e.data && e.data.s) || 0);
+      if (e.type === 'click') clicks[e.label] = (clicks[e.label] || 0) + 1;
+      if (e.type === 'view') pages[e.path] = (pages[e.path] || 0) + 1;
+      if (e.type === 'scroll') maxScroll = Math.max(maxScroll, parseInt(e.label, 10) || 0);
+    });
+    const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n);
+    res.json({ ok: true, tracked: !!inq.vid || ev.length > 0, summary: { visits: sessions.size, time_s: time, first: ev[0] ? ev[0].at : null, last: ev.length ? ev[ev.length - 1].at : null, views: ev.filter((e) => e.type === 'view').length, max_scroll: maxScroll, sections: top(secs, 12), clicks: top(clicks, 15), pages: top(pages, 12) }, events: ev.slice(-600) });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 app.post('/admin/api/inquiry/:id(\\d+)/delete', requireAdmin, express.json({ limit: '2kb' }), async (req, res) => {
   { const l = (await q('SELECT name, email, company FROM inquiries WHERE id=$1', [Number(req.params.id)]).catch(() => ({ rows: [] }))).rows[0]; if (l) res.locals.audit = { label: l.name, summary: 'Smazán lead ' + l.name + ' (' + l.email + (l.company ? ', ' + l.company : '') + ')' }; }
