@@ -239,9 +239,6 @@ for (const l of ['pl', 'de']) T[l] = Object.assign({}, T.en, T[l], { hero_h: T.e
 const QSEC = {
   en: [
     { h: 'General info', f: [
-      ['owners', 'area', 'Who are the ultimate owners / shareholders?'],
-      ['established', 'text', 'When was the company established?'],
-      ['other_business', 'area', 'What other businesses do you control?'],
       ['core_business', 'area', 'What is your core business today?'],
       ['franchise_exp', 'area', 'Have you been a franchisee or franchisor before?'],
       ['rev2024', 'num', '2024 company revenue', 'numbers, EUR'], ['rev2025', 'num', '2025 company revenue', 'numbers, EUR'],
@@ -270,9 +267,6 @@ const QSEC = {
   ],
   cs: [
     { h: 'Obecné informace', f: [
-      ['owners', 'area', 'Kdo jsou koneční vlastníci / společníci?'],
-      ['established', 'text', 'Kdy byla firma založena?'],
-      ['other_business', 'area', 'Jaké další podnikání ovládáte?'],
       ['core_business', 'area', 'Jaký je dnes váš hlavní předmět podnikání?'],
       ['franchise_exp', 'area', 'Byli jste už někdy franšízantem nebo franšízorem?'],
       ['rev2024', 'num', 'Obrat firmy 2024', 'číslo, EUR'], ['rev2025', 'num', 'Obrat firmy 2025', 'číslo, EUR'],
