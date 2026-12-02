@@ -6690,6 +6690,9 @@ router.get('/kiosk-values', requireAuth, async (req, res, next) => {
     }
 
     const kiosks = Array.isArray(payload.kiosks) ? payload.kiosks : [];
+    // SIS vrací jen stroje, které už mají lokalitu/transakce. Doplníme všechny další stroje, které HolyOS zná
+    // (ručně přidané, nájemní smlouvy, nastavení lokalit) — označené `manual`, s nulovými hodnotami.
+    try { (await _extraKiosks(kiosks)).forEach((k) => kiosks.push(k)); } catch (e) { console.warn('[kiosk-values] doplnění strojů mimo SIS:', e.message); }
     // Souhrn: hodnota lokalit (kioskValue) je vždy v CZK (viz valueCurrency).
     // Obraty jsou v měně kiosku, takže je do jednoho čísla neslučujeme.
     const num = (v) => (typeof v === 'number' && isFinite(v)) ? v : 0;
@@ -6716,6 +6719,44 @@ router.get('/kiosk-values', requireAuth, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+// ─── Stroje mimo výstup SIS (nové, bez transakcí) ─────────────────────────
+const MANUAL_KIOSKS_KEY = 'compounding.manual_kiosks'; // [{ code, label, companyName, currency }]
+async function _manualKiosks() { const v = await getSetting(MANUAL_KIOSKS_KEY, { type: 'json', defaultValue: [] }).catch(() => []); return Array.isArray(v) ? v : []; }
+async function _extraKiosks(sisKiosks) {
+  const have = new Set((sisKiosks || []).map((k) => String(k.code || '').toUpperCase()));
+  const map = {};
+  const add = (code, o) => { const c = String(code || '').trim().toUpperCase(); if (!c || have.has(c)) return; map[c] = Object.assign(map[c] || { code: c, label: '', companyName: '', currency: /PL$/.test(c) ? 'PLN' : /IE$/.test(c) ? 'EUR' : 'CZK' }, Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v))); };
+  const rc = await prisma.kioskRentContract.findMany({ select: { kiosk_code: true, customer_name: true, currency: true } }).catch(() => []);
+  rc.forEach((c) => add(c.kiosk_code, { currency: c.currency }));
+  const cfg = await getSetting('compounding.kiosks', { type: 'json', defaultValue: {} }).catch(() => ({}));
+  Object.keys(cfg || {}).forEach((c) => add(c, { label: cfg[c] && cfg[c].label }));
+  (await _manualKiosks()).forEach((m) => add(m.code, { label: m.label, companyName: m.companyName, currency: m.currency }));
+  return Object.values(map).map((k) => Object.assign({ avgTop3: 0, transactions: 0, kioskValue: 0, inIncubator: true, manual: true }, k, { label: k.label || k.code }));
+}
+// GET /compounding-manual-kiosks — ručně přidané stroje · POST { code, label, companyName, currency } · DELETE /:code
+router.get('/compounding-manual-kiosks', requireAuth, async (req, res, next) => { try { res.json(await _manualKiosks()); } catch (e) { next(e); } });
+router.post('/compounding-manual-kiosks', requireAuth, async (req, res, next) => {
+  try {
+    const b = req.body || {}; const code = String(b.code || '').trim().toUpperCase().slice(0, 40);
+    if (!/^[A-Z0-9_-]{2,40}$/.test(code)) return res.status(400).json({ error: 'Zadej kód stroje (např. 00026CZ).' });
+    const cur = String(b.currency || 'CZK').toUpperCase().slice(0, 3);
+    const list = (await _manualKiosks()).filter((m) => String(m.code).toUpperCase() !== code);
+    list.push({ code, label: String(b.label || '').trim().slice(0, 200), companyName: String(b.companyName || '').trim().slice(0, 200), currency: /^[A-Z]{3}$/.test(cur) ? cur : 'CZK' });
+    await setSetting(MANUAL_KIOSKS_KEY, list, { type: 'json', description: 'Compounding — stroje doplněné ručně (SIS je zatím nevrací)', scope: 'compounding', userId: req.user && req.user.id });
+    _kioskCache = { at: 0, data: null };
+    res.status(201).json(list);
+  } catch (e) { next(e); }
+});
+router.delete('/compounding-manual-kiosks/:code', requireAuth, async (req, res, next) => {
+  try {
+    const code = String(req.params.code || '').toUpperCase();
+    const list = (await _manualKiosks()).filter((m) => String(m.code).toUpperCase() !== code);
+    await setSetting(MANUAL_KIOSKS_KEY, list, { type: 'json', description: 'Compounding — stroje doplněné ručně (SIS je zatím nevrací)', scope: 'compounding', userId: req.user && req.user.id });
+    _kioskCache = { at: 0, data: null };
+    res.json(list);
+  } catch (e) { next(e); }
 });
 
 // ─── SIS API proxy: transakce lokality (kiosk-transactions) ────────────────

@@ -345,6 +345,7 @@
         </label>
         <span id="kv-generated" style="color:var(--text2); font-size:12px;"></span>
         <button class="btn" onclick="loadKioskValues(true)">↻ Obnovit</button>
+        <button class="btn" onclick="kvAddManual()" title="Doplnit stroj, který SIS zatím nevrací (nový, bez transakcí)" style="padding:8px 12px;">＋ Stroj</button>
         <button class="btn" onclick="openCompoundingSettings()" title="Nastavení: ceník a cena lokality" style="padding:8px 12px;">⚙️</button>
         <button class="btn" onclick="switchTab('rezervace')" title="Přehled rezervací lokalit" style="padding:8px 12px;">📋 Rezervace</button>
         <button class="btn" onclick="switchTab('databaze')" title="Databáze leadů z CRM (po deduplikaci)" style="padding:8px 12px;">🗃️ Databáze</button>
@@ -8111,6 +8112,21 @@
       renderKioskValues();
     }
     window.kvSetCountry = kvSetCountry;
+    // Ruční doplnění stroje, který SIS zatím nevrací (nový stroj bez transakcí)
+    window.kvAddManual = async function(code) {
+      code = (code || prompt('Kód stroje (např. 00026CZ):', '') || '').trim().toUpperCase(); if (!code) return;
+      var label = prompt('Lokalita (adresa) stroje ' + code + ':', ''); if (label === null) return;
+      var company = prompt('Provozovatel:', 'Best Series s.r.o.'); if (company === null) return;
+      var cur = /PL$/.test(code) ? 'PLN' : (/IE$/.test(code) ? 'EUR' : 'CZK');
+      var r = await fetch('/api/compounder/compounding-manual-kiosks', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code, label: label, companyName: company, currency: cur }) });
+      if (!r.ok) { var d = await r.json().catch(function(){ return {}; }); return alert('Chyba: ' + (d.error || r.status)); }
+      loadKioskValues(true);
+    };
+    window.kvDelManual = async function(code) {
+      if (!confirm('Odebrat ručně doplněný stroj ' + code + ' ze seznamu? (Až ho začne vracet SIS, objeví se sám.)')) return;
+      await fetch('/api/compounder/compounding-manual-kiosks/' + encodeURIComponent(code), { method: 'DELETE', credentials: 'include' });
+      loadKioskValues(true);
+    };
     function kvSetOperator(v){ _kvOperator = v || ''; renderKioskValues(); }
     window.kvSetOperator = kvSetOperator;
     function kvClearFilters(){
@@ -8387,7 +8403,9 @@
         '<th></th></tr></thead><tbody>';
       var _kvRow = function(k, _i) { var h = '';
         var cur = k.currency || 'CZK';
-        var badge = k.inIncubator
+        var badge = k.manual
+          ? '<span title="SIS tento stroj zatím nevrací (nový / bez transakcí) — doplněno z HolyOS" style="background:rgba(234,179,8,0.15);color:#eab308;border:1px solid rgba(234,179,8,0.4);border-radius:6px;padding:2px 8px;font-size:11px;">mimo SIS</span>' + ' <a href="javascript:void(0)" onclick="event.stopPropagation();kvAddManual(\'' + kvEsc(k.code) + '\')" title="Upravit lokalitu / provozovatele" style="text-decoration:none;">✏️</a> <a href="javascript:void(0)" onclick="event.stopPropagation();kvDelManual(\'' + kvEsc(k.code) + '\')" title="Odebrat ručně doplněný stroj" style="text-decoration:none;">✕</a>'
+          : k.inIncubator
           ? '<span style="background:rgba(59,130,246,0.15);color:#3b82f6;border:1px solid rgba(59,130,246,0.4);border-radius:6px;padding:2px 8px;font-size:11px;">Inkubátor</span>'
           : '<span style="background:rgba(16,185,129,0.15);color:#10b981;border:1px solid rgba(16,185,129,0.4);border-radius:6px;padding:2px 8px;font-size:11px;">Zavedená</span>';
         var cfg = _kioskConfig[k.code] || {};
