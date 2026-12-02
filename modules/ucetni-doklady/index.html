@@ -4143,7 +4143,7 @@
       const draftRows = drafts.map(x => '<tr><td><span style="color:#f59e0b;font-weight:700;">koncept</span></td><td>' + escapeHtml(x.kiosk_code) + inb(x) + '</td><td>' + escapeHtml(x.customer_name || '—') + '</td><td>' + periodCell(x.period_ym, x) + '</td>' + calcCells(x) + createdCell(x) + '<td>' + (x.send_error ? '<span style="color:#f59e0b;">' + escapeHtml(x.send_error) + '</span>' : '—') + '</td>' +
         '<td style="white-space:nowrap;"><button class="btn btn-primary btn-sm" onclick="openRentModal(' + x.id + ')">Otevřít</button> <a class="btn btn-secondary btn-sm" href="/api/compounder/rent-statements/' + x.id + '/pdf" target="_blank">📄 PDF</a> <button class="btn btn-danger btn-sm" onclick="rentDeleteRow(' + x.id + ')">Smazat</button></td></tr>');
       const issuedRows = window.__rentSt.filter(x => x.status === 'issued').map(x => '<tr><td><b>' + escapeHtml(x.doc_number || '') + '</b></td><td>' + escapeHtml(x.kiosk_code) + inb(x) + '</td><td>' + escapeHtml(x.customer_name || '—') + '</td><td>' + periodCell(x.period_ym, x) + '</td>' + calcCells(x) + createdCell(x) + '<td>' + (x.sent_at ? '✅ ' + new Date(x.sent_at).toLocaleDateString('cs-CZ') + ' → ' + escapeHtml(x.sent_to || '') : (x.send_error ? '<span style="color:#ef4444;">' + escapeHtml(x.send_error) + '</span>' : '—')) + dispBadge(x) + '</td>' +
-        '<td style="white-space:nowrap;"><button class="btn btn-secondary btn-sm" onclick="openRentModal(' + x.id + ')">Otevřít</button> <a class="btn btn-secondary btn-sm" href="/api/compounder/rent-statements/' + x.id + '/pdf" target="_blank">📄 PDF</a> <button class="btn btn-primary btn-sm" onclick="rentSendNow(' + x.id + ')">' + (x.sent_at ? '✉ Poslat znovu' : '✉ Odeslat') + '</button></td></tr>');
+        '<td style="white-space:nowrap;"><button class="btn btn-secondary btn-sm" onclick="openRentModal(' + x.id + ')">Otevřít</button> <button class="btn btn-secondary btn-sm" onclick="rentEditIssued(' + x.id + ')" title="Ručně upravit vydaný podklad (vrátí se do konceptu, číslo dokladu zůstane)">✏️ Upravit</button> <a class="btn btn-secondary btn-sm" href="/api/compounder/rent-statements/' + x.id + '/pdf" target="_blank">📄 PDF</a> <button class="btn btn-primary btn-sm" onclick="rentSendNow(' + x.id + ')">' + (x.sent_at ? '✉ Poslat znovu' : '✉ Odeslat') + '</button></td></tr>');
       const issuedList = window.__rentSt.filter(x => x.status === 'issued');
       const docRows = planned.map((p, i) => ({ html: pRows[i], state: 'plánováno', kiosk: p.c.kiosk_code, cust: p.c.customer_name, ym: pym, x: p.st, when: p.date }))
         .concat(drafts.map((x, i) => ({ html: draftRows[i], state: 'koncept', kiosk: x.kiosk_code, cust: x.customer_name, ym: x.period_ym, x, when: null })))
@@ -4438,11 +4438,12 @@
           <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; width:min(780px,95vw); max-height:92vh; overflow:auto; position:relative;">
             <button type="button" onclick="closeModal()" title="Zavřít" style="position:absolute; top:10px; right:12px; background:none; border:0; color:var(--text2); font-size:22px; line-height:1; cursor:pointer; padding:4px 8px;">✕</button>
             <h3 style="margin-top:0; padding-right:30px;">🏭 Nájem kiosku ${escapeHtml(st.kiosk_code)} — ${escapeHtml(st.period_ym)} ${issued ? '<span style="color:#16a34a;font-size:13px;">vydáno ' + escapeHtml(st.doc_number || '') + '</span>' : '<span style="color:#f59e0b;font-size:13px;">koncept</span>'}</h3>
+            ${!issued && st.doc_number ? '<div style="margin:6px 0 4px;padding:8px 10px;border:1px solid #f59e0b;border-radius:8px;font-size:12.5px;color:#f59e0b;">✏️ Ruční úprava podkladu <b>' + escapeHtml(st.doc_number) + '</b> — změny se ukládají průběžně. Číslo dokladu zůstane stejné. Po úpravě klikni <b>Vydat podklad</b>' + (st.sent_at ? ' a pak <b>Poslat znovu</b> (původní verze už byla odeslána ' + new Date(st.sent_at).toLocaleDateString('cs-CZ') + ')' : '') + '.</div>' : ''}
             <div style="color:var(--text2);font-size:12.5px;">${escapeHtml(st.customer_name || '')}${st.buyer_ico ? ' · IČO ' + escapeHtml(st.buyer_ico) : ''} · období ${new Date(st.period_from).toLocaleDateString('cs-CZ', { timeZone: 'UTC' })} – ${new Date(st.period_to).toLocaleDateString('cs-CZ', { timeZone: 'UTC' })} · DPH ${Number(st.vat_rate)} % · poplatek ${Number(st.fee_pct)} %</div>
             <div style="display:grid;grid-template-columns:1fr 150px;gap:6px 12px;margin-top:14px;align-items:center;">
               <div><b>A. Tržby s DPH</b> ze SIS</div><div style="text-align:right;">${rentMoney(st.revenue_sis, cur)}</div>
               <div>Úprava tržeb (vratky, refundy, chargebacky — zadej záporně)</div><input type="number" step="0.01" value="${Number(st.revenue_adjust) || 0}" onchange="rentAdjust(this.value)" style="${inp}text-align:right;"${dis}>
-              <div><b>A po úpravě</b></div><div style="text-align:right;"><b>${rentMoney(k.A, cur)}</b></div>
+              <div><b>A po úpravě</b>${issued ? '' : ' <span style="font-size:11.5px;color:var(--text2);">(můžeš přepsat přímo výslednou částku)</span>'}</div>${issued ? '<div style="text-align:right;"><b>' + rentMoney(k.A, cur) + '</b></div>' : '<input type="number" step="0.01" value="' + (Math.round(k.A * 100) / 100) + '" onchange="rentSetA(this.value)" title="Zadej výsledné tržby s DPH — rozdíl proti SIS se uloží jako úprava tržeb" style="' + inp + 'text-align:right;font-weight:700;">'}
               <div><b>B. Obrat bez DPH</b></div><div style="text-align:right;">${rentMoney(k.B, cur)}</div>
               <div><b>C. Servisní a provozní poplatek</b> (${Number(st.fee_pct)} % z A)</div><div style="text-align:right;">− ${rentMoney(k.C, cur)}</div>
             </div>
@@ -4459,7 +4460,7 @@
             </div>
             <div style="margin-top:12px;"><label style="font-size:12px;color:var(--text2);">Poznámka</label><input value="${escapeHtml(st.note || '')}" onchange="window.__rentCur.st.note=this.value;rentSave()" style="${inp}"${dis}></div>
             <div style="display:flex; gap:10px; justify-content:space-between; margin-top:18px; flex-wrap:wrap;">
-              <div style="display:flex;gap:8px;"><a class="btn btn-secondary" href="/api/compounder/rent-statements/${st.id}/pdf" target="_blank">📄 PDF podklad</a>${issued ? '' : '<button class="btn btn-secondary" title="Znovu projít přijaté doklady za měsíc (pravidla + AI)" onclick="rentRescan()">🔍 Vyhledat doklady</button>'}${issued ? '<button class="btn btn-secondary" onclick="rentStatus(\'draft\')">Vrátit do konceptu</button>' : '<button class="btn btn-danger btn-sm" onclick="rentDelete()">Smazat</button>'}</div>
+              <div style="display:flex;gap:8px;"><a class="btn btn-secondary" href="/api/compounder/rent-statements/${st.id}/pdf" target="_blank">📄 PDF podklad</a>${issued ? '' : '<button class="btn btn-secondary" title="Znovu projít přijaté doklady za měsíc (pravidla + AI)" onclick="rentRescan()">🔍 Vyhledat doklady</button>'}${issued ? '<button class="btn btn-secondary" onclick="rentEditIssued(' + st.id + ')" title="Vrátí podklad do konceptu (číslo dokladu zůstane), upravíš ho a znovu vydáš">✏️ Upravit ručně</button>' : '<button class="btn btn-danger btn-sm" onclick="rentDelete()">Smazat</button>'}</div>
               <div style="display:flex;gap:8px;"><button class="btn btn-secondary" onclick="closeModal()">Zavřít</button>${issued ? '<button class="btn btn-primary" onclick="closeModal();rentSendNow(' + st.id + ')">✉ ' + (st.sent_at ? 'Poslat znovu' : 'Odeslat kompetentní osobě') + '</button>' : '<button class="btn btn-primary" onclick="rentStatus(\'issued\')">Vydat podklad</button>'}</div>
             </div>
           </div>
@@ -4574,9 +4575,27 @@
     window.rentAddLine = function(c) { window.__rentCur.lines.push({ cat: c, label: '', amount: '', vat_rate: 21, deductible: true }); renderRentModal(); };
     window.rentDelLine = function(i) { window.__rentCur.lines.splice(i, 1); renderRentModal(); rentSave(); };
     window.rentAdjust = function(v) { window.__rentCur.st.revenue_adjust = Number(v) || 0; renderRentModal(); rentSave(); };
+    // Ruční úprava vydaného podkladu: vrátí ho do konceptu (číslo dokladu zůstane) a otevře editaci
+    window.rentEditIssued = async function(id) {
+      const st = (window.__rentSt || []).find(x => x.id === id); if (!st) return;
+      if (st.status === 'issued' && !confirm('Upravit podklad ' + (st.doc_number || '') + ' ručně?\n\nPodklad se vrátí do konceptu, číslo dokladu zůstane stejné. Po úpravě ho znovu vydej' + (st.sent_at ? ' a pošli znovu — původní verze už byla odeslána ' + new Date(st.sent_at).toLocaleDateString('cs-CZ') + '.' : '.'))) return;
+      if (st.status === 'issued') {
+        const r = await api('PUT', '/api/compounder/rent-statements/' + id, { status: 'draft' });
+        if (r.status !== 200) return alert('Chyba: ' + ((r.data && r.data.error) || r.status));
+        const i = window.__rentSt.findIndex(x => x.id === id); if (i >= 0) window.__rentSt[i] = r.data;
+        loadRent();
+      }
+      openRentModal(id);
+    };
+    // Přímé zadání výsledných tržeb A — rozdíl proti SIS se uloží jako úprava tržeb
+    window.rentSetA = function(v) {
+      const c = window.__rentCur; const a = Number(String(v).replace(',', '.')); if (!Number.isFinite(a)) return;
+      c.st.revenue_adjust = Math.round((a - (Number(c.st.revenue_sis) || 0)) * 100) / 100;
+      renderRentModal(); rentSave();
+    };
     window.rentStatus = async function(status) {
       const c = window.__rentCur;
-      if (status === 'issued' && !confirm('Vydat podklad a přidělit číslo dokladu? Vydaný podklad už nepůjde upravit.')) return;
+      if (status === 'issued' && !confirm('Vydat podklad? (Číslo dokladu se přidělí, pokud ho ještě nemá. Později ho jde znovu upravit přes ✏️ Upravit.)')) return;
       const r = await api('PUT', '/api/compounder/rent-statements/' + c.id, { lines: c.lines, suggestions: c.suggestions, revenue_adjust: c.st.revenue_adjust, note: c.st.note || '', status });
       if (r.status !== 200) return alert('Chyba: ' + ((r.data && r.data.error) || r.status));
       closeModal(); loadRent();
