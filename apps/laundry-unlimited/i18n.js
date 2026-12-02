@@ -240,54 +240,24 @@ const QSEC = {
   en: [
     { h: 'General info', f: [
       ['core_business', 'area', 'What is your core business today?'],
-      ['franchise_exp', 'area', 'Have you been a franchisee or franchisor before?'],
-      ['rev2024', 'num', '2024 company revenue', 'numbers, EUR'], ['rev2025', 'num', '2025 company revenue', 'numbers, EUR'],
-      ['ebt2024', 'num', '2024 company EBT', 'numbers, EUR'], ['ebt2025', 'num', '2025 company EBT', 'numbers, EUR']] },
-    { h: 'Experience', f: [
-      ['employees', 'num', 'How many employees do you manage?', 'number'],
-      ['locations', 'num', 'How many locations / business units do you operate?', 'number'],
-      ['best_locations', 'area', 'Please share your best locations with reasons why']] },
+      ['franchise_exp', 'area', 'Have you been a franchisee or franchisor before?']] },
     { h: 'Territory / Location', f: [
       ['territory', 'text', 'Territory COUNTRY — which market / markets are you interested in?', 'Which territory you are interested in'],
-      ['regions', 'text', 'Which regions / cities within your country would you prioritize?', 'Where are you based now; where do you plan to install your first 5 laundromats'],
-      ['assessment', 'area', 'How do you assess the opportunity in your country?'],
-      ['competitors', 'area', 'Who are the main competitors?']] },
+      ['regions', 'text', 'Which regions / cities within your country would you prioritize?', 'Where are you based now; where do you plan to install your first 5 laundromats']] },
     { h: 'Investment / finance', intro: ['While answering the questions, please consider the following:', 'a) The price of 1 laundromat ranges between EUR 50k (mini) and EUR 100k (max).', 'b) Installation costs may vary depending on various factors (EUR 5k – 20k).', 'c) Identifying and negotiating a location may take 1–3 months.'], f: [
       ['capital', 'num', 'How much of your own capital would you plan to allocate?', 'EUR'],
-      ['return', 'num', 'What return expectations do you have?', 'e.g. payback in years / % p.a.'],
-      { group: 'What would be your goal for year 1?' },
-      ['y1_laundromats', 'num', 'Number of laundromats', 'number'], ['y1_partners', 'num', 'Number of partners', 'number'],
-      { group: 'What would be your goal for year 3?' },
-      ['y3_laundromats', 'num', 'Number of laundromats', 'number'], ['y3_partners', 'num', 'Number of partners', 'number'],
-      { group: 'Critical question' },
-      ['breakeven_plan', 'area', 'If the business does not break even within 18 months, what is your funding plan?']] },
-    { h: 'Anything else', f: [['message', 'area', 'Anything else you would like us to know?']] }
+      ['return', 'num', 'What return expectations do you have?', 'e.g. payback in years / % p.a.']] }
   ],
   cs: [
     { h: 'Obecné informace', f: [
       ['core_business', 'area', 'Jaký je dnes váš hlavní předmět podnikání?'],
-      ['franchise_exp', 'area', 'Byli jste už někdy franšízantem nebo franšízorem?'],
-      ['rev2024', 'num', 'Obrat firmy 2024', 'číslo, EUR'], ['rev2025', 'num', 'Obrat firmy 2025', 'číslo, EUR'],
-      ['ebt2024', 'num', 'EBT firmy 2024', 'číslo, EUR'], ['ebt2025', 'num', 'EBT firmy 2025', 'číslo, EUR']] },
-    { h: 'Zkušenosti', f: [
-      ['employees', 'num', 'Kolik zaměstnanců řídíte?', 'číslo'],
-      ['locations', 'num', 'Kolik poboček / provozních jednotek provozujete?', 'číslo'],
-      ['best_locations', 'area', 'Popište své nejlepší lokality a proč jsou nejlepší']] },
+      ['franchise_exp', 'area', 'Byli jste už někdy franšízantem nebo franšízorem?']] },
     { h: 'Území / lokalita', f: [
       ['territory', 'text', 'Území (ZEMĚ) — o který trh / trhy máte zájem?', 'O jaké území máte zájem'],
-      ['regions', 'text', 'Které regiony / města ve své zemi byste upřednostnili?', 'Kde dnes sídlíte; kde plánujete nainstalovat prvních 5 prádlomatů'],
-      ['assessment', 'area', 'Jak hodnotíte příležitost ve své zemi?'],
-      ['competitors', 'area', 'Kdo jsou hlavní konkurenti?']] },
+      ['regions', 'text', 'Které regiony / města ve své zemi byste upřednostnili?', 'Kde dnes sídlíte; kde plánujete nainstalovat prvních 5 prádlomatů']] },
     { h: 'Investice / financování', intro: ['Při odpovědích prosím zohledněte:', 'a) Cena 1 prádlomatu se pohybuje mezi 50 tis. EUR (mini) a 100 tis. EUR (max).', 'b) Náklady na instalaci se liší podle okolností (5–20 tis. EUR).', 'c) Nalezení a vyjednání místa může trvat 1–3 měsíce.'], f: [
       ['capital', 'num', 'Kolik vlastního kapitálu byste plánovali vložit?', 'EUR'],
-      ['return', 'num', 'Jaká jsou vaše očekávání návratnosti?', 'např. návratnost v letech / % ročně'],
-      { group: 'Jaký by byl váš cíl pro 1. rok?' },
-      ['y1_laundromats', 'num', 'Počet prádlomatů', 'číslo'], ['y1_partners', 'num', 'Počet partnerů', 'číslo'],
-      { group: 'Jaký by byl váš cíl pro 3. rok?' },
-      ['y3_laundromats', 'num', 'Počet prádlomatů', 'číslo'], ['y3_partners', 'num', 'Počet partnerů', 'číslo'],
-      { group: 'Klíčová otázka' },
-      ['breakeven_plan', 'area', 'Pokud se byznys nedostane do 18 měsíců do zisku, jaký je váš plán financování?']] },
-    { h: 'Něco dalšího', f: [['message', 'area', 'Cokoli dalšího, co bychom měli vědět?']] }
+      ['return', 'num', 'Jaká jsou vaše očekávání návratnosti?', 'např. návratnost v letech / % ročně']] }
   ]
 };
 QSEC.pl = QSEC.en; QSEC.de = QSEC.en;
