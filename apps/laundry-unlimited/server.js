@@ -1875,7 +1875,8 @@ app.post('/admin/api/inquiry/:id(\\d+)/portal-link', requireAdmin, express.json(
   if (!r.portal_access) return res.status(400).json({ ok: false, error: 'Lead nemá zaškrtnutý přístup do portálu (ulož změny).' });
   res.locals.audit = { label: r.name, summary: 'Odkaz do portálu pro ' + r.name + ' (' + r.email + ')' };
   const ok = r.portal_password_hash ? await sendPortalLink(r) : await sendPortalInvite(r);
-  res.status(ok ? 200 : 502).json(ok ? { ok: true, kind: r.portal_password_hash ? 'link' : 'invite' } : { ok: false, error: 'E-mail se nepodařilo odeslat' + (luMailErr ? ' — ' + luMailErr : '') });
+  // 200 i při chybě: Railway proxy odpovědi 502 přepisuje vlastním JSON a důvod by se ztratil
+  res.json(ok ? { ok: true, kind: r.portal_password_hash ? 'link' : 'invite' } : { ok: false, error: 'E-mail se nepodařilo odeslat' + (luMailErr ? ' — ' + luMailErr : '') });
 });
 // Chování leadu na webu: souhrn + časová osa (z lu_events)
 app.get('/admin/api/inquiry/:id(\\d+)/activity', requireAdmin, async (req, res) => {
