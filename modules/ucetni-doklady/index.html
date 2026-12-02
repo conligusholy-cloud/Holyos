@@ -4294,7 +4294,7 @@
             <button type="button" onclick="closeModal()" title="Zavřít" style="position:absolute; top:10px; right:12px; background:none; border:0; color:var(--text2); font-size:22px; line-height:1; cursor:pointer; padding:4px 8px;">✕</button>
             <h3 style="margin-top:0; padding-right:30px;">${c ? 'Upravit nájemní smlouvu kiosku' : '+ Nová nájemní smlouva kiosku'}</h3>
             <div style="display:grid; grid-template-columns: 170px 1fr; gap:10px; align-items:center;">
-              <label>Stroj (Compounding) *</label>${comboHtml('rc-kiosk', 'Začni psát: lokalita, název nebo kód stroje…', kioskLabel, c ? c.kiosk_code : '', !!c, inp)}
+              <label>Stroj (Compounding) *</label>${c ? '<div style="display:flex;gap:8px;align-items:center;"><div style="flex:1;min-width:0;">' + comboHtml('rc-kiosk', '', kioskLabel, c.kiosk_code, true, inp) + '</div><button type="button" class="btn btn-secondary btn-sm" style="white-space:nowrap;" title="Nájemce přechází na jiný stroj — od zvoleného data se podklady počítají z nového stroje, vše ostatní zůstane stejné" onclick="rentChangeKiosk(' + c.id + ')">🔁 Změnit stroj od…</button></div>' : comboHtml('rc-kiosk', 'Začni psát: lokalita, název nebo kód stroje…', '', '', false, inp)}
               <label>Subjekt (Nájemce) *</label><input id="rc-name" value="${v('customer_name', '')}" placeholder="Doplní se z Compoundingu po výběru stroje" style="${inp}">
               <label>IČO subjektu</label><div style="display:flex;gap:8px;"><input id="rc-ico" value="${v('buyer_ico', '')}" style="${inp}"><button type="button" class="btn btn-secondary btn-sm" style="white-space:nowrap;" title="Doplnit adresu sídla (a DIČ) z ARES podle IČO" onclick="rentAresFill()">Načíst z ARES</button></div>
               <label style="align-self:start;padding-top:6px;" title="Uvede se v podkladu (PDF) u Nájemce. Prázdné = adresa se dohledá podle IČO (adresář firem / ARES).">Adresa sídla subjektu</label><div><textarea id="rc-addr" rows="2" placeholder="Ulice č.p.&#10;PSČ Město, stát" style="${inp}resize:vertical;">${v('buyer_address', '')}</textarea><div style="font-size:11px;color:var(--text2);margin-top:2px;">Každý řádek = řádek v podkladu. U českých firem stačí IČO (adresa se dohledá v ARES), u zahraničních ji vyplň ručně.</div></div>
@@ -4377,6 +4377,39 @@
         energy_advances: rcAdvances(),
         rent_rules: clean(window.__rcDraft.rent_rules), energy_rules: clean(window.__rcDraft.energy_rules), service_rules: clean(window.__rcDraft.service_rules), ai_match: document.getElementById('rc-ai').checked, note: g('rc-note') || null, active: document.getElementById('rc-active').checked };
     }
+    // Výměna stroje od data: stará smlouva skončí den předem, vznikne kopie s novým strojem (vše ostatní stejné)
+    window.rentChangeKiosk = async function(id) {
+      const c = (window.__rentContracts || []).find(x => x.id === id); if (!c) return;
+      const kiosks = await loadKiosks();
+      const used = new Set((window.__rentContracts || []).map(x => x.kiosk_code));
+      const inp = 'background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px;width:100%;';
+      const now = new Date(); const def = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-01';
+      const kObj = kiosks.find(k => k.code === c.kiosk_code);
+      document.getElementById('modal-root').innerHTML = `
+        <div class="modal-backdrop" style="position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:1000; display:flex; align-items:center; justify-content:center;">
+          <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; width:min(560px,95vw); position:relative;">
+            <button type="button" onclick="openRentContractModal(${id})" title="Zpět" style="position:absolute; top:10px; right:12px; background:none; border:0; color:var(--text2); font-size:22px; line-height:1; cursor:pointer; padding:4px 8px;">✕</button>
+            <h3 style="margin-top:0;padding-right:30px;">🔁 Změna stroje — ${escapeHtml(c.customer_name || '')}</h3>
+            <div style="font-size:12.5px;color:var(--text2);margin-bottom:12px;">Stávající stroj: <b>${escapeHtml(kObj ? (kObj.label || kObj.code) + ' (' + kObj.code + ')' : c.kiosk_code)}</b></div>
+            <div style="display:grid;grid-template-columns:130px 1fr;gap:10px;align-items:center;">
+              <label>Nový stroj *</label>${comboHtml('ck-kiosk', 'Začni psát: lokalita, název nebo kód stroje…', '', '', false, inp)}
+              <label>Platí od *</label><input id="ck-from" type="date" value="${def}" style="${inp}">
+            </div>
+            <div style="font-size:12px;color:var(--text2);margin-top:12px;line-height:1.5;">Co se stane: stávající smlouva bude mít účinnost <b>do dne před změnou</b> (podklady za tu dobu se dál počítají ze starého stroje) a vznikne navazující smlouva s <b>novým strojem od zvoleného data</b>. Všechno ostatní (subjekt, kompetentní osoba, e-maily, poplatek, DPH, měna, pevný nájem, zálohy, pravidla dokladů, automatika) zůstane stejné. Měsíc, ve kterém ke změně dojde, se u obou strojů počítá poměrně.</div>
+            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px;"><button class="btn btn-secondary" onclick="openRentContractModal(${id})">Zpět</button><button class="btn btn-primary" onclick="rentChangeKioskSave(${id})">Změnit stroj</button></div>
+          </div>
+        </div>`;
+      initCombo('ck-kiosk', kiosks.filter(k => k.code !== c.kiosk_code).map(k => ({ v: k.code, label: (k.label || k.code) + ' (' + k.code + ')', tag: used.has(k.code) ? 'už má smlouvu' : '', hay: (k.label || '') + ' ' + k.code })), () => {});
+    };
+    window.rentChangeKioskSave = async function(id) {
+      const code = (document.getElementById('ck-kiosk').value || '').trim(), from = document.getElementById('ck-from').value;
+      if (!code) return alert('Vyber nový stroj ze seznamu.'); if (!from) return alert('Zadej datum, od kdy platí nový stroj.');
+      if (!confirm('Od ' + new Date(from + 'T00:00:00').toLocaleDateString('cs-CZ') + ' počítat podklady ze stroje ' + code + '?')) return;
+      const r = await api('POST', '/api/compounder/rent-contracts/' + id + '/change-kiosk', { kiosk_code: code, from });
+      if (r.status !== 201) return alert('Chyba: ' + ((r.data && r.data.error) || r.status));
+      closeModal(); await loadRent();
+      alert('Hotovo. Původní smlouva končí ' + new Date(new Date(from + 'T00:00:00').getTime() - 86400000).toLocaleDateString('cs-CZ') + ', nová smlouva se strojem ' + code + ' platí od ' + new Date(from + 'T00:00:00').toLocaleDateString('cs-CZ') + '.');
+    };
     window.saveRentContract = async function(id) {
       const b = rcBody();
       if (!b.kiosk_code) return alert('Vyber stroj.'); if (!b.customer_name) return alert('Vyplň subjekt (Nájemce).'); if (!b.effective_from) return alert('Zadej, od kdy smlouva platí.');

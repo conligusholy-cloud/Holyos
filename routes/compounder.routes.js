@@ -5167,6 +5167,35 @@ router.put('/rent-contracts/:id', requireAuth, async (req, res, next) => {
     res.json(updated);
   } catch (err) { next(err); }
 });
+// POST /rent-contracts/:id/change-kiosk { kiosk_code, from:'YYYY-MM-DD' } — výměna stroje od data:
+// stávající smlouva skončí den před změnou (podklady do té doby počítá ze starého stroje), vznikne její kopie
+// s novým strojem účinná od data změny (vše ostatní stejné: subjekt, e-maily, poplatky, pravidla, automatika).
+router.post('/rent-contracts/:id/change-kiosk', requireAuth, async (req, res, next) => {
+  try {
+    const cid = parseInt(req.params.id, 10);
+    const code = String((req.body && req.body.kiosk_code) || '').trim();
+    const from = String((req.body && req.body.from) || '');
+    if (!code) return res.status(400).json({ error: 'Vyber nový stroj.' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return res.status(400).json({ error: 'Zadej datum změny.' });
+    const old = await prisma.kioskRentContract.findUnique({ where: { id: cid } });
+    if (!old) return res.status(404).json({ error: 'Smlouva nenalezena' });
+    if (old.kiosk_code === code) return res.status(400).json({ error: 'Nový stroj je stejný jako stávající.' });
+    const fromD = new Date(from + 'T00:00:00Z');
+    if (fromD <= old.effective_from) return res.status(400).json({ error: 'Datum změny musí být po začátku účinnosti smlouvy (' + old.effective_from.toISOString().slice(0, 10) + ').' });
+    if (old.effective_to && fromD > old.effective_to) return res.status(400).json({ error: 'Smlouva v tomto datu už neplatí (účinnost do ' + old.effective_to.toISOString().slice(0, 10) + ').' });
+    const taken = await prisma.kioskRentContract.findUnique({ where: { kiosk_code: code }, select: { id: true, customer_name: true } });
+    if (taken) return res.status(409).json({ error: 'Stroj ' + code + ' už má vlastní nájemní smlouvu' + (taken.customer_name ? ' (' + taken.customer_name + ')' : '') + '.' });
+    const dayBefore = new Date(fromD.getTime() - 86400000);
+    const copy = Object.assign({}, old); delete copy.id; delete copy.created_at; delete copy.updated_at;
+    ['rent_rules', 'energy_rules', 'service_rules', 'energy_advances'].forEach((k) => { if (copy[k] === null) delete copy[k]; });
+    const note = 'Navazuje na smlouvu stroje ' + old.kiosk_code + ' (výměna stroje od ' + fromD.toLocaleDateString('cs-CZ', { timeZone: 'UTC' }) + ').';
+    const [, created] = await prisma.$transaction([
+      prisma.kioskRentContract.update({ where: { id: cid }, data: { effective_to: dayBefore, note: ((old.note ? old.note + '\n' : '') + 'Stroj vyměněn za ' + code + ' od ' + fromD.toLocaleDateString('cs-CZ', { timeZone: 'UTC' }) + '.').slice(0, 2000) } }),
+      prisma.kioskRentContract.create({ data: Object.assign(copy, { kiosk_code: code, effective_from: fromD, effective_to: old.effective_to, note: ((old.note ? old.note + '\n' : '') + note).slice(0, 2000) }) }),
+    ]);
+    res.status(201).json({ ok: true, old_id: cid, new_contract: created });
+  } catch (err) { next(err); }
+});
 router.delete('/rent-contracts/:id', requireAuth, async (req, res, next) => {
   try { await prisma.kioskRentContract.delete({ where: { id: parseInt(req.params.id, 10) } }); res.json({ ok: true }); } catch (err) { next(err); }
 });
