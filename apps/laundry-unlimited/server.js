@@ -161,6 +161,8 @@ async function initDb() {
   rrClean(); setInterval(rrClean, 24 * 3600e3);
   await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS portal_login_at TIMESTAMPTZ');
   await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS portal_link_at TIMESTAMPTZ');
+  await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS portal_password_hash TEXT'); // heslo partnera do portálu (scrypt)
+  await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS portal_invite_at TIMESTAMPTZ');
   // Zdroj leadu: web = online kampaň / formulář na webu, akvizice = ručně zadaný z vlastní akviziční práce
   await q("ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'web'");
   await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS created_by TEXT');
@@ -748,10 +750,10 @@ function verifyPw(pw, stored) {
 const pwHits = new Map();
 function pwLimited(key) { const now = Date.now(), a = (pwHits.get(key) || []).filter((x) => now - x < 900e3); a.push(now); pwHits.set(key, a); if (pwHits.size > 5000) pwHits.clear(); return a.length > 8; }
 const LGP = {
-  en: { pw: 'Password (team accounts)', bad: 'Incorrect e-mail or password.', hint: 'Partners: leave the password empty — we will send a sign-in link.', go: 'Sign in' },
-  cs: { pw: 'Heslo (týmové účty)', bad: 'Nesprávný e-mail nebo heslo.', hint: 'Partneři: heslo nechte prázdné — pošleme vám přihlašovací odkaz.', go: 'Přihlásit' },
-  pl: { pw: 'Hasło (konta zespołu)', bad: 'Nieprawidłowy e-mail lub hasło.', hint: 'Partnerzy: zostaw hasło puste — wyślemy link do logowania.', go: 'Zaloguj' },
-  de: { pw: 'Passwort (Teamkonten)', bad: 'E-Mail oder Passwort falsch.', hint: 'Partner: Passwort leer lassen — wir senden Ihnen einen Anmeldelink.', go: 'Anmelden' },
+  en: { pw: 'Password', bad: 'Incorrect e-mail or password.', hint: 'Forgot your password or do not have one yet? Leave it empty — we will send you a sign-in link.', go: 'Sign in' },
+  cs: { pw: 'Heslo', bad: 'Nesprávný e-mail nebo heslo.', hint: 'Zapomněli jste heslo nebo ho ještě nemáte? Nechte ho prázdné — pošleme vám přihlašovací odkaz.', go: 'Přihlásit' },
+  pl: { pw: 'Hasło', bad: 'Nieprawidłowy e-mail lub hasło.', hint: 'Nie pamiętasz hasła lub go nie masz? Zostaw puste — wyślemy link do logowania.', go: 'Zaloguj' },
+  de: { pw: 'Passwort', bad: 'E-Mail oder Passwort falsch.', hint: 'Passwort vergessen oder noch keins? Leer lassen — wir senden Ihnen einen Anmeldelink.', go: 'Anmelden' },
 };
 function loginPage(lang, msg, err) {
   const t = LG[lang] || LG.en, base = lang === 'en' ? '' : '/' + lang;
@@ -860,6 +862,11 @@ app.post('/login', form, async (req, res) => {
     const bad = () => res.status(401).set('Cache-Control', 'no-store').send(loginPage(lang, '', (LGP[lang] || LGP.en).bad));
     if (pwLimited(String(req.ip || '') + '|' + email)) return bad();
     const au = await adminUserOf(email);
+    // Partner (lead s přístupem do portálu a nastaveným heslem) → portál
+    if (!(au && au.active !== false && au.password_hash && verifyPw(pw, au.password_hash))) {
+      const pr = (await q('SELECT * FROM inquiries WHERE lower(email)=$1 AND portal_access AND portal_password_hash IS NOT NULL ORDER BY id DESC', [email]).catch(() => ({ rows: [] }))).rows.find((x) => verifyPw(pw, x.portal_password_hash));
+      if (pr) { portalSession(res, pr.id); await q('UPDATE inquiries SET portal_login_at=now() WHERE id=$1', [pr.id]).catch(() => {}); return res.set('Cache-Control', 'no-store').redirect(302, '/portal'); }
+    }
     if (!au || au.active === false || !au.password_hash || !verifyPw(pw, au.password_hash)) { AUD.write(req, { actor: { name: au && au.name || email, email }, area: 'Přihlášení', action: 'Neúspěšné přihlášení heslem', ok: false, error: 'Špatný e-mail nebo heslo', method: 'POST', path: '/login' }); return bad(); }
     AUD.write(req, { actor: { name: au.name || email, email }, area: 'Přihlášení', action: 'Přihlášení e-mailem a heslem', method: 'POST', path: '/login' });
     if (au.id) q('UPDATE admin_users SET last_login_at=now() WHERE id=$1', [au.id]).catch(() => {});
@@ -905,6 +912,63 @@ async function sendPortalLink(r) {
     return true;
   } catch (e) { console.warn('[lu] portál mail:', e.message); return false; }
 }
+function portalSession(res, id) {
+  const ses = jwt.sign({ id, aud: 'lu-portal', iss: 'laundry-unlimited' }, USER_KEY, { expiresIn: '30d' });
+  res.set('Set-Cookie', UCOOKIE + '=' + encodeURIComponent(ses) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + 30 * 86400);
+}
+// Pozvánka do portálu: e-mail s odkazem na nastavení hesla (7 dní) + adresa přihlašovací stránky
+const PINV = {
+  cs: { subj: 'Přístup do partnerského portálu Laundry Unlimited — nastavte si heslo', body: (n, login) => 'Dobrý den' + (n ? ', ' + n : '') + ',\n\nzpřístupnili jsme vám partnerský portál Laundry Unlimited. Kliknutím na tlačítko si nastavíte heslo a rovnou se přihlásíte (odkaz platí 7 dní).\n\nPříště se přihlásíte na stránce ' + login + ' svým e-mailem a heslem.\n\nLaundry Unlimited', btn: 'Nastavit heslo', h: 'Nastavte si heslo', p: 'Vymyslete si heslo do partnerského portálu (min. 8 znaků). Po uložení se rovnou přihlásíte.', pw: 'Heslo', pw2: 'Heslo znovu', save: 'Uložit heslo a přihlásit', short: 'Heslo musí mít aspoň 8 znaků.', diff: 'Hesla se neshodují.', bad: 'Odkaz vypršel, už byl použit, nebo je neplatný. Na přihlašovací stránce si nechte poslat nový odkaz (heslo nechte prázdné).' },
+  en: { subj: 'Access to the Laundry Unlimited partner portal — set your password', body: (n, login) => 'Hello' + (n ? ' ' + n : '') + ',\n\nwe have given you access to the Laundry Unlimited partner portal. Use the button to set your password and sign in (the link is valid for 7 days).\n\nNext time, sign in at ' + login + ' with your e-mail and password.\n\nLaundry Unlimited', btn: 'Set password', h: 'Set your password', p: 'Choose a password for the partner portal (min. 8 characters). After saving you will be signed in.', pw: 'Password', pw2: 'Repeat password', save: 'Save password and sign in', short: 'The password must have at least 8 characters.', diff: 'The passwords do not match.', bad: 'The link has expired, was already used, or is invalid. Request a new sign-in link on the login page (leave the password empty).' },
+};
+const pinv = (lang) => PINV[lang === 'cs' ? 'cs' : 'en'];
+async function sendPortalInvite(r) {
+  try {
+    if (!LU_SECRET || !USER_KEY) return false;
+    const t = jwt.sign({ id: r.id, pv: String(r.portal_password_hash || '').slice(0, 12), aud: 'lu-portal-setup', iss: 'laundry-unlimited' }, USER_KEY, { expiresIn: '7d' });
+    const T2 = pinv(r.lang), link = PUBLIC_URL + '/portal/setup?t=' + encodeURIComponent(t);
+    const login = PUBLIC_URL + (r.lang === 'cs' ? '/cs/login' : '/login');
+    const svc = jwt.sign({ aud: 'holyos-api', iss: 'laundry-unlimited' }, LU_SECRET, { expiresIn: '1m' });
+    const resp = await fetch(HOLYOS_URL + '/api/auth/lu/mail', { method: 'POST', headers: { Authorization: 'Bearer ' + svc, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: r.email, subject: T2.subj, body: T2.body(r.name, login), link, linkLabel: T2.btn, lang: r.lang }), signal: AbortSignal.timeout(20000) });
+    if (!resp.ok) { console.warn('[lu] pozvánka do portálu ' + resp.status); return false; }
+    await q('UPDATE inquiries SET portal_invite_at=now(), portal_link_at=now() WHERE id=$1', [r.id]);
+    return true;
+  } catch (e) { console.warn('[lu] pozvánka do portálu:', e.message); return false; }
+}
+async function portalSetupRow(t) {
+  const d = jwt.verify(String(t || ''), USER_KEY, { audience: 'lu-portal-setup', issuer: 'laundry-unlimited' });
+  const r = (await q('SELECT * FROM inquiries WHERE id=$1 AND portal_access', [d.id])).rows[0];
+  if (!r || String(r.portal_password_hash || '').slice(0, 12) !== String(d.pv || '')) throw new Error('neplatný odkaz');
+  return r;
+}
+function portalSetupPage(lang, t, err) {
+  const T2 = pinv(lang);
+  const body = `<div class="page"><div class="wrap"><span class="tag w">Laundry Unlimited</span><h2>${esc(T2.h)}</h2><p class="sub">${esc(T2.p)}</p>
+<form class="box" method="post" action="/portal/setup" style="max-width:520px">${err ? `<div class="err">${esc(err)}</div>` : ''}<input type="hidden" name="t" value="${esc(t)}">
+<label style="margin-top:0">${esc(T2.pw)} *</label><input name="password" type="password" minlength="8" maxlength="200" required autocomplete="new-password" autofocus>
+<label>${esc(T2.pw2)} *</label><input name="password2" type="password" minlength="8" maxlength="200" required autocomplete="new-password">
+<div style="margin-top:22px"><button class="btn o" type="submit"><span>${esc(T2.save)}${CHEV}</span></button></div></form></div></div>`;
+  return page({ lang: lang === 'cs' ? 'cs' : 'en', title: T2.h + ' — Laundry Unlimited', body, canonicalPath: '/portal/setup', noindex: true });
+}
+app.get('/portal/setup', async (req, res) => {
+  res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex');
+  try { const r = await portalSetupRow(req.query.t); res.send(portalSetupPage(r.lang, String(req.query.t))); }
+  catch (e) { const l = loginLang(req); res.status(401).send(loginPage(l, '', pinv(l).bad)); }
+});
+app.post('/portal/setup', form, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const t = String(req.body.t || '');
+  try {
+    const r = await portalSetupRow(t); const T2 = pinv(r.lang);
+    const pw = String(req.body.password || '');
+    if (pw.length < 8) return res.status(400).send(portalSetupPage(r.lang, t, T2.short));
+    if (pw !== String(req.body.password2 || '')) return res.status(400).send(portalSetupPage(r.lang, t, T2.diff));
+    await q('UPDATE inquiries SET portal_password_hash=$2, portal_login_at=now() WHERE id=$1', [r.id, hashPw(pw)]);
+    portalSession(res, r.id);
+    res.redirect(302, '/portal');
+  } catch (e) { const l = loginLang(req); res.status(401).send(loginPage(l, '', pinv(l).bad)); }
+});
 // V partnerském portálu se Finanční report a Proč Laundry Unlimited nezobrazují (zůstávají jen v administraci)
 const PORTAL_HIDDEN = ['report', 'proc'];
 const portalSek = (u) => (u && u.portal_sections || []).filter((k) => SEKCE.some((x) => x.k === k) && !PORTAL_HIDDEN.includes(k));
@@ -1084,7 +1148,7 @@ try{await rrLoad();var j=await (await fetch('/admin/api/replay/'+b.dataset.pv,{c
 document.addEventListener('click',async e=>{const pl=e.target.closest('.plink');if(pl){const box=pl.closest('.act'),m=box.querySelector('.msg');if(!confirm('Poslat partnerovi e-mail s přihlašovacím odkazem do portálu? (Nejdřív ulož změny.)'))return;pl.disabled=true;const j=await call('/admin/api/inquiry/'+pl.dataset.id+'/portal-link',{});pl.disabled=false;m.textContent=j.ok?'Odkaz odeslán ✓':(j.error||'Chyba');return}
 const b=e.target.closest('.save,.del');if(!b)return;const id=b.dataset.id,box=b.closest('.act'),m=box.querySelector('.msg');
 if(b.classList.contains('del')){if(!confirm('Opravdu smazat tuto poptávku? Nelze vrátit.'))return;const j=await call('/admin/api/inquiry/'+id+'/delete',{});if(j.ok)location.reload();else m.textContent=j.error||'Chyba';return}
-const pb=box.querySelector('.portal');const rg=function(c){var x=box.querySelector('.'+c);return x?x.value:undefined};const j=await call('/admin/api/inquiry/'+id,{status:box.querySelector('.st').value,note:box.querySelector('.note').value,country:rg('rg-country'),city:rg('rg-city'),company:rg('rg-company'),followup_at:rg('rg-fu'),followup_note:rg('rg-fun'),portal_access:!!(pb&&pb.querySelector('.pacc').checked),portal_sections:pb?[].map.call(pb.querySelectorAll('.psec:checked'),function(x){return x.value}):undefined});m.textContent=j.ok?'Uloženo ✓':(j.error||'Chyba');if(j.ok)setTimeout(()=>location.reload(),500)});
+const pb=box.querySelector('.portal');const rg=function(c){var x=box.querySelector('.'+c);return x?x.value:undefined};const j=await call('/admin/api/inquiry/'+id,{status:box.querySelector('.st').value,note:box.querySelector('.note').value,country:rg('rg-country'),city:rg('rg-city'),company:rg('rg-company'),followup_at:rg('rg-fu'),followup_note:rg('rg-fun'),portal_access:!!(pb&&pb.querySelector('.pacc').checked),portal_sections:pb?[].map.call(pb.querySelectorAll('.psec:checked'),function(x){return x.value}):undefined});m.textContent=j.ok?(j.invite==='sent'?'Uloženo ✓ · pozvánka s nastavením hesla odeslána na '+(j.email||''):j.invite==='failed'?'Uloženo ✓ · ale pozvánku se NEPODAŘILO odeslat — zkus „Poslat přihlašovací odkaz“':'Uloženo ✓'):(j.error||'Chyba');if(j.ok)setTimeout(()=>location.reload(),j.invite?2500:500)});
 </script></body></html>`);
 });
 // Ruční založení leadu (vlastní akvizice / doplnění z kampaně)
@@ -1131,6 +1195,12 @@ app.post('/admin/api/inquiry/:id(\\d+)', requireAdmin, express.json({ limit: '20
   if (b.portal_access !== undefined) {
     const sek = Array.isArray(b.portal_sections) ? b.portal_sections.filter((k) => SEKCE.some((x) => x.k === k)) : [];
     await q('UPDATE inquiries SET portal_access=$2, portal_sections=$3::jsonb WHERE id=$1', [id, !!b.portal_access, JSON.stringify(sek)]);
+    // Přístup právě zapnut → automaticky pozvánka e-mailem (nastavení hesla + odkaz na přihlašovací stránku)
+    if (b.portal_access && before && !before.portal_access) {
+      const r = (await q('SELECT * FROM inquiries WHERE id=$1', [id])).rows[0];
+      const sent = r && r.email ? await sendPortalInvite(r) : false;
+      return res.json({ ok: true, invite: sent ? 'sent' : 'failed', email: r && r.email });
+    }
   }
   res.json({ ok: true });
 });
@@ -1802,8 +1872,8 @@ app.post('/admin/api/inquiry/:id(\\d+)/portal-link', requireAdmin, express.json(
   if (!r) return res.status(404).json({ ok: false, error: 'Lead nenalezen' });
   if (!r.portal_access) return res.status(400).json({ ok: false, error: 'Lead nemá zaškrtnutý přístup do portálu (ulož změny).' });
   res.locals.audit = { label: r.name, summary: 'Odkaz do portálu pro ' + r.name + ' (' + r.email + ')' };
-  const ok = await sendPortalLink(r);
-  res.status(ok ? 200 : 502).json(ok ? { ok: true } : { ok: false, error: 'E-mail se nepodařilo odeslat' });
+  const ok = r.portal_password_hash ? await sendPortalLink(r) : await sendPortalInvite(r);
+  res.status(ok ? 200 : 502).json(ok ? { ok: true, kind: r.portal_password_hash ? 'link' : 'invite' } : { ok: false, error: 'E-mail se nepodařilo odeslat' });
 });
 // Chování leadu na webu: souhrn + časová osa (z lu_events)
 app.get('/admin/api/inquiry/:id(\\d+)/activity', requireAdmin, async (req, res) => {
