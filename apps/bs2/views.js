@@ -435,7 +435,7 @@ const userNav = (s) => {
 // proto se přihlašovací stránka otevírá v novém okně.
 const OLD_BS_URL = 'https://partner.bestseries.cz/cs/';
 function supporterOldSystem(s) {
-  return layout({ title: 'BS – starý systém', user: s.nick, nav: userNav(s), active: 'oldbs', body: `
+  return layout({ title: 'BS – starý systém', user: s.nick, nav: userNav(s), active: 'oldbs', fx: true, body: `
   <style>.ob{max-width:720px}.ob .card{padding:26px}.ob h1{margin:0 0 6px}.ob p{color:var(--text2);line-height:1.55;margin:0 0 14px}.ob .btn{display:inline-flex;align-items:center;gap:8px;font-size:16px;padding:14px 22px}.ob .url{font-size:13px;color:var(--text3);margin-top:10px}</style>
   <div class="ob"><div class="card">
     <div class="eyebrow"><i></i>Best Series · původní partnerská sekce</div>
