@@ -238,30 +238,45 @@ function renderEmailHtml({ title, body, link, linkLabel = 'Otevřít v HolyOS', 
   // ── Prádlomaty brand (modrá grafika jako stránka specialisty / leták) ─────
   // ── Laundry Unlimited (administrace, partnerský portál): vlastní značka, bez patičky HolyOS ──
   if (brand === 'laundry-unlimited') {
+    // Vzhled podle webu laundry-unlimited.com (tmavé pozadí, azurová). Kompatibilní s Outlookem:
+    // barvy přes bgcolor (Outlook ignoruje gradienty), tlačítko = buňka tabulky (ne padding na <a>), bez vypsané dlouhé URL.
     const lPath = noLink ? '' : (link && link.startsWith('http') ? link : '');
-    const lBody = body ? escapeHtml(body).replace(/\n/g, '<br>') : '';
+    const lBody = body ? escapeHtml(body)
+      .replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, '<a href="$1" style="color:#22d3ee;text-decoration:underline;">$1</a>')
+      .replace(/\n/g, '<br>') : '';
+    const F = "font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;";
     return `<!DOCTYPE html>
-<html lang="cs"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>
-<body style="margin:0;padding:0;background:#eef3f9;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0b1b33;">
+<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="dark light"><meta name="supported-color-schemes" content="dark light"></head>
+<body style="margin:0;padding:0;background:#04080f;${F}color:#e6edf7;">
   ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}${"&zwnj;&nbsp;".repeat(70)}</div>` : ''}
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef3f9;padding:32px 0;">
-    <tr><td align="center">
-      <table width="560" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid #d6e2f1;border-radius:18px;overflow:hidden;">
-        <tr><td style="padding:26px 34px;background:linear-gradient(135deg,#050a14,#0b2a52);">
-          <div style="font-size:22px;font-weight:800;letter-spacing:.14em;color:#ffffff;">LAUNDRY <span style="color:#22e6ff;">UNLIMITED</span></div>
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#04080f" style="background:#04080f;">
+    <tr><td align="center" style="padding:34px 14px;">
+      <table width="580" cellpadding="0" cellspacing="0" border="0" bgcolor="#0b1424" style="max-width:580px;width:100%;background:#0b1424;border:1px solid #1f3150;border-radius:20px;">
+        <tr><td style="padding:28px 36px 22px;border-bottom:1px solid #1f3150;">
+          <table cellpadding="0" cellspacing="0" border="0"><tr>
+            <td width="34" height="34" align="center" valign="middle" style="width:34px;height:34px;border:3px solid #22d3ee;border-radius:50%;font-size:0;line-height:0;">&nbsp;</td>
+            <td style="padding-left:14px;${F}">
+              <div style="font-size:22px;font-weight:300;letter-spacing:.22em;color:#ffffff;line-height:1;">LAUNDRY</div>
+              <div style="font-size:9px;font-weight:600;letter-spacing:.62em;color:#8fa3c2;line-height:1;margin-top:5px;">UNLIMITED</div>
+            </td>
+          </tr></table>
         </td></tr>
-        <tr><td style="padding:30px 34px 8px;">
-          <div style="font-size:22px;font-weight:700;color:#0b1b33;line-height:1.3;">${escapeHtml(title || '')}</div>
+        <tr><td style="padding:30px 36px 6px;${F}">
+          <div style="font-size:24px;font-weight:300;color:#ffffff;line-height:1.3;">${escapeHtml(title || '')}</div>
         </td></tr>
-        <tr><td style="padding:14px 34px 4px;">
-          ${lBody ? `<div style="font-size:15px;line-height:1.7;color:#33496a;">${lBody}</div>` : ''}
+        <tr><td style="padding:14px 36px 6px;${F}">
+          ${lBody ? `<div style="font-size:15px;line-height:1.7;color:#c3cfe3;">${lBody}</div>` : ''}
           ${lPath ? `
-            <div style="margin:26px 0 8px;">
-              <a href="${escapeHtml(lPath)}" style="display:inline-block;padding:14px 28px;background:#1e7cff;color:#ffffff;text-decoration:none;border-radius:10px;font-size:15px;font-weight:700;">${escapeHtml(linkLabel || 'Otevřít')}</a>
-            </div>
-            <div style="font-size:12px;color:#6b7d99;margin-top:14px;word-break:break-all;">${escapeHtml(lPath)}</div>` : ''}
+            <table cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 10px;"><tr>
+              <td align="center" bgcolor="#22d3ee" style="background:#22d3ee;border-radius:999px;padding:15px 34px;">
+                <a href="${escapeHtml(lPath)}" target="_blank" style="${F}font-size:16px;font-weight:700;color:#04121f;text-decoration:none;display:inline-block;">${escapeHtml(linkLabel || 'Otevřít')} &rarr;</a>
+              </td>
+            </tr></table>` : ''}
         </td></tr>
-        <tr><td style="height:24px;line-height:24px;font-size:0;">&nbsp;</td></tr>
+        <tr><td style="padding:26px 36px 28px;${F}">
+          <div style="height:1px;line-height:1px;font-size:0;background:#1f3150;">&nbsp;</div>
+          <div style="font-size:12px;color:#6f84a6;margin-top:16px;line-height:1.6;"><b style="color:#c3cfe3;">Laundry Unlimited</b> &middot; <a href="https://laundry-unlimited.com" style="color:#22d3ee;text-decoration:none;">laundry-unlimited.com</a></div>
+        </td></tr>
       </table>
     </td></tr>
   </table>
