@@ -716,13 +716,14 @@ const UICO = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   uzivatele: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M16 11h6"/>',
   holyos: '<path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>',
+  mp: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/>',
   ukoly: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
 };
 const uico = (k) => `<span class="uic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#lugr)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${UICO[k] || ''}</svg></span>`;
 function topBar(o) {
   const en = o.lang && o.lang !== 'cs';
   const tabs = o.mode === 'admin'
-    ? [{ k: 'ukoly', href: '/admin/tasks', t: 'Tasky' }, { k: 'leady', href: '/admin', t: 'Leady' }].concat(SEKCE.map((x) => ({ k: x.k, href: '/admin/m/' + x.k, t: x.cs })), [{ k: 'model', href: '/admin/model', t: 'Modelace business modelu' }, { k: 'split', href: '/admin/finance', t: 'Rozdělení financí' }])
+    ? [{ k: 'ukoly', href: '/admin/tasks', t: 'Tasky' }, { k: 'leady', href: '/admin', t: 'Leady' }].concat(SEKCE.map((x) => ({ k: x.k, href: '/admin/m/' + x.k, t: x.cs })), [{ k: 'model', href: '/admin/model', t: 'Modelace business modelu' }, { k: 'split', href: '/admin/finance', t: 'Rozdělení financí' }, { k: 'mp', href: '/admin/marketplace', t: 'Marketplace lokalit' }])
     : SEKCE.filter((x) => (o.sekce || []).includes(x.k)).map((x) => ({ k: x.k, href: '/portal/m/' + x.k, t: en ? x.en : x.cs }));
   const rt = o.mode === 'admin'
     ? `<a href="/portal" class="rtl">${uico('report')}<span>Uživatelské prostředí</span></a><a href="/portal/logout" class="rtl"><span>Odhlásit</span></a>`
@@ -1461,6 +1462,61 @@ app.post('/admin/api/tasks/:id(\\d+)/files/:fid(\\d+)/delete', requireAdmin, exp
     res.locals.audit = { id: f.tid, label: '#' + f.tid + ' ' + f.title, summary: 'Smazána příloha „' + f.name + '“' };
     res.json({ ok: true });
   } catch (e) { res.json({ ok: false, error: 'Smazání se nepovedlo' }); }
+});
+// ── Marketplace lokalit (připravená místa z HolyOS Lokality → Marketplace) — pohled týmu v designu LU ──
+async function luHos(path) {
+  const t = jwt.sign({ aud: 'holyos-api', iss: 'laundry-unlimited' }, LU_SECRET, { expiresIn: '1m' });
+  return fetch(HOLYOS_URL + '/api/auth' + path, { headers: { Authorization: 'Bearer ' + t }, signal: AbortSignal.timeout(30000) });
+}
+app.get('/admin/marketplace/foto/:sid(\\d+)', requireAdmin, async (req, res) => {
+  try {
+    const r = await luHos('/lu/marketplace/photo/' + req.params.sid + (/^\d+$/.test(String(req.query.p || '')) ? '?p=' + req.query.p : ''));
+    if (!r.ok) return res.status(404).end();
+    res.set('Content-Type', r.headers.get('content-type') || 'image/jpeg').set('Cache-Control', 'private, max-age=3600').send(Buffer.from(await r.arrayBuffer()));
+  } catch (e) { res.status(502).end(); }
+});
+app.get('/admin/marketplace', requireAdmin, async (req, res) => {
+  let items = [], err = '';
+  try { if (!LU_SECRET) throw new Error('chybí LU_SSO_SECRET'); const r = await luHos('/lu/marketplace'); const j = await r.json(); if (r.ok && Array.isArray(j.items)) items = j.items; else err = j.error || ('HolyOS ' + r.status); } catch (e) { err = e.message; }
+  const cz = (n) => Number(n).toLocaleString('cs-CZ', { maximumFractionDigits: 0 });
+  const imgs = (s) => { const sid = String(s.code || '').replace(/^L/i, ''); return Array.isArray(s.photos) && s.photos.length ? s.photos.map((id) => '/admin/marketplace/foto/' + sid + '?p=' + id) : (s.image_url ? [s.image_url] : (s.photo ? ['/admin/marketplace/foto/' + sid] : [])); };
+  const mapUrl = (s) => s.address ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.address) : (s.lat != null && s.lon != null ? 'https://www.google.com/maps?q=' + s.lat + ',' + s.lon : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([s.city, s.country].filter(Boolean).join(', ')));
+  const kv = (l, v) => `<div class="mk"><span>${l}</span><b>${v == null || v === '' ? '<i>neuvedeno</i>' : v}</b></div>`;
+  const st = (s) => s.sold ? 'sold' : s.reserved ? 'res' : 'free';
+  const stL = { free: 'Volné', res: 'Rezervováno', sold: 'Prodáno' };
+  const card = (s) => { const im = imgs(s); const k = st(s); let due = '';
+    if (s.occupy_until) { const d = new Date(s.occupy_until + 'T23:59:59'), dny = Math.ceil((d - Date.now()) / 86400e3); due = `<div class="due${dny < 30 ? ' hot' : ''}">⏳ Nutno obsadit do ${d.toLocaleDateString('cs-CZ')}<small>${dny >= 0 ? 'zbývá ' + dny + ' dní' : 'termín uplynul'}</small></div>`; }
+    return `<div class="mc ${k}" data-st="${k}" data-q="${esc([s.name, s.city, s.country, s.address].filter(Boolean).join(' ').toLowerCase())}">
+    <div class="mi"${im.length ? ` data-imgs="${esc(JSON.stringify(im))}" data-i="0"` : ''}>${im.length ? `<img src="${esc(im[0])}" alt="" loading="lazy" style="object-fit:${s.photo_fit === 'contain' ? 'contain' : 'cover'};object-position:${Number(s.photo_fx) || 50}% ${Number(s.photo_fy) || 50}%">` : '<div class="noimg">bez fotky</div>'}
+      <span class="ms ${k}">${stL[k]}</span>${im.length > 1 ? `<button type="button" class="nav p">‹</button><button type="button" class="nav n">›</button><span class="cnt">1 / ${im.length}</span>` : ''}</div>
+    <div class="mb"><h3>${esc(s.name || 'Lokalita')}</h3>
+      <a class="addr" href="${esc(mapUrl(s))}" target="_blank" rel="noopener">📍 ${esc(s.address || [s.city, s.country].filter(Boolean).join(', ') || '—')} ↗</a>
+      ${s.highlight ? `<p class="hl">${esc(s.highlight)}</p>` : ''}
+      ${s.description ? `<p class="ds">${esc(s.description)}</p>` : ''}${due}
+      ${kv('Nájem / měsíc', s.rent_monthly != null ? cz(s.rent_monthly) + ' ' + (s.rent_currency === 'EUR' ? '€' : 'Kč') + ' <small>' + (s.rent_vat === 's' ? 's DPH' : s.rent_vat === 'neplatce' ? '(neplátce DPH)' : 'bez DPH') + '</small>' : null)}
+      ${kv('Energie', s.energy ? esc(s.energy) : null)}${kv('Cena přípojek', s.connections_price ? esc(s.connections_price) : null)}${s.area_m2 != null ? kv('Plocha', esc(s.area_m2) + ' m²') : ''}${s.price_note ? kv('Poznámka k ceně', esc(s.price_note)) : ''}
+      <div class="code">Kód ${esc(s.code || '')}</div></div></div>`; };
+  const n = { free: 0, res: 0, sold: 0 }; items.forEach((s) => { n[st(s)]++; });
+  res.set('Cache-Control', 'no-store').send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Marketplace lokalit — Laundry Unlimited</title>
+<style>${ADMIN_CSS}${BAR_CSS}
+.mph h1{font-size:30px;font-weight:300;margin:0 0 6px}.mph h1 b{font-weight:700;background:linear-gradient(90deg,var(--cy),var(--bl));-webkit-background-clip:text;background-clip:text;color:transparent}.mph p{color:var(--mut);margin:0 0 18px;max-width:820px}
+.mpt{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}.mpt input{max-width:320px}.mpt button{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer}.mpt button.on{border-color:var(--cy);background:rgba(0,229,255,.1)}.mpt i{width:8px;height:8px;border-radius:50%;display:inline-block}.mpt .cn{color:var(--mut);font-size:13px}
+.mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
+.mc{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;display:flex;flex-direction:column}.mc.sold{opacity:.6}
+.mi{position:relative;height:210px;background:linear-gradient(135deg,rgba(0,229,255,.08),rgba(30,124,255,.1))}.mi img{width:100%;height:100%;display:block}.mc.sold .mi img{filter:grayscale(1) brightness(.6)}.noimg{display:grid;place-items:center;height:100%;color:var(--mut)}
+.ms{position:absolute;top:12px;left:12px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:999px}.ms.free{background:#22c55e;color:#04130a}.ms.res{background:#f59e0b;color:#1a1200}.ms.sold{background:#dc2626;color:#fff}
+.nav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:0;background:rgba(5,10,20,.65);color:#fff;font-size:20px;cursor:pointer}.nav.p{left:10px}.nav.n{right:10px}.cnt{position:absolute;right:12px;bottom:10px;font-size:12px;font-weight:700;background:rgba(5,10,20,.7);padding:2px 9px;border-radius:999px}
+.mb{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}.mb h3{margin:0;font-size:18px}.addr{font-size:13px;text-decoration:none}.hl{color:var(--cy);font-weight:700;margin:4px 0 0}.ds{color:var(--mut);font-size:14px;white-space:pre-line;margin:2px 0}
+.due{margin:6px 0;padding:10px 12px;border-radius:12px;border:1px solid rgba(245,158,11,.5);background:rgba(245,158,11,.08);color:#fbbf24;font-weight:700}.due small{display:block;font-weight:500;color:#d9b36a}.due.hot{border-color:#ef4444;color:#f87171;background:rgba(239,68,68,.08)}
+.mk{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:6px 0;border-top:1px solid var(--line)}.mk span{color:var(--mut)}.mk b{text-align:right;font-weight:700}.mk b i{color:#5f7392;font-weight:500;font-style:normal}.mk small{color:var(--mut);font-weight:500}
+.code{margin-top:auto;padding-top:8px;font-size:12px;color:#5f7392}</style></head><body>${topBar({ mode: 'admin', active: 'mp' })}
+<div class="adm"><div class="mph"><h1>Připravená <b>místa pro prádlomat</b></h1><p>Předjednané lokality z HolyOS (Lokality → Marketplace). Interní pohled týmu — vidíte přesné adresy, fotky i podmínky.</p></div>
+${err ? `<div class="mph"><p style="color:#f87171">Marketplace se nepodařilo načíst: ${esc(err)}</p></div>` : ''}
+<div class="mpt"><input id="mq" placeholder="Hledat město nebo oblast…"><button type="button" data-f="free" class="on"><i style="background:#22c55e"></i>Volné ${n.free}</button><button type="button" data-f="res"><i style="background:#f59e0b"></i>Rezervováno ${n.res}</button><button type="button" data-f="sold"><i style="background:#dc2626"></i>Prodáno ${n.sold}</button><button type="button" data-f="all">Vše ${items.length}</button><span class="cn" id="mcn"></span></div>
+<div class="mg" id="mg">${items.map(card).join('') || '<p class="mut">Zatím žádné zveřejněné lokality.</p>'}</div></div>
+<script>(function(){var F='free',q=document.getElementById('mq');function ap(){var t=(q.value||'').toLowerCase(),c=0;document.querySelectorAll('.mc').forEach(function(m){var ok=(F==='all'||m.dataset.st===F)&&(!t||m.dataset.q.indexOf(t)>-1);m.style.display=ok?'':'none';if(ok)c++});document.getElementById('mcn').textContent=c+' zobrazeno'}
+q.addEventListener('input',ap);document.querySelectorAll('.mpt button').forEach(function(b){b.addEventListener('click',function(){F=b.dataset.f;document.querySelectorAll('.mpt button').forEach(function(x){x.classList.toggle('on',x===b)});ap()})});
+document.addEventListener('click',function(e){var b=e.target.closest('.nav');if(!b)return;var w=b.closest('.mi'),L=JSON.parse(w.dataset.imgs),i=(+w.dataset.i+(b.classList.contains('n')?1:-1)+L.length)%L.length;w.dataset.i=i;w.querySelector('img').src=L[i];w.querySelector('.cnt').textContent=(i+1)+' / '+L.length});ap()})();</script></body></html>`);
 });
 app.get('/admin/tasks', requireAdmin, (req, res) => {
   res.set('Cache-Control', 'no-store').send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Tasky — Laundry Unlimited</title>

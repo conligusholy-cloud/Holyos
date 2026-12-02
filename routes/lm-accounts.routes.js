@@ -184,10 +184,14 @@ router.post('/:id(\\d+)/plan', async (req, res, next) => {
 // GET /marketplace — zveřejněné lokality pro Marketplace (zdroj: HolyOS Lokality → záložka Marketplace).
 // Jen veřejná pole; poloha zaokrouhlená (~1 km), bez adresy a vlastníka.
 router.get('/marketplace', async (req, res, next) => {
-  try {
+  try { res.json({ ok: true, items: await marketplaceItems() }); } catch (err) { next(err); }
+});
+// Sdílené i pro Laundry Unlimited (administrace → Marketplace)
+async function marketplaceItems() {
+  {
     const all = await jsonSetting('site_marketplace');
     const ids = Object.keys(all).filter((k) => all[k] && all[k].published).map(Number);
-    if (!ids.length) return res.json({ ok: true, items: [] });
+    if (!ids.length) return [];
     const sites = await prisma.site.findMany({ where: { id: { in: ids } }, select: { id: true, address: true, zip: true, city: true, country: true, latitude: true, longitude: true, area_m2: true, rent_monthly: true, rent_currency: true } });
     const by = new Map(sites.map((x) => [x.id, x]));
     // Lokality, kde správce galerii ještě nenastavil (stará data), ukážou všechny fotky lokality
@@ -203,9 +207,9 @@ router.get('/marketplace', async (req, res, next) => {
         image_url: m.image_url || null, photo: !!m.photo_id, photo_fx: m.photo_fx != null ? m.photo_fx : 50, photo_fy: m.photo_fy != null ? m.photo_fy : 50, photo_fit: m.photo_fit === 'contain' ? 'contain' : 'cover',
         photos: [m.photo_id].concat(Array.isArray(m.gallery) ? m.gallery : (vsechnyFotky.get(id) || [])).map(Number).filter((v, i, a) => v > 0 && a.indexOf(v) === i), reserved: !!m.reserved, sold: !!m.sold, updated_at: m.updated_at || null };
     }).sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
-    res.json({ ok: true, items });
-  } catch (err) { next(err); }
-});
+    return items;
+  }
+}
 // Evidence rezervací / závazných zájmů o lokality (AppSetting lm_marketplace_requests, pole)
 const REQ_KEY = 'lm_marketplace_requests';
 const REQ_STATUSES = ['new', 'contacted', 'negotiating', 'won', 'lost'];
@@ -340,7 +344,8 @@ router.get('/marketplace-public/photo/:ref([a-f0-9]{14})', async (req, res, next
   } catch (err) { next(err); }
 });
 // GET /marketplace/photo/:siteId — vybraná fotka lokality pro Marketplace (Laundromats ji proxuje přihlášeným)
-router.get('/marketplace/photo/:sid(\\d+)', async (req, res, next) => {
+router.get('/marketplace/photo/:sid(\\d+)', (req, res, next) => sendMarketplacePhoto(req, res, next));
+async function sendMarketplacePhoto(req, res, next) {
   try {
     const sid = parseInt(req.params.sid, 10), m = (await jsonSetting('site_marketplace'))[sid];
     if (!m || !m.published) return res.status(404).end();
@@ -357,7 +362,7 @@ router.get('/marketplace/photo/:sid(\\d+)', async (req, res, next) => {
     res.set('Cache-Control', 'private, max-age=3600'); if (ph.mime_type) res.type(ph.mime_type);
     res.sendFile(file);
   } catch (err) { next(err); }
-});
+}
 // POST /:id/access {page, on|null} — přístup k nástroji (null = podle role). Projeví se do 5 minut.
 async function setAccess(id, page, on) {
   const all = await jsonSetting(ACCESS_KEY); const cur = Object.assign({}, all[id] || {});
@@ -530,3 +535,6 @@ module.exports.ensureAccountForLead = async function ensureAccountForLead(lead) 
   // Co po zákazníkovi bude aktivační stránka chtít — ať to obchodník ví dopředu.
   return { ok: true, created, needsPassword, token, account_id: acc.id, plan: acc.plan, needs_email: !acc.email, needs_phone: !acc.phone };
 };
+
+module.exports.marketplaceItems = marketplaceItems;
+module.exports.sendMarketplacePhoto = sendMarketplacePhoto;

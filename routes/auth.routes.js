@@ -1440,6 +1440,14 @@ function lmApiAuth(req, res) {
   try { jwt.verify(m[1], secret, { audience: 'holyos-api', issuer: 'laundromats' }); return true; } catch (e) { res.status(401).json({ error: 'Neplatný token' }); return false; }
 }
 // Účty registrovaných uživatelů laundromats.eu (servisní JWT z Laundromats)
+// Laundry Unlimited → Marketplace lokalit (administrace LU). Servisní JWT podepsaný LU_SSO_SECRET.
+function luSvc(req, res, next) {
+  const secret = process.env.LU_SSO_SECRET; const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
+  if (!secret || !m) return res.status(401).json({ error: 'Neautorizováno' });
+  try { jwt.verify(m[1], secret, { audience: 'holyos-api', issuer: 'laundry-unlimited' }); return next(); } catch (e) { return res.status(401).json({ error: 'Neplatný token' }); }
+}
+router.get('/lu/marketplace', luSvc, async (req, res, next) => { try { res.json({ ok: true, items: await require('./lm-accounts.routes').marketplaceItems() }); } catch (e) { next(e); } });
+router.get('/lu/marketplace/photo/:sid(\\d+)', luSvc, (req, res, next) => require('./lm-accounts.routes').sendMarketplacePhoto(req, res, next));
 router.use('/lm/accounts', require('./lm-accounts.routes'));
 // Videohovory z laundromats.eu/videocall (upozornění Jan + Tomáš, TURN servery)
 router.use('/lm/vc', require('./lm-videocall.routes'));
