@@ -217,6 +217,22 @@ h2{font-size:clamp(30px,4vw,50px);line-height:1.04;font-weight:900;text-transfor
 .sw2{width:46px;height:46px;border-radius:10px;border:2px solid #fff;box-shadow:0 0 0 1px var(--lw);cursor:pointer;transition:.15s;position:relative;padding:0}
 .sw2:hover{transform:translateY(-2px)}
 .sw2.on{box-shadow:0 0 0 3px var(--ink)}
+.road{list-style:none;position:relative;margin:4px 0 0;padding:0}
+.road:before{content:"";position:absolute;left:62px;top:8px;bottom:8px;width:2px;background:var(--ln)}
+.road .fill{position:absolute;left:62px;top:8px;width:2px;height:0;background:linear-gradient(#2f6df6,#6fa0ff);transition:height 2.4s cubic-bezier(.4,0,.3,1)}
+.road li{position:relative;display:flex;gap:34px;padding:0 0 26px;opacity:.3;transition:opacity .7s}
+.road li.on{opacity:1}
+.road li:before{content:"";position:absolute;left:56px;top:4px;width:14px;height:14px;border-radius:50%;background:var(--k);border:2px solid #3a4552;transition:.5s;z-index:1}
+.road li.on:before{background:#2f6df6;border-color:#6fa0ff;box-shadow:0 0 0 5px rgba(47,109,246,.25)}
+.road .y{flex:none;width:46px;text-align:right;font-weight:800;font-size:15px;color:#9fb0c3;letter-spacing:.02em}
+.road li.on .y{color:#fff}
+.road b{display:block;color:#fff;font-size:16px;line-height:1.3}
+.road p{color:#a7b2be;font-size:14.5px;margin-top:3px}
+.road li.goalstep{padding-bottom:0}
+.road li.goalstep:before{width:20px;height:20px;left:53px;top:2px;border-color:var(--or)}
+.road li.goalstep.on:before{animation:gpulse 2s infinite}
+.road li.goalstep .gnum{font-size:clamp(44px,5.4vw,68px);margin-top:4px}
+.road li.goalstep .y{color:#6fa0ff;font-size:17px}
 .gslide{position:relative;margin:46px 10px 52px;height:30px}
 .gtrack{position:absolute;left:0;right:0;top:12px;height:6px;border-radius:3px;background:var(--ln)}
 .gdone{position:absolute;left:0;top:0;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#2f6df6,#6fa0ff);transition:width 1.6s cubic-bezier(.2,.8,.2,1)}
@@ -445,15 +461,15 @@ footer .logo{color:#fff;margin-bottom:14px}footer .logo img{height:auto;width:34
         <div class="gyoy"><b>+200&nbsp;%</b><span>meziroční růst výroby: prvních 10 měsíců 2026 oproti celému roku 2025</span></div>
       </div>
       <div class="gcard goal">
-        <h3>Cíl do roku 2031</h3>
-        <div class="gnum" id="gnum"><span id="gcount">0</span><em>+</em></div>
-        <p class="gcap">Prádlomatů plánujeme vyrobit po celém světě do roku 2031.</p>
-        <div class="gslide" id="gslide">
-          <div class="gtrack"><div class="gdone"></div></div>
-          <input type="range" id="grange" min="2018" max="2031" step="1" value="2018" aria-label="Rok">
-          <div class="gticks"><span class="" style="left:0.000%">2018</span><span class="" style="left:7.692%">2019</span><span class="" style="left:15.385%">2020</span><span class="" style="left:23.077%">2021</span><span class="" style="left:30.769%">2022</span><span class="" style="left:38.462%">2023</span><span class="" style="left:46.154%">2024</span><span class="" style="left:53.846%">2025</span><span class="" style="left:61.538%">2026</span><span class="" style="left:69.231%">2027</span><span class="" style="left:76.923%">2028</span><span class="" style="left:84.615%">2029</span><span class="" style="left:92.308%">2030</span><span class="t31" style="left:100.000%">2031</span></div>
-        </div>
-        <div class="ginfo" id="ginfo"></div>
+        <h3>Cesta k roku 2031</h3>
+        <ol class="road" id="road">
+          <div class="fill" id="rfill"></div>
+          <li><span class="y">2018</span><div><b>Začátek</b><p>První Prádlomaty a zkušenosti z provozu.</p></div></li>
+          <li><span class="y">2024</span><div><b>Index výroby 67 %</b><p>Výroba nabírá tempo.</p></div></li>
+          <li><span class="y">2025</span><div><b>Index výroby 150 %</b><p>Více než dvojnásobek oproti roku 2024.</p></div></li>
+          <li><span class="y">2026</span><div><b>Index výroby 450 %</b><p>Za prvních 10 měsíců, o 200 % víc než za celý rok 2025.</p></div></li>
+          <li class="goalstep"><span class="y">2031</span><div><b>Náš cíl</b><div class="gnum" id="gnum"><span id="gcount">0</span><em>+</em></div><p>Prádlomatů po celém světě.</p></div></li>
+        </ol>
       </div>
     </div>
     <p class="gnote">* Index objemu výroby, údaje společnosti. Cíl je plánovaná hodnota.</p>
@@ -654,16 +670,11 @@ function apply(){if(!src||!ax)return;var o=ctx.createImageData(src.width,src.hei
 document.querySelectorAll('.sw2').forEach(function(b){b.addEventListener('click',function(){var g=b.dataset.g,i=+b.dataset.i;document.querySelectorAll('.sw2[data-g="'+g+'"]').forEach(function(x){x.classList.remove('on');});b.classList.add('on');document.getElementById('sn-'+g).textContent=b.dataset.n;if(g==='p')P=PL[i];else B=BL[i];apply();});});})();
 (function(){var R=document.getElementById('rust');if(!R)return;var done=false;
 function cnt(el,to,suffix,dur){var t0=null;function f(t){if(!t0)t0=t;var p=Math.min(1,(t-t0)/dur);p=1-Math.pow(1-p,3);var v=Math.round(to*p);el.textContent=(suffix==='%'?v+' %':v.toLocaleString('cs-CZ').replace(/\u00a0/g,' '));if(p<1)requestAnimationFrame(f);}requestAnimationFrame(f);}
-var INFO={2018:'<b>2018</b>: začátek. Od tohoto roku sbíráme zkušenosti s Prádlomaty.',2024:'<b>2024</b>: index objemu výroby 67 %.',2025:'<b>2025</b>: index objemu výroby 150 %.',2026:'<b>2026</b>: za prvních 10 měsíců index 450 %, tedy o 200 % víc než za celý rok 2025.',2031:'<b>2031</b>: cíl vyrobit více než <b>10 000 Prádlomatů</b> po celém světě.'};
-var info=document.getElementById('ginfo'),rg=document.getElementById('grange');
-function txt(y){if(INFO[y])return INFO[y];if(y<2024)return '<b>'+y+'</b>: rozvoj výroby a sbírání zkušeností.';return '<b>'+y+'</b>: plánovaný růst výroby na cestě k cíli.';}
-function show(y){info.innerHTML=txt(y);}
-rg.addEventListener('input',function(){show(+rg.value);});
-document.querySelectorAll('.gb').forEach(function(b,i){var y=[2024,2025,2026][i];function go(){rg.value=y;show(y);}b.addEventListener('mouseenter',go);b.addEventListener('click',go);});
-show(2018);
-function slideTo(to,dur){var from=+rg.value,t0=null;function f(t){if(!t0)t0=t;var p=Math.min(1,(t-t0)/dur);p=1-Math.pow(1-p,3);var v=from+(to-from)*p;rg.value=Math.round(v);show(Math.round(v));if(p<1)requestAnimationFrame(f);}requestAnimationFrame(f);}
+function road(){var ol=document.getElementById('road'),lis=ol.querySelectorAll('li'),last=lis[lis.length-1],end=last.offsetTop+12,dur=2600;
+document.getElementById('rfill').style.height=Math.max(0,end-8)+'px';
+lis.forEach(function(li){setTimeout(function(){li.classList.add('on');if(li===last)cnt(document.getElementById('gcount'),10000,'',1800);},300+(li.offsetTop/end)*dur);});}
 function run(){if(done)return;done=true;document.querySelectorAll('.gb').forEach(function(b,i){setTimeout(function(){b.querySelector('i').style.height=b.dataset.h+'%';cnt(b.querySelector('b'),+b.dataset.v,'%',1200);},i*250);});
-cnt(document.getElementById('gcount'),10000,'',2200);document.querySelector('.gdone').style.width=(8/13*100)+'%';setTimeout(function(){slideTo(2026,1800);},400);}
+road();}
 if('IntersectionObserver'in window){var io=new IntersectionObserver(function(e){if(e[0].isIntersecting){io.disconnect();run();}},{threshold:.25});io.observe(R);}else run();})();
 document.querySelectorAll('.sw').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.sw').forEach(function(x){x.classList.remove('on');});b.classList.add('on');document.getElementById('bimg').style.filter='hue-rotate('+b.dataset.rot+'deg)';document.getElementById('swn').textContent=b.dataset.n;});});
 document.querySelectorAll('[data-model]').forEach(function(a){a.addEventListener('click',function(){document.getElementById('k').value=a.dataset.model;});});
