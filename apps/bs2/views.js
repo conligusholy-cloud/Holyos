@@ -416,7 +416,10 @@ const USER_NAV = [{ id: 'home', href: '/', label: 'Domů', icon: 'home' }, { id:
 const vyberyVisible = (s) => !!(s && (s.vybery_tester || s.user_type === 'standard'));
 const userNav = (s) => {
   if (s && s.user_type === 'location') return [{ id: 'loc', href: '/lokalita', label: 'Moje lokality', icon: 'box' }, { id: 'anal', href: '/lokalita/analyza', label: 'Vyhledávač míst', icon: 'network' }, USER_NAV[1]];
-  const nav = [USER_NAV[0], { id: 'cmp', href: '/compounder', label: 'Compounder', icon: 'sprout' }, { id: 'products', href: '/pradlomaty', label: 'Prádlomaty', icon: 'box' }];
+  const nav = [USER_NAV[0]];
+  // Záložka se starým systémem (partner.bestseries.cz) — jen uživatelé typu Stávající
+  if (s && s.user_type === 'standard') nav.push({ id: 'oldbs', href: '/stary-system', label: 'BS – starý systém', icon: 'key' });
+  nav.push({ id: 'cmp', href: '/compounder', label: 'Compounder', icon: 'sprout' }, { id: 'products', href: '/pradlomaty', label: 'Prádlomaty', icon: 'box' });
   if (s && ['seller', 'standard'].includes(s.user_type)) nav.push({ id: 'team', href: '/team', label: 'Moje doporučení', icon: 'users' });
   if (s && ['seller', 'standard'].includes(s.user_type)) nav.push({ id: 'net', href: '/sit', label: 'Partnerská síť', icon: 'network' });
   nav.push({ id: 'mine', href: '/moje-pradlomaty', label: 'Moje svoboda', icon: 'sun', dot: !!(s && s.new_docs > 0), pay: !!(s && s.unpaid_docs > 0) }, { id: 'credit', href: '/discount-credit', label: 'Discount Credit', icon: 'bolt' });
@@ -428,6 +431,20 @@ const userNav = (s) => {
   nav.push(USER_NAV[1]);
   return nav;
 };
+// BS – starý systém: přihlášení do partner.bestseries.cz. Starý systém nedovoluje vložení do jiné stránky (iframe),
+// proto se přihlašovací stránka otevírá v novém okně.
+const OLD_BS_URL = 'https://partner.bestseries.cz/cs/';
+function supporterOldSystem(s) {
+  return layout({ title: 'BS – starý systém', user: s.nick, nav: userNav(s), active: 'oldbs', body: `
+  <style>.ob{max-width:720px}.ob .card{padding:26px}.ob h1{margin:0 0 6px}.ob p{color:var(--text2);line-height:1.55;margin:0 0 14px}.ob .btn{display:inline-flex;align-items:center;gap:8px;font-size:16px;padding:14px 22px}.ob .url{font-size:13px;color:var(--text3);margin-top:10px}</style>
+  <div class="ob"><div class="card">
+    <div class="eyebrow"><i></i>Best Series · původní partnerská sekce</div>
+    <h1>BS – starý systém</h1>
+    <p>Přihlášení do původního partnerského systému Best Series. Používáte v něm svůj dosavadní e-mail a heslo ze starého systému (nejsou stejné jako zde v Best Series 2.0).</p>
+    <a class="btn" href="${OLD_BS_URL}" target="_blank" rel="noopener">${ico('key', 18)} Přihlásit se do starého systému ↗</a>
+    <div class="url">Otevře se v novém okně: ${esc(OLD_BS_URL)}</div>
+  </div></div>` });
+}
 function supporterHome(s, offers = [], extra = {}) {
   const fullName = [s.first_name, s.last_name].filter(Boolean).join(' ');
   return layout({ title: 'Domů', user: s.nick, nav: userNav(s), active: 'home', fx: true, body: `
@@ -3089,4 +3106,4 @@ function errorPage(title, text, back = '/') {
   return layout({ title, body: `<div class="auth"><div class="card"><h2 style="margin-top:0">${esc(title)}</h2><p class="muted">${esc(text)}</p><a class="btn full" href="${back}">Pokračovat</a></div></div>` });
 }
 
-module.exports = { userNav, provizeVyplaty, splitPaid, supporterVyberyGate, adminVyberyPayouts, adminVyberyKoef, userTfaLoginPage, tfaPage, adminPartnerSupport, presenceWidget, PRESENCE_HTML, PRESENCE_CSS, PRESENCE_JS, locVopPage, locGdprPage, adminLayout, ADMIN_NAV, adminSuggestions, adminLive: (...a) => SV.adminLive(...a), adminStats: (...a) => SV.adminStats(...a), adminStatsUser: (...a) => SV.adminStatsUser(...a), consentPage, resetPage, admin2faPage, vopPage, gdprPage, supportPage, adminSupport, adminTransfers, DEFAULT_COLS, esc, layout, loginPage, activatePage, forgotPage, joinPage, supporterHome, supporterCompounder, supporterTeam, supporterNetwork, supporterMine, supporterVybery, vyberyVisible, adminVybery, supporterCredit, supporterProducts, passwordPage, aiChatPage, adminDash, adminSupporters, adminProducts, adminOrders, adminAiChat, setBuild, adminSupporterDetail, adminImport, errorPage };
+module.exports = { supporterOldSystem, userNav, provizeVyplaty, splitPaid, supporterVyberyGate, adminVyberyPayouts, adminVyberyKoef, userTfaLoginPage, tfaPage, adminPartnerSupport, presenceWidget, PRESENCE_HTML, PRESENCE_CSS, PRESENCE_JS, locVopPage, locGdprPage, adminLayout, ADMIN_NAV, adminSuggestions, adminLive: (...a) => SV.adminLive(...a), adminStats: (...a) => SV.adminStats(...a), adminStatsUser: (...a) => SV.adminStatsUser(...a), consentPage, resetPage, admin2faPage, vopPage, gdprPage, supportPage, adminSupport, adminTransfers, DEFAULT_COLS, esc, layout, loginPage, activatePage, forgotPage, joinPage, supporterHome, supporterCompounder, supporterTeam, supporterNetwork, supporterMine, supporterVybery, vyberyVisible, adminVybery, supporterCredit, supporterProducts, passwordPage, aiChatPage, adminDash, adminSupporters, adminProducts, adminOrders, adminAiChat, setBuild, adminSupporterDetail, adminImport, errorPage };

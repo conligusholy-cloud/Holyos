@@ -1729,6 +1729,11 @@ app.post('/vybery/request', wrap(requireUser), wrap(async (req, res) => {
   try { await VYR.bookOnRequest(req.user.id, ins.rows[0].id); } catch (e) { console.warn('[bs2] vyrovnávací účet při žádosti:', e.message); }
   res.redirect('/vybery?msg=' + encodeURIComponent('Žádost o výběr byla odeslána. Variabilní symbol platby: ' + vs));
 }));
+// BS – starý systém (jen uživatelé typu Stávající)
+app.get('/stary-system', wrap(requireUser), wrap(async (req, res) => {
+  if (req.user.user_type !== 'standard') return res.status(404).send(V.errorPage('Stránka nenalezena', 'Tato stránka neexistuje.', '/'));
+  res.send(V.supporterOldSystem(req.user));
+}));
 app.get('/discount-credit', wrap(requireUser), wrap(async (req, res) => {
   const rows = (await q('SELECT * FROM credits WHERE supporter_id=$1 ORDER BY created_at DESC, id DESC LIMIT 500', [req.user.id])).rows;
   let sellable = [];
