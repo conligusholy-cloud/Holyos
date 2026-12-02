@@ -901,16 +901,17 @@ const PT = {
 const ptx = (lang) => PT[lang === 'cs' ? 'cs' : 'en'];
 async function sendPortalLink(r) {
   try {
-    if (!LU_SECRET || !USER_KEY) return false;
+    luMailErr = '';
+    if (!LU_SECRET || !USER_KEY) { luMailErr = 'Na serveru Laundry Unlimited chybí LU_SSO_SECRET'; return false; }
     const t = jwt.sign({ id: r.id, aud: 'lu-portal-link', iss: 'laundry-unlimited' }, USER_KEY, { expiresIn: '24h' });
     const T2 = ptx(r.lang), link = PUBLIC_URL + '/portal/auth?t=' + encodeURIComponent(t);
     const svc = jwt.sign({ aud: 'holyos-api', iss: 'laundry-unlimited' }, LU_SECRET, { expiresIn: '1m' });
     const resp = await fetch(HOLYOS_URL + '/api/auth/lu/mail', { method: 'POST', headers: { Authorization: 'Bearer ' + svc, 'Content-Type': 'application/json' },
       body: JSON.stringify({ to: r.email, subject: T2.subj, body: T2.body(r.name), link, linkLabel: T2.btn, lang: r.lang }), signal: AbortSignal.timeout(20000) });
-    if (!resp.ok) { console.warn('[lu] portál mail ' + resp.status); return false; }
+    if (!resp.ok) { let d = ''; try { d = (await resp.json()).error || ''; } catch (e) { /* bez těla */ } luMailErr = 'HolyOS ' + resp.status + (d ? ': ' + d : ''); console.warn('[lu] portál mail ' + luMailErr); return false; }
     await q('UPDATE inquiries SET portal_link_at=now() WHERE id=$1', [r.id]);
     return true;
-  } catch (e) { console.warn('[lu] portál mail:', e.message); return false; }
+  } catch (e) { luMailErr = e.message; console.warn('[lu] portál mail:', e.message); return false; }
 }
 function portalSession(res, id) {
   const ses = jwt.sign({ id, aud: 'lu-portal', iss: 'laundry-unlimited' }, USER_KEY, { expiresIn: '30d' });
@@ -924,17 +925,18 @@ const PINV = {
 const pinv = (lang) => PINV[lang === 'cs' ? 'cs' : 'en'];
 async function sendPortalInvite(r) {
   try {
-    if (!LU_SECRET || !USER_KEY) return false;
+    luMailErr = '';
+    if (!LU_SECRET || !USER_KEY) { luMailErr = 'Na serveru Laundry Unlimited chybí LU_SSO_SECRET'; return false; }
     const t = jwt.sign({ id: r.id, pv: String(r.portal_password_hash || '').slice(0, 12), aud: 'lu-portal-setup', iss: 'laundry-unlimited' }, USER_KEY, { expiresIn: '7d' });
     const T2 = pinv(r.lang), link = PUBLIC_URL + '/portal/setup?t=' + encodeURIComponent(t);
     const login = PUBLIC_URL + (r.lang === 'cs' ? '/cs/login' : '/login');
     const svc = jwt.sign({ aud: 'holyos-api', iss: 'laundry-unlimited' }, LU_SECRET, { expiresIn: '1m' });
     const resp = await fetch(HOLYOS_URL + '/api/auth/lu/mail', { method: 'POST', headers: { Authorization: 'Bearer ' + svc, 'Content-Type': 'application/json' },
       body: JSON.stringify({ to: r.email, subject: T2.subj, body: T2.body(r.name, login), link, linkLabel: T2.btn, lang: r.lang }), signal: AbortSignal.timeout(20000) });
-    if (!resp.ok) { console.warn('[lu] pozvánka do portálu ' + resp.status); return false; }
+    if (!resp.ok) { let d = ''; try { d = (await resp.json()).error || ''; } catch (e) { /* bez těla */ } luMailErr = 'HolyOS ' + resp.status + (d ? ': ' + d : ''); console.warn('[lu] pozvánka do portálu ' + luMailErr); return false; }
     await q('UPDATE inquiries SET portal_invite_at=now(), portal_link_at=now() WHERE id=$1', [r.id]);
     return true;
-  } catch (e) { console.warn('[lu] pozvánka do portálu:', e.message); return false; }
+  } catch (e) { luMailErr = e.message; console.warn('[lu] pozvánka do portálu:', e.message); return false; }
 }
 async function portalSetupRow(t) {
   const d = jwt.verify(String(t || ''), USER_KEY, { audience: 'lu-portal-setup', issuer: 'laundry-unlimited' });
@@ -1148,7 +1150,7 @@ try{await rrLoad();var j=await (await fetch('/admin/api/replay/'+b.dataset.pv,{c
 document.addEventListener('click',async e=>{const pl=e.target.closest('.plink');if(pl){const box=pl.closest('.act'),m=box.querySelector('.msg');if(!confirm('Poslat partnerovi e-mail s přihlašovacím odkazem do portálu? (Nejdřív ulož změny.)'))return;pl.disabled=true;const j=await call('/admin/api/inquiry/'+pl.dataset.id+'/portal-link',{});pl.disabled=false;m.textContent=j.ok?'Odkaz odeslán ✓':(j.error||'Chyba');return}
 const b=e.target.closest('.save,.del');if(!b)return;const id=b.dataset.id,box=b.closest('.act'),m=box.querySelector('.msg');
 if(b.classList.contains('del')){if(!confirm('Opravdu smazat tuto poptávku? Nelze vrátit.'))return;const j=await call('/admin/api/inquiry/'+id+'/delete',{});if(j.ok)location.reload();else m.textContent=j.error||'Chyba';return}
-const pb=box.querySelector('.portal');const rg=function(c){var x=box.querySelector('.'+c);return x?x.value:undefined};const j=await call('/admin/api/inquiry/'+id,{status:box.querySelector('.st').value,note:box.querySelector('.note').value,country:rg('rg-country'),city:rg('rg-city'),company:rg('rg-company'),followup_at:rg('rg-fu'),followup_note:rg('rg-fun'),portal_access:!!(pb&&pb.querySelector('.pacc').checked),portal_sections:pb?[].map.call(pb.querySelectorAll('.psec:checked'),function(x){return x.value}):undefined});m.textContent=j.ok?(j.invite==='sent'?'Uloženo ✓ · pozvánka s nastavením hesla odeslána na '+(j.email||''):j.invite==='failed'?'Uloženo ✓ · ale pozvánku se NEPODAŘILO odeslat — zkus „Poslat přihlašovací odkaz“':'Uloženo ✓'):(j.error||'Chyba');if(j.ok)setTimeout(()=>location.reload(),j.invite?2500:500)});
+const pb=box.querySelector('.portal');const rg=function(c){var x=box.querySelector('.'+c);return x?x.value:undefined};const j=await call('/admin/api/inquiry/'+id,{status:box.querySelector('.st').value,note:box.querySelector('.note').value,country:rg('rg-country'),city:rg('rg-city'),company:rg('rg-company'),followup_at:rg('rg-fu'),followup_note:rg('rg-fun'),portal_access:!!(pb&&pb.querySelector('.pacc').checked),portal_sections:pb?[].map.call(pb.querySelectorAll('.psec:checked'),function(x){return x.value}):undefined});m.textContent=j.ok?(j.invite==='sent'?'Uloženo ✓ · pozvánka s nastavením hesla odeslána na '+(j.email||''):j.invite==='failed'?'Uloženo ✓ · ale pozvánku se NEPODAŘILO odeslat'+(j.error?' — '+j.error:''):'Uloženo ✓'):(j.error||'Chyba');if(j.ok&&j.invite!=='failed')setTimeout(()=>location.reload(),j.invite?2500:500)});
 </script></body></html>`);
 });
 // Ruční založení leadu (vlastní akvizice / doplnění z kampaně)
@@ -1199,7 +1201,7 @@ app.post('/admin/api/inquiry/:id(\\d+)', requireAdmin, express.json({ limit: '20
     if (b.portal_access && before && !before.portal_access) {
       const r = (await q('SELECT * FROM inquiries WHERE id=$1', [id])).rows[0];
       const sent = r && r.email ? await sendPortalInvite(r) : false;
-      return res.json({ ok: true, invite: sent ? 'sent' : 'failed', email: r && r.email });
+      return res.json({ ok: true, invite: sent ? 'sent' : 'failed', email: r && r.email, error: sent ? undefined : (r && r.email ? luMailErr : 'Lead nemá e-mail') });
     }
   }
   res.json({ ok: true });
@@ -1873,7 +1875,7 @@ app.post('/admin/api/inquiry/:id(\\d+)/portal-link', requireAdmin, express.json(
   if (!r.portal_access) return res.status(400).json({ ok: false, error: 'Lead nemá zaškrtnutý přístup do portálu (ulož změny).' });
   res.locals.audit = { label: r.name, summary: 'Odkaz do portálu pro ' + r.name + ' (' + r.email + ')' };
   const ok = r.portal_password_hash ? await sendPortalLink(r) : await sendPortalInvite(r);
-  res.status(ok ? 200 : 502).json(ok ? { ok: true, kind: r.portal_password_hash ? 'link' : 'invite' } : { ok: false, error: 'E-mail se nepodařilo odeslat' });
+  res.status(ok ? 200 : 502).json(ok ? { ok: true, kind: r.portal_password_hash ? 'link' : 'invite' } : { ok: false, error: 'E-mail se nepodařilo odeslat' + (luMailErr ? ' — ' + luMailErr : '') });
 });
 // Chování leadu na webu: souhrn + časová osa (z lu_events)
 app.get('/admin/api/inquiry/:id(\\d+)/activity', requireAdmin, async (req, res) => {
