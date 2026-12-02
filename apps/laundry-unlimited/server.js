@@ -2,6 +2,7 @@
 // Samostatná Railway služba s vlastní databází (PostgreSQL). Admin se otevírá přes SSO z HolyOS (LU_SSO_SECRET).
 const express = require('express');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const fs = require('fs');
 const path = require('path');
 const jwt = require('jsonwebtoken');
@@ -151,6 +152,13 @@ async function initDb() {
   await q('CREATE INDEX IF NOT EXISTS lu_events_vid ON lu_events (vid, at)');
   await q('CREATE INDEX IF NOT EXISTS lu_events_inq ON lu_events (inquiry_id, at)');
   await q('CREATE INDEX IF NOT EXISTS inquiries_vid ON inquiries (vid)');
+  await q(`CREATE TABLE IF NOT EXISTS lu_replays (id BIGSERIAL PRIMARY KEY, vid TEXT NOT NULL, sid TEXT, pv TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0, inquiry_id INTEGER, at TIMESTAMPTZ NOT NULL DEFAULT now(), path TEXT, n INTEGER, bytes INTEGER, data BYTEA NOT NULL)`);
+  await q('CREATE INDEX IF NOT EXISTS lu_replays_vid ON lu_replays (vid, at)');
+  await q('CREATE INDEX IF NOT EXISTS lu_replays_inq ON lu_replays (inquiry_id, at)');
+  await q('CREATE INDEX IF NOT EXISTS lu_replays_pv ON lu_replays (pv, seq)');
+  // Úklid: záznamy nepřiřazené k leadu po 14 dnech, přiřazené po 180 dnech
+  const rrClean = () => q("DELETE FROM lu_replays WHERE (inquiry_id IS NULL AND at < now() - interval '14 days') OR at < now() - interval '180 days'").catch(() => {});
+  rrClean(); setInterval(rrClean, 24 * 3600e3);
   await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS portal_login_at TIMESTAMPTZ');
   await q('ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS portal_link_at TIMESTAMPTZ');
   // Zdroj leadu: web = online kampaň / formulář na webu, akvizice = ručně zadaný z vlastní akviziční práce
@@ -347,14 +355,24 @@ function tm(){tick();var s=Math.round(act/1000);if(s>=2)ev('time',s+' s',{s:s});
 document.addEventListener('visibilitychange',function(){if(document.hidden){tm();flush()}else{last=Date.now()}vis=!document.hidden});
 addEventListener('pagehide',function(){tm();flush()});setInterval(function(){flush()},15000);
 }catch(e){}})();`;
-const TRACK_TAG = `<script>${TRACK_JS}</script>`;
+// Záznam obrazovky (rrweb): co přesně návštěvník na stránce dělá — přehrává se v detailu leadu.
+// Knihovna je hostovaná u nás (/rr/rrweb-record.min.js); hesla se maskují.
+const REPLAY_JS = `(function(){try{if(navigator.webdriver||!window.fetch)return;var m=document.cookie.match(/(?:^|; )lu_vid=([a-z0-9]+)/);if(!m)return;var vid=m[1],sid='x';try{sid=sessionStorage.getItem('lu_sid')||'x'}catch(x){}
+var pv=Date.now().toString(36)+Math.random().toString(36).slice(2,8),seq=0,buf=[],busy=false;
+function send(final){if(!buf.length)return;var ev=buf.splice(0),body=JSON.stringify({vid:vid,sid:sid,pv:pv,seq:seq++,path:location.pathname,ev:ev});
+if(final){try{if(body.length<60000&&navigator.sendBeacon&&navigator.sendBeacon('/rr',body))return}catch(x){}try{fetch('/rr',{method:'POST',body:body,keepalive:body.length<60000})}catch(x){}return}
+if(window.CompressionStream){try{var cs=new Blob([body]).stream().pipeThrough(new CompressionStream('gzip'));new Response(cs).blob().then(function(b){return fetch('/rr?z=1',{method:'POST',body:b})}).catch(function(){});return}catch(x){}}
+fetch('/rr',{method:'POST',body:body}).catch(function(){})}
+var s=document.createElement('script');s.src='/rr/rrweb-record.min.js';s.async=true;s.onload=function(){try{rrwebRecord({emit:function(e){buf.push(e);if(buf.length>400)send(false)},maskInputOptions:{password:true},sampling:{mousemove:60,scroll:150,input:'last'},recordCanvas:false,collectFonts:false});
+setInterval(function(){send(false)},5000);addEventListener('pagehide',function(){send(true)});document.addEventListener('visibilitychange',function(){if(document.hidden)send(true)})}catch(x){}};document.head.appendChild(s)}catch(e){}})();`;
+const TRACK_TAG = `<script>${TRACK_JS}</script><script>${REPLAY_JS}</script>`;
 const TRACK_TYPES = ['view', 'click', 'scroll', 'section', 'field', 'time'];
 // Připojí historii návštěvníka (cookie lu_vid) k leadu — i zpětně
 async function linkVisitor(req, token) {
   const vid = readCookie(req, 'lu_vid'); if (!/^[a-z0-9]{8,30}$/.test(vid)) return;
   try {
     const r = (await q('UPDATE inquiries SET vid=COALESCE(vid,$2) WHERE token=$1 RETURNING id, vid', [token, vid])).rows[0];
-    if (r) await q('UPDATE lu_events SET inquiry_id=$1 WHERE vid=$2 AND inquiry_id IS NULL', [r.id, r.vid]);
+    if (r) { await q('UPDATE lu_events SET inquiry_id=$1 WHERE vid=$2 AND inquiry_id IS NULL', [r.id, r.vid]); await q('UPDATE lu_replays SET inquiry_id=$1 WHERE vid=$2 AND inquiry_id IS NULL', [r.id, r.vid]); }
   } catch (e) { console.warn('[lu] linkVisitor:', e.message); }
 }
 function page({ lang, title, desc, body, canonicalPath, noindex }) {
@@ -574,6 +592,26 @@ app.post('/t', express.text({ type: '*/*', limit: '30kb' }), async (req, res) =>
       await q('INSERT INTO lu_events (vid, sid, inquiry_id, at, type, path, label, data, ip) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9)', [vid, sid, inq ? inq.id : null, when, e.t, String(e.p || '').slice(0, 300), String(e.l || '').slice(0, 200), d, req.ip]);
     }
   } catch (e) { /* sběr nesmí nic shodit */ }
+});
+// Sběr záznamu obrazovky (rrweb) — ukládá se zkomprimovaně (gzip)
+const rrBytes = new Map(); // vid → přijaté bajty za den (ochrana proti zahlcení)
+app.post('/rr', express.raw({ type: '*/*', limit: '6mb' }), async (req, res) => {
+  res.status(204).end();
+  try {
+    if (!pool || /bot|crawl|spider|slurp|preview|headless/i.test(String(req.headers['user-agent'] || '')) || adminOf(req)) return;
+    if (limited('rr:' + req.ip, 2000, 3600e3)) return;
+    let raw = Buffer.isBuffer(req.body) ? req.body : Buffer.from(String(req.body || ''));
+    if (req.query.z) raw = zlib.gunzipSync(raw, { maxOutputLength: 30 * 1024 * 1024 });
+    const b = JSON.parse(raw.toString('utf8'));
+    const vid = String(b.vid || ''); if (!/^[a-z0-9]{8,30}$/.test(vid)) return;
+    const pv = String(b.pv || ''); if (!/^[a-z0-9]{6,30}$/.test(pv)) return;
+    if (!Array.isArray(b.ev) || !b.ev.length) return;
+    const day = new Date().toISOString().slice(0, 10), k = vid + ':' + day, used = (rrBytes.get(k) || 0) + raw.length;
+    if (rrBytes.size > 20000) rrBytes.clear(); rrBytes.set(k, used); if (used > 60 * 1024 * 1024) return; // max 60 MB/den na návštěvníka
+    const json = JSON.stringify(b.ev); const gz = zlib.gzipSync(json);
+    const inq = (await q('SELECT id FROM inquiries WHERE vid=$1 ORDER BY id DESC LIMIT 1', [vid])).rows[0];
+    await q('INSERT INTO lu_replays (vid, sid, pv, seq, inquiry_id, path, n, bytes, data) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [vid, String(b.sid || '').slice(0, 20), pv, Number(b.seq) || 0, inq ? inq.id : null, String(b.path || '').slice(0, 300), b.ev.length, json.length, gz]);
+  } catch (e) { /* záznam nesmí nic shodit */ }
 });
 // Krok 1 poptávky: po „Pokračovat k dotazníku" se kontakt hned uloží jako lead (i když dotazník nedokončí).
 // Vrací token leadu; finální odeslání pak tentýž lead jen doplní (žádný duplikát).
@@ -1035,7 +1073,14 @@ h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,
 var last='',rows=j.events.slice().reverse().map(function(ev){var sep='';if(ev.sid!==last){last=ev.sid;sep='<div class="k" style="margin:10px 0 2px;color:#22e6ff">Návštěva · '+adt(ev.at)+'</div>'}var d=ev.data||{},extra=ev.type==='section'?' — '+adur(d.s):ev.type==='click'&&d.sec?' <span class="mut">(sekce '+aesc(ACT_SEC[d.sec]||d.sec)+')</span>':ev.type==='view'&&d.ref?' <span class="mut">z '+aesc(d.ref)+'</span>':'';
 return sep+'<div style="display:flex;gap:10px;font-size:12.5px;padding:2px 0;border-bottom:1px dashed rgba(255,255,255,.05)"><span class="mut" style="flex:0 0 120px">'+adt(ev.at)+'</span><span style="flex:0 0 140px">'+(ACT_TY[ev.type]||ev.type)+'</span><span style="flex:1;min-width:0">'+aesc(ev.type==='section'?(ACT_SEC[ev.label]||ev.label):ev.label)+extra+' <span class="mut">'+aesc(ev.type==='view'?ev.path:'')+'</span></span></div>'}).join('');
 h+='<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Časová osa ('+j.events.length+' událostí, nejnovější nahoře)</summary><div style="max-height:420px;overflow:auto;margin-top:6px">'+rows+'</div></details></div>';
-box.innerHTML=h}catch(x){box.innerHTML='<div class="mut small">Chyba: '+aesc(x.message)+'</div>'}},true);
+h+='<div class="rrlist" style="margin-top:12px"><div class="k" style="margin-bottom:4px">🎥 Záznamy obrazovky</div><div class="mut small">Načítám…</div></div>';box.innerHTML=h;rrList(b.dataset.id,box.querySelector('.rrlist'))}catch(x){box.innerHTML='<div class="mut small">Chyba: '+aesc(x.message)+'</div>'}},true);
+async function rrList(id,el){try{var j=await (await fetch('/admin/api/inquiry/'+id+'/replays',{credentials:'same-origin'})).json();if(!j.ok)throw new Error(j.error);
+if(!j.replays.length){el.innerHTML='<div class="k" style="margin-bottom:4px">🎥 Záznamy obrazovky</div><div class="mut small">Zatím žádný záznam (nahrává se od nasazení).</div>';return}
+el.innerHTML='<div class="k" style="margin-bottom:4px">🎥 Záznamy obrazovky ('+j.replays.length+')</div>'+j.replays.map(function(r){var d=(new Date(r.last)-new Date(r.start))/1000;return '<div style="display:flex;gap:10px;align-items:center;font-size:12.5px;padding:3px 0;border-bottom:1px dashed rgba(255,255,255,.05)"><button type="button" class="btn sm rrplay" data-pv="'+aesc(r.pv)+'">▶ Přehrát</button><span style="flex:0 0 130px">'+adt(r.start)+'</span><span style="flex:1">'+aesc(r.path||'/')+'</span><span class="mut">~'+adur(Math.max(5,d+5))+' · '+Math.round((r.bytes||0)/1024)+' kB</span></div>'}).join('')}catch(x){el.innerHTML='<div class="mut small">Záznamy: '+aesc(x.message)+'</div>'}}
+function rrLoad(){return new Promise(function(ok,ko){if(window.rrwebPlayer)return ok();var l=document.createElement('link');l.rel='stylesheet';l.href='/rr/rrweb-player.css';document.head.appendChild(l);var s=document.createElement('script');s.src='/rr/rrweb-player.js';s.onload=ok;s.onerror=ko;document.head.appendChild(s)})}
+document.addEventListener('click',async function(e){var b=e.target.closest('.rrplay');if(!b)return;e.stopPropagation();b.disabled=true;var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:20px';ov.innerHTML='<div style="position:relative;background:#0b1630;border:1px solid rgba(34,230,255,.3);border-radius:16px;padding:16px;max-width:96vw;max-height:96vh;overflow:auto"><button type="button" class="btn sec sm rrx" style="position:absolute;top:8px;right:8px;z-index:2">✕ Zavřít</button><div class="rrbox" style="margin-top:30px;color:#cfe">Načítám záznam…</div></div>';document.body.appendChild(ov);
+ov.addEventListener('click',function(x){if(x.target===ov||x.target.closest('.rrx'))ov.remove()});
+try{await rrLoad();var j=await (await fetch('/admin/api/replay/'+b.dataset.pv,{credentials:'same-origin'})).json();if(!j.ok)throw new Error(j.error);if(j.events.length<2)throw new Error('Záznam je příliš krátký.');var tgt=ov.querySelector('.rrbox');tgt.innerHTML='';var w=Math.min(1280,innerWidth-80),hh=Math.min(760,innerHeight-160);new rrwebPlayer({target:tgt,props:{events:j.events,width:w,height:hh,autoPlay:true,showController:true,skipInactive:true,speedOption:[1,2,4,8]}})}catch(x){ov.querySelector('.rrbox').textContent='Nepodařilo se přehrát: '+x.message}finally{b.disabled=false}},true);
 document.addEventListener('click',async e=>{const pl=e.target.closest('.plink');if(pl){const box=pl.closest('.act'),m=box.querySelector('.msg');if(!confirm('Poslat partnerovi e-mail s přihlašovacím odkazem do portálu? (Nejdřív ulož změny.)'))return;pl.disabled=true;const j=await call('/admin/api/inquiry/'+pl.dataset.id+'/portal-link',{});pl.disabled=false;m.textContent=j.ok?'Odkaz odeslán ✓':(j.error||'Chyba');return}
 const b=e.target.closest('.save,.del');if(!b)return;const id=b.dataset.id,box=b.closest('.act'),m=box.querySelector('.msg');
 if(b.classList.contains('del')){if(!confirm('Opravdu smazat tuto poptávku? Nelze vrátit.'))return;const j=await call('/admin/api/inquiry/'+id+'/delete',{});if(j.ok)location.reload();else m.textContent=j.error||'Chyba';return}
@@ -1778,6 +1823,23 @@ app.get('/admin/api/inquiry/:id(\\d+)/activity', requireAdmin, async (req, res) 
     });
     const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n);
     res.json({ ok: true, tracked: !!inq.vid || ev.length > 0, summary: { visits: sessions.size, time_s: time, first: ev[0] ? ev[0].at : null, last: ev.length ? ev[ev.length - 1].at : null, views: ev.filter((e) => e.type === 'view').length, max_scroll: maxScroll, sections: top(secs, 12), clicks: top(clicks, 15), pages: top(pages, 12) }, events: ev.slice(-600) });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+// Záznamy obrazovky leadu: seznam (po zobrazeních stránky) a data jednoho záznamu pro přehrávač
+app.get('/admin/api/inquiry/:id(\\d+)/replays', requireAdmin, async (req, res) => {
+  try {
+    const inq = (await q('SELECT id, vid FROM inquiries WHERE id=$1', [Number(req.params.id)])).rows[0];
+    if (!inq) return res.status(404).json({ ok: false, error: 'Lead nenalezen' });
+    const rows = (await q("SELECT pv, min(at) AS start, max(at) AS last, min(path) AS path, sum(n)::int AS n, sum(bytes)::bigint AS bytes, count(*)::int AS parts FROM lu_replays WHERE inquiry_id=$1 OR ($2::text IS NOT NULL AND vid=$2) GROUP BY pv ORDER BY min(at) DESC LIMIT 200", [inq.id, inq.vid])).rows;
+    res.json({ ok: true, replays: rows });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+app.get('/admin/api/replay/:pv([a-z0-9]{6,30})', requireAdmin, async (req, res) => {
+  try {
+    const rows = (await q('SELECT data FROM lu_replays WHERE pv=$1 ORDER BY seq, id', [req.params.pv])).rows;
+    let ev = []; rows.forEach((r) => { try { ev = ev.concat(JSON.parse(zlib.gunzipSync(r.data).toString('utf8'))); } catch (e) { /* poškozený kus */ } });
+    ev.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+    res.set('Cache-Control', 'no-store').json({ ok: true, events: ev });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 app.post('/admin/api/inquiry/:id(\\d+)/delete', requireAdmin, express.json({ limit: '2kb' }), async (req, res) => {
