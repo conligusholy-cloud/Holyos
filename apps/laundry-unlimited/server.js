@@ -401,6 +401,8 @@ ${t.perf && t.perf.length ? `<div class="gl rv" style="padding:34px 38px;margin-
   return page({ lang, body, canonicalPath: '/' });
 }
 
+// Poptávka ve 2 krocích: nejdřív kontakt, po „Pokračovat" se ukáže dotazník
+const STEP1 = { en: 'Continue to the questionnaire', cs: 'Pokračovat k dotazníku', pl: 'Przejdź do kwestionariusza', de: 'Weiter zum Fragebogen' };
 function applyPage(lang, err, v) {
   const t = T[lang]; const base = lang === 'en' ? '' : '/' + lang; v = v || {};
   const body = `<div class="page"><div class="wrap"><span class="tag w">${esc(t.nav_apply)}</span><h2>${esc(t.form_h)}</h2><p class="sub">${esc(t.form_p)}</p>
@@ -411,9 +413,15 @@ function applyPage(lang, err, v) {
 <div><label>${esc(t.f_phone)}</label><input name="phone" maxlength="40" value="${esc(v.phone)}" autocomplete="tel"></div></div>
 <div class="row2"><div><label>${esc(t.f_company)}</label><input name="company" maxlength="160" value="${esc(v.company)}" autocomplete="organization"></div>
 <div><label>${esc(t.f_country)}</label><input name="country" maxlength="80" value="${esc(v.country)}" autocomplete="country-name"></div></div>
-${QSTYLE}<div class="qwrap">${qFields(lang)}</div>
-<label class="chk" style="margin-top:34px"><input type="checkbox" name="consent" value="1" required> <span>${esc(t.f_consent)}</span></label>
-<input type="hidden" name="utm" id="utm" value=""><div style="margin-top:26px"><button class="btn o" type="submit"><span>${esc(t.f_submit)}${CHEV}</span></button></div></form></div></div>
+<div id="s1n" style="margin-top:26px${err ? ';display:none' : ''}"><button class="btn o" type="button" id="s1b"><span>${esc(STEP1[lang] || STEP1.en)}${CHEV}</span></button></div>
+<div id="s2"${err ? '' : ' hidden'}>${QSTYLE}<div class="qwrap" style="margin-top:34px">${qFields(lang)}</div>
+<label class="chk" style="margin-top:34px"><input type="checkbox" name="consent" value="1" id="cons"${err ? ' required' : ''}> <span>${esc(t.f_consent)}</span></label>
+<div style="margin-top:26px"><button class="btn o" type="submit"><span>${esc(t.f_submit)}${CHEV}</span></button></div></div>
+<input type="hidden" name="utm" id="utm" value=""></form></div></div>
+<script>(function(){var f=document.getElementById('f'),s2=document.getElementById('s2'),nb=document.getElementById('s1n'),b=document.getElementById('s1b');
+function go(){var n=f.elements.name,e=f.elements.email;if(!n.reportValidity()||!e.reportValidity())return;s2.hidden=false;nb.style.display='none';document.getElementById('cons').required=true;var h=s2.querySelector('.qs');if(h)h.scrollIntoView({behavior:'smooth',block:'start'});}
+b.addEventListener('click',go);f.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&s2.hidden&&ev.target.tagName==='INPUT'){ev.preventDefault();go();}});
+f.addEventListener('submit',function(ev){if(s2.hidden){ev.preventDefault();go();}});})();</script>
 <script>try{var u={},p=new URLSearchParams(location.search);['utm_source','utm_medium','utm_campaign','gclid','fbclid'].forEach(function(k){if(p.get(k))u[k]=p.get(k)});if(document.referrer)u.ref=document.referrer.slice(0,200);document.getElementById('utm').value=JSON.stringify(u)}catch(e){}</script>`;
   return page({ lang, title: t.form_h + ' — Laundry Unlimited', body, canonicalPath: '/apply' });
 }

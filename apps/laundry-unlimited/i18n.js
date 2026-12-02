@@ -254,8 +254,6 @@ const QSEC = {
       ['competitors', 'area', 'Who are the main competitors?']] },
     { h: 'Investment / finance', intro: ['While answering the questions, please consider the following:', 'a) The price of 1 laundromat ranges between EUR 50k (mini) and EUR 100k (max).', 'b) Installation costs may vary depending on various factors (EUR 5k – 20k).', 'c) Identifying and negotiating a location may take 1–3 months.'], f: [
       ['capital', 'num', 'How much of your own capital would you plan to allocate?', 'EUR'],
-      ['funding', 'num', 'How much of the funding would come from equity and how much from debt?', 'e.g. 60 % equity / 40 % debt'],
-      ['invest35', 'num', 'How much are you prepared to invest over the first 3–5 years?', 'EUR'],
       ['return', 'num', 'What return expectations do you have?', 'e.g. payback in years / % p.a.'],
       { group: 'What would be your goal for year 1?' },
       ['y1_laundromats', 'num', 'Number of laundromats', 'number'], ['y1_partners', 'num', 'Number of partners', 'number'],
@@ -282,8 +280,6 @@ const QSEC = {
       ['competitors', 'area', 'Kdo jsou hlavní konkurenti?']] },
     { h: 'Investice / financování', intro: ['Při odpovědích prosím zohledněte:', 'a) Cena 1 prádlomatu se pohybuje mezi 50 tis. EUR (mini) a 100 tis. EUR (max).', 'b) Náklady na instalaci se liší podle okolností (5–20 tis. EUR).', 'c) Nalezení a vyjednání místa může trvat 1–3 měsíce.'], f: [
       ['capital', 'num', 'Kolik vlastního kapitálu byste plánovali vložit?', 'EUR'],
-      ['funding', 'num', 'Kolik financování by pocházelo z vlastního kapitálu a kolik z dluhu?', 'např. 60 % kapitál / 40 % dluh'],
-      ['invest35', 'num', 'Kolik jste připraveni investovat v prvních 3–5 letech?', 'EUR'],
       ['return', 'num', 'Jaká jsou vaše očekávání návratnosti?', 'např. návratnost v letech / % ročně'],
       { group: 'Jaký by byl váš cíl pro 1. rok?' },
       ['y1_laundromats', 'num', 'Počet prádlomatů', 'číslo'], ['y1_partners', 'num', 'Počet partnerů', 'číslo'],
