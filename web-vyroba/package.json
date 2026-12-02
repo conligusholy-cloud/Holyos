@@ -1,0 +1,9 @@
+{
+  "name": "bestseries-web-vyroba",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Best Series — prezentační web výrobce Prádlomatů",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
