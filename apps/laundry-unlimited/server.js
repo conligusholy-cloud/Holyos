@@ -417,9 +417,10 @@ function applyPage(lang, err, v) {
 <div id="s2"${err ? '' : ' hidden'}>${QSTYLE}<div class="qwrap" style="margin-top:34px">${qFields(lang)}</div>
 <label class="chk" style="margin-top:34px"><input type="checkbox" name="consent" value="1" id="cons"${err ? ' required' : ''}> <span>${esc(t.f_consent)}</span></label>
 <div style="margin-top:26px"><button class="btn o" type="submit"><span>${esc(t.f_submit)}${CHEV}</span></button></div></div>
-<input type="hidden" name="utm" id="utm" value=""></form></div></div>
+<input type="hidden" name="utm" id="utm" value=""><input type="hidden" name="lead" id="lead" value="${esc(v.lead || '')}"></form></div></div>
 <script>(function(){var f=document.getElementById('f'),s2=document.getElementById('s2'),nb=document.getElementById('s1n'),b=document.getElementById('s1b');
-function go(){var n=f.elements.name,e=f.elements.email;if(!n.reportValidity()||!e.reportValidity())return;s2.hidden=false;nb.style.display='none';document.getElementById('cons').required=true;var h=s2.querySelector('.qs');if(h)h.scrollIntoView({behavior:'smooth',block:'start'});}
+function save(){try{var d=new URLSearchParams();['name','email','phone','company','country','utm','lead','website'].forEach(function(k){if(f.elements[k])d.append(k,f.elements[k].value)});fetch(f.getAttribute('action')+'/contact',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:d.toString()}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.lead)f.elements.lead.value=j.lead}).catch(function(){})}catch(x){}}
+function go(){var n=f.elements.name,e=f.elements.email;if(!n.reportValidity()||!e.reportValidity())return;save();s2.hidden=false;nb.style.display='none';document.getElementById('cons').required=true;var h=s2.querySelector('.qs');if(h)h.scrollIntoView({behavior:'smooth',block:'start'});}
 b.addEventListener('click',go);f.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&s2.hidden&&ev.target.tagName==='INPUT'){ev.preventDefault();go();}});
 f.addEventListener('submit',function(ev){if(s2.hidden){ev.preventDefault();go();}});})();</script>
 <script>try{var u={},p=new URLSearchParams(location.search);['utm_source','utm_medium','utm_campaign','gclid','fbclid'].forEach(function(k){if(p.get(k))u[k]=p.get(k)});if(document.referrer)u.ref=document.referrer.slice(0,200);document.getElementById('utm').value=JSON.stringify(u)}catch(e){}</script>`;
@@ -515,15 +516,42 @@ app.get('/sitemap.xml', (req, res) => {
 });
 
 const form = express.urlencoded({ extended: false, limit: '40kb' });
+// Krok 1 poptávky: po „Pokračovat k dotazníku" se kontakt hned uloží jako lead (i když dotazník nedokončí).
+// Vrací token leadu; finální odeslání pak tentýž lead jen doplní (žádný duplikát).
+app.post('/apply/contact', form, async (req, res) => {
+  const b = req.body || {}; const lang = req.lang;
+  const v = { name: String(b.name || '').trim().slice(0, 120), email: String(b.email || '').trim().slice(0, 160), phone: String(b.phone || '').trim().slice(0, 40), company: String(b.company || '').trim().slice(0, 160), country: String(b.country || '').trim().slice(0, 80) };
+  if (b.website) return res.json({ ok: true }); // honeypot
+  if (!v.name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) return res.status(400).json({ error: 'bad' });
+  if (limited('applyc:' + req.ip, 10, 3600e3)) return res.status(429).json({ error: 'limit' });
+  try {
+    const tok = /^[\w-]{10,40}$/.test(String(b.lead || '')) ? String(b.lead) : null;
+    if (tok) {
+      const u = await q('UPDATE inquiries SET name=$2, email=$3, phone=$4, company=$5, country=$6 WHERE token=$1 AND answered_at IS NULL RETURNING token', [tok, v.name, v.email, v.phone || null, v.company || null, v.country || null]);
+      if (u.rows[0]) return res.json({ ok: true, lead: tok });
+    }
+    const token = crypto.randomBytes(18).toString('base64url');
+    let utm = null; try { const x = JSON.parse(String(b.utm || '{}')); if (x && typeof x === 'object') utm = JSON.stringify(x).slice(0, 1000); } catch (e) { /* bez UTM */ }
+    await q('INSERT INTO inquiries (token, lang, name, email, phone, company, country, ip, user_agent, utm) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)', [token, lang, v.name, v.email, v.phone || null, v.company || null, v.country || null, req.ip, String(req.headers['user-agent'] || '').slice(0, 300), utm]);
+    notifyHolyos('🧺 Nová poptávka (územní exkluzivita)', v.name + (v.country ? ' · ' + v.country : '') + ' · ' + v.email + ' — vyplňuje dotazník', '/');
+    res.json({ ok: true, lead: token });
+  } catch (e) { console.error('[lu] apply/contact:', e.message); res.status(500).json({ error: 'server' }); }
+});
 app.post('/apply', form, async (req, res) => {
   const lang = req.lang; const t = T[lang]; const b = req.body || {};
   const v = { name: String(b.name || '').trim().slice(0, 120), email: String(b.email || '').trim().slice(0, 160), phone: String(b.phone || '').trim().slice(0, 40), company: String(b.company || '').trim().slice(0, 160), country: String(b.country || '').trim().slice(0, 80) };
   if (b.website) return res.redirect(303, (lang === 'en' ? '' : '/' + lang) + '/thanks'); // honeypot (roboti)
   if (limited('apply:' + req.ip, 6, 3600e3)) return res.status(429).send(applyPage(lang, t.f_err_server, v));
   if (!v.name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email) || !b.consent) return res.status(400).send(applyPage(lang, t.f_err, v));
+  v.lead = /^[\w-]{10,40}$/.test(String(b.lead || '')) ? String(b.lead) : '';
   try {
-    const token = crypto.randomBytes(18).toString('base64url');
     const ans = qAnswers(b); const hasAns = Object.keys(ans).length > 0;
+    // Lead už vznikl v kroku 1 → jen doplnit kontakt + odpovědi (bez duplikátu a bez druhé notifikace)
+    if (v.lead) {
+      const u = await q('UPDATE inquiries SET name=$2, email=$3, phone=$4, company=$5, country=$6, answers=COALESCE($7::jsonb, answers), answered_at=CASE WHEN $7::jsonb IS NULL THEN answered_at ELSE now() END WHERE token=$1 RETURNING token', [v.lead, v.name, v.email, v.phone || null, v.company || null, v.country || null, hasAns ? JSON.stringify(ans) : null]);
+      if (u.rows[0]) { if (hasAns) notifyHolyos('📝 Poptávka: dotazník vyplněn', v.name + ' · ' + v.email, '/'); return res.redirect(303, (lang === 'en' ? '' : '/' + lang) + (hasAns ? '/thanks' : '/questionnaire/' + v.lead)); }
+    }
+    const token = crypto.randomBytes(18).toString('base64url');
     let utm = null; try { const u = JSON.parse(String(b.utm || '{}')); if (u && typeof u === 'object') utm = JSON.stringify(u).slice(0, 1000); } catch (e) { /* bez UTM */ }
     await q('INSERT INTO inquiries (token, lang, name, email, phone, company, country, ip, user_agent, utm, answers, answered_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12)', [token, lang, v.name, v.email, v.phone || null, v.company || null, v.country || null, req.ip, String(req.headers['user-agent'] || '').slice(0, 300), utm, hasAns ? JSON.stringify(ans) : null, hasAns ? new Date() : null]);
     notifyHolyos('🧺 Nová poptávka (územní exkluzivita)', v.name + (v.country ? ' · ' + v.country : '') + ' · ' + v.email, '/');
@@ -778,6 +806,9 @@ async function sendPortalLink(r) {
     return true;
   } catch (e) { console.warn('[lu] portál mail:', e.message); return false; }
 }
+// V partnerském portálu se Finanční report a Proč Laundry Unlimited nezobrazují (zůstávají jen v administraci)
+const PORTAL_HIDDEN = ['report', 'proc'];
+const portalSek = (u) => (u && u.portal_sections || []).filter((k) => SEKCE.some((x) => x.k === k) && !PORTAL_HIDDEN.includes(k));
 // Admin v uživatelském prostředí vidí všechny sekce (náhled očima partnera) a může přepnout zpět do administrace
 async function portalUser(req) {
   const a = adminOf(req);
@@ -805,7 +836,7 @@ app.get('/portal', async (req, res) => {
   res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex');
   const u = await portalUser(req);
   if (!u) return res.redirect(302, plang(req) === 'cs' ? '/cs/login' : '/login');
-  const sek = (u.portal_sections || []).filter((k) => SEKCE.some((x) => x.k === k));
+  const sek = portalSek(u);
   if (sek.length) return res.redirect(302, '/portal/m/' + SEKCE.find((x) => sek.includes(x.k)).k);
   const T2 = ptx(u.lang);
   res.send(portalShell(u.lang, `<div class="pbox"><h1>${esc(T2.hi)}${u.name ? ', ' + esc(u.name) : ''}</h1><p>${esc(T2.none)}</p></div>`, topBar({ mode: 'portal', lang: u.lang, sekce: [], user: u.name, admin: u._admin })));
@@ -829,7 +860,7 @@ app.get('/portal/auth', async (req, res) => {
 app.get('/portal/m/:sekce(report|ekonomika|technika|proc)', async (req, res) => {
   const u = await portalUser(req);
   if (!u) return res.redirect(302, '/portal');
-  const sek = (u.portal_sections || []);
+  const sek = portalSek(u);
   if (!sek.includes(req.params.sekce)) return res.redirect(302, '/portal');
   res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(materialsPage(req.params.sekce, topBar({ mode: 'portal', lang: u.lang, sekce: sek, active: req.params.sekce, user: u.name, admin: u._admin }), ptx(u.lang).title));
 });
@@ -872,7 +903,7 @@ app.get('/admin', requireAdmin, async (req, res) => {
 <select data-id="${r.id}" class="st">${STATUSES.map((x) => `<option value="${x[0]}"${x[0] === r.status ? ' selected' : ''}>${x[1]}</option>`).join('')}</select>
 <input class="note" data-id="${r.id}" placeholder="Poznámka…" value="${esc(r.note || '')}"><button class="btn sm save" data-id="${r.id}">Uložit</button><button class="btn sm ghost del" data-id="${r.id}" title="Smazat poptávku">Smazat</button><span class="msg"></span>
 <div class="portal" style="flex-basis:100%"><div class="k" style="margin-bottom:6px">Partnerský portál</div><label><input type="checkbox" class="pacc"${r.portal_access ? ' checked' : ''}> <b>Má přístup do portálu</b></label>
-<div style="margin-top:4px"><span class="mut small">Co v portálu uvidí:</span><br>${SEKCE.map((x) => `<label><input type="checkbox" class="psec" value="${x.k}"${(r.portal_sections || []).includes(x.k) ? ' checked' : ''}> ${x.ico} ${esc(x.cs)}</label>`).join('')}</div>
+<div style="margin-top:4px"><span class="mut small">Co v portálu uvidí:</span><br>${SEKCE.filter((x) => !PORTAL_HIDDEN.includes(x.k)).map((x) => `<label><input type="checkbox" class="psec" value="${x.k}"${(r.portal_sections || []).includes(x.k) ? ' checked' : ''}> ${x.ico} ${esc(x.cs)}</label>`).join('')}</div>
 <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sm ghost plink" data-id="${r.id}" type="button">✉ Poslat přihlašovací odkaz</button><span class="mut small">${r.portal_login_at ? 'Naposledy přihlášen ' + fmtDt(r.portal_login_at) : 'Zatím se nepřihlásil'}${r.portal_link_at ? ' · odkaz poslán ' + fmtDt(r.portal_link_at) : ''}</span></div></div></div></div>`;
   const L = rows.map((r) => ({ id: r.id, name: r.name, company: r.company || '', note: r.note || '', country: r.country || '', city: r.city || '', status: r.status, st: stLabel(r.status), col: stColor[r.status] || '#64748b', src: r.source === 'akvizice' ? 'akvizice' : 'web', by: r.created_by || '', lang: String(r.lang || '').toUpperCase(), at: r.created_at, q: !!r.answers, fu: r.fu_s || '', fun: r.followup_note || '', det: det(r) }));
   const uniq = (a) => Array.from(new Set(a.filter(Boolean))).sort((x, y) => x.localeCompare(y, 'cs'));
