@@ -440,7 +440,6 @@ function supporterOldSystem(s) {
   <div class="ob"><div class="card">
     <div class="eyebrow"><i></i>Best Series · původní partnerská sekce</div>
     <h1>BS – starý systém</h1>
-    <p>Přihlášení do původního partnerského systému Best Series. Používáte v něm svůj dosavadní e-mail a heslo ze starého systému (nejsou stejné jako zde v Best Series 2.0).</p>
     <a class="btn" href="${OLD_BS_URL}" target="_blank" rel="noopener">${ico('key', 18)} Přihlásit se do starého systému ↗</a>
     <div class="url">Otevře se v novém okně: ${esc(OLD_BS_URL)}</div>
   </div></div>` });
