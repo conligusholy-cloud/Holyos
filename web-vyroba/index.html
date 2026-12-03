@@ -17,13 +17,25 @@ a{color:inherit;text-decoration:none}
 .up{text-transform:uppercase;letter-spacing:.12em}
 /* header */
 header{position:sticky;top:0;z-index:60;background:rgba(13,16,19,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--ln)}
-.nav{display:flex;align-items:center;gap:24px;height:88px}
+.nav{display:flex;align-items:center;gap:22px;height:78px;transition:height .2s}header.compact .nav{height:62px}
 .logo{display:flex;align-items:center;gap:12px;font-weight:900;font-size:19px;letter-spacing:.04em;text-transform:uppercase}
-.logo img{height:58px;width:auto;display:block}
+.logo img{height:52px;width:auto;display:block;transition:height .2s}header.compact .logo img{height:40px}
 .logo i{width:36px;height:36px;background:var(--or);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:900;clip-path:polygon(0 0,100% 0,100% 72%,72% 100%,0 100%)}
 .logo em{font-style:normal;color:var(--or)}
-nav{display:flex;gap:16px;white-space:nowrap;margin-left:auto;font-size:13px;font-weight:700;color:var(--st);text-transform:uppercase;letter-spacing:.1em}
-nav a:hover{color:#fff}
+nav.mainnav{display:flex;align-items:center;gap:26px;white-space:nowrap;margin-left:auto;font-size:13px;font-weight:700;color:var(--st);text-transform:uppercase;letter-spacing:.1em}
+nav.mainnav a,.more-b{position:relative;padding:8px 0}nav.mainnav a:hover,.more-b:hover{color:#fff}
+nav.mainnav a.act,.more-b.act{color:#fff}nav.mainnav>a.act:after,.more-b.act:after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--or)}
+.more{position:relative}.more-b{background:none;border:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px}.more-b svg{width:15px;height:15px;transition:transform .2s}.more.on .more-b svg{transform:rotate(180deg)}
+.more-m{display:none;position:absolute;right:-14px;top:calc(100% + 12px);min-width:200px;flex-direction:column;padding:8px;background:var(--k2);border:1px solid var(--ln);box-shadow:0 18px 40px rgba(0,0,0,.45)}.more.on .more-m{display:flex}
+.more-m a{padding:11px 14px!important;color:var(--tx)}.more-m a:hover,.more-m a.act{background:var(--k3);color:#fff}
+.navcta .s{display:none}
+.burger{display:none;width:44px;height:44px;border:1px solid var(--ln);background:transparent;cursor:pointer;flex-direction:column;justify-content:center;align-items:center;gap:5px;flex:none}
+.burger span{display:block;width:20px;height:2px;background:var(--tx);transition:transform .2s,opacity .2s}
+.burger.on span:nth-child(1){transform:translateY(7px) rotate(45deg)}.burger.on span:nth-child(2){opacity:0}.burger.on span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.mnav{position:fixed;left:0;right:0;top:var(--hh,78px);bottom:0;z-index:59;background:rgba(13,16,19,.98);backdrop-filter:blur(10px);padding:18px 24px 30px;overflow-y:auto;display:flex;flex-direction:column}.mnav[hidden]{display:none}
+.mnav a{padding:16px 4px;border-bottom:1px solid var(--ln);font-size:17px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--tx)}.mnav a.act{color:var(--or)}
+.mnav .btn{margin-top:22px;justify-content:center;border-bottom:0}
+html.mnav-open{overflow:hidden}
 .btn{white-space:nowrap;display:inline-flex;align-items:center;gap:10px;padding:15px 28px;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.1em;border:2px solid transparent;cursor:pointer;transition:.18s;font-family:inherit;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
 .btn.p{background:var(--or);color:#fff}.btn.p:hover{background:#fff;color:#0d1013}
 .btn.s{background:transparent;border-color:var(--ln);color:var(--tx);clip-path:none}.btn.s:hover{border-color:var(--or);color:var(--or)}
@@ -294,9 +306,10 @@ footer h4{color:#fff;font-size:12px;text-transform:uppercase;letter-spacing:.14e
 footer a{display:block;margin-bottom:8px}footer a:hover{color:var(--or)}
 footer .logo{color:#fff;margin-bottom:14px}footer .logo img{height:auto;width:340px;max-width:100%}
 .bot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:22px;font-size:12.5px}
-@media(max-width:1240px){nav{display:none}.nav .btn{margin-left:auto}}
+@media(max-width:1180px){nav.mainnav{gap:20px;font-size:12px}}
+@media(max-width:1100px){nav.mainnav{display:none}.nav .navcta{margin-left:auto}.burger{display:inline-flex}}
+@media(max-width:560px){.nav{gap:10px;height:66px}header.compact .nav{height:58px}.logo img{height:36px}header.compact .logo img{height:32px}.navcta .l{display:none}.navcta .s{display:inline}.nav .btn{padding:10px 14px}.loginbtn{width:40px!important;height:40px!important}}
 @media(max-width:920px){
- nav{display:none}.nav .btn{margin-left:auto}
  .models,.apps,.ap.hugo,.brand,.equip,.grow{grid-template-columns:1fr}.equip{padding:28px}.refs{grid-template-columns:1fr 1fr}.ph-phone{max-width:280px}.hero .wrap,.about,.prod,.tech,.contact,footer .cols{grid-template-columns:1fr}
  .hero .wrap{padding-top:52px}.hero-art{max-width:440px;margin:0 auto}
  .facts .wrap{grid-template-columns:1fr 1fr}.fact{border-bottom:1px solid var(--ln)}
@@ -311,13 +324,31 @@ footer .logo{color:#fff;margin-bottom:14px}footer .logo img{height:auto;width:34
 <header>
   <div class="wrap nav">
     <a class="logo" href="#top"><img src="img/logo-bs-full.png" alt="BS Laundromats Industries"></a>
-    <nav>
-      <a href="#modely">Modely</a><a href="#vyroba">Výroba</a><a href="#proces">Proces</a><a href="#rust">Růst</a><a href="#technologie">Technologie</a><a href="#aplikace">Aplikace</a><a href="#znacka">Značka</a><a href="#pusobime">Působnost</a><a href="#kontakt">Kontakt</a>
+    <nav class="mainnav" aria-label="Hlavní menu">
+      <a href="#modely">Modely</a><a href="#vyroba">Výroba</a><a href="#technologie">Technologie</a><a href="#aplikace">Aplikace</a><a href="#znacka">Značka</a>
+      <div class="more"><button type="button" class="more-b" aria-haspopup="true" aria-expanded="false">Více <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div class="more-m"><a href="#proces">Proces</a><a href="#rust">Růst</a><a href="#pusobime">Působnost</a><a href="#kontakt">Kontakt</a></div></div>
     </nav>
-    <a class="btn p" href="#kontakt">Poptat Prádlomat</a>
+    <a class="btn p navcta" href="#kontakt"><span class="l">Poptat Prádlomat</span><span class="s">Poptat</span></a>
     <a class="loginbtn" href="https://www.bestseries2.cz/login" target="_blank" rel="noopener" title="Přihlášení" aria-label="Přihlášení do systému Best Series 2.0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></a>
+    <button type="button" class="burger" aria-label="Otevřít menu" aria-expanded="false" aria-controls="mnav"><span></span><span></span><span></span></button>
   </div>
 </header>
+  <div class="mnav" id="mnav" hidden>
+    <a href="#modely">Modely</a><a href="#vyroba">Výroba</a><a href="#proces">Proces</a><a href="#rust">Růst</a><a href="#technologie">Technologie</a><a href="#aplikace">Aplikace</a><a href="#znacka">Značka</a><a href="#pusobime">Působnost</a><a href="#kontakt">Kontakt</a>
+    <a class="btn p" href="#kontakt">Poptat Prádlomat</a>
+  </div>
+<script>(function(){var h=document.querySelector('header'),b=h.querySelector('.burger'),m=document.getElementById('mnav'),mo=h.querySelector('.more'),mb=h.querySelector('.more-b');
+function setM(o){m.hidden=!o;b.setAttribute('aria-expanded',o);b.classList.toggle('on',o);document.documentElement.classList.toggle('mnav-open',o)}
+b.addEventListener('click',function(){setM(m.hidden)});m.addEventListener('click',function(e){if(e.target.closest('a'))setM(false)});
+mb.addEventListener('click',function(e){e.stopPropagation();var o=!mo.classList.contains('on');mo.classList.toggle('on',o);mb.setAttribute('aria-expanded',o)});
+document.addEventListener('click',function(e){if(!e.target.closest('.more')){mo.classList.remove('on');mb.setAttribute('aria-expanded',false)}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){setM(false);mo.classList.remove('on')}});
+var sc=function(){h.classList.toggle('compact',scrollY>40);document.documentElement.style.setProperty('--hh',h.getBoundingClientRect().height+'px')};addEventListener('scroll',sc,{passive:true});sc();
+addEventListener('resize',function(){if(innerWidth>1100)setM(false)});
+// zvýraznění aktivní sekce v menu
+if('IntersectionObserver' in window){var L=[].slice.call(h.querySelectorAll('.mainnav a,.mnav a:not(.btn)'));var io=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){var id='#'+x.target.id;L.forEach(function(a){a.classList.toggle('act',a.getAttribute('href')===id)});mb.classList.toggle('act',!!mo.querySelector('a[href="'+id+'"]'))}})},{rootMargin:'-45% 0px -50% 0px'});
+['modely','vyroba','proces','rust','technologie','aplikace','znacka','pusobime','kontakt'].forEach(function(id){var el=document.getElementById(id);if(el)io.observe(el)})}})();</script>
 
 <main id="top">
 <!-- HERO -->
