@@ -15,7 +15,7 @@ const TYPY = {
   '.mp4': 'video/mp4', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml'
 };
 
-http.createServer((req, res) => {
+function handle(req, res) {
   // Poptávka z formuláře → HolyOS (Soukromé → Poptávky webu). Přeposílá se na veřejné API, IP návštěvníka jde s sebou.
   if (req.method === 'POST' && req.url.split('?')[0] === '/api/poptavka') {
     let body = '';
@@ -36,7 +36,10 @@ http.createServer((req, res) => {
     return;
   }
   const query = new URLSearchParams(req.url.split('?')[1] || '');
-  let url = decodeURIComponent(req.url.split('?')[0]);
+  // Skenery posílají vadné adresy (nulové bajty, neplatné %-kódování, .aws, .env…) — takové požadavky jen odmítneme
+  let url;
+  try { url = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400); return res.end('Chybný požadavek'); }
+  if (url.includes('\0') || /(^|\/)\.(?!well-known(\/|$))/.test(url) || url.includes('..')) { res.writeHead(404); return res.end('Nenalezeno'); }
 
   // Jazykové verze: /en/, /de/, /es/, /pl/, /sq/, /pt/ (čeština je na /)
   const cookies = Object.fromEntries(String(req.headers.cookie || '').split(';').map((c) => c.trim().split('=')).filter((p) => p[0]));
@@ -83,4 +86,15 @@ http.createServer((req, res) => {
     res.writeHead(200, { ...hlavicky, 'Content-Length': st.size });
     fs.createReadStream(file).pipe(res);
   });
+}
+
+// Server se nesmí zhroutit kvůli jednomu vadnému požadavku
+http.createServer((req, res) => {
+  try { handle(req, res); } catch (e) {
+    console.error('Chyba požadavku:', e && e.message);
+    if (!res.headersSent) res.writeHead(500);
+    res.end('Chyba serveru');
+  }
 }).listen(PORT, () => console.log('Web běží na portu ' + PORT));
+process.on('uncaughtException', (e) => console.error('Neošetřená chyba:', e && e.message));
+process.on('unhandledRejection', (e) => console.error('Neošetřený slib:', e && e.message));
