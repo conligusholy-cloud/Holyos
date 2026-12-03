@@ -723,6 +723,10 @@ app.get('/order/:token', (req, res) => {
 // Poptávkový list pro dodavatele (odkaz z e-mailu) + jeho veřejné API — bez přihlášení, jen token
 const purchaseInquiriesRoutes = require('./routes/purchase-inquiries.routes');
 app.use('/api/public/inquiry', purchaseInquiriesRoutes.publicRouter);
+// Poptávky z webu výroby bestseries.cz (formulář → veřejné API) + jejich správa v HolyOS
+const bsWebRoutes = require('./routes/bs-web.routes');
+app.use('/api/public/bs-web', bsWebRoutes.publicRouter);
+app.use('/api/bs-web', bsWebRoutes.adminRouter);
 app.get('/poptavka/:token', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'inquiry.html'));
 });

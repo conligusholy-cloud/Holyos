@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Poptávky webu | HOLYOS</title>
+  <link rel="icon" type="image/svg+xml" href="../../logo-holyos-icon.svg">
+  <base href="../../">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <script src="/js/column-filters.js?v=8"></script>
+  <style>
+    /* HolyOS — Poptávky z webu výroby bestseries.cz */
+    .main-wrapper { margin-left: var(--sidebar-w); flex: 1; min-height: 100vh; display: flex; flex-direction: column; }
+    .page-header { display:flex; align-items:center; gap:12px; padding:20px 24px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+    .page-header h1 { font-size:18px; font-weight:700; margin:0; }
+    .page-header .sub { font-size:13px; color:var(--text2); }
+    .content { padding:16px 24px 24px; }
+    .stats-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:16px; }
+    .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
+    .stat-card .l { font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; margin-bottom:4px; }
+    .stat-card .v { font-size:22px; font-weight:700; }
+    .stat-card.new .v { color:#38bdf8; }
+    .data-table { width:100%; border-collapse:separate; border-spacing:0; }
+    .data-table thead { position:sticky; top:0; z-index:1; }
+    .data-table th { background:var(--surface2); padding:10px 12px; text-align:left; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.5px; color:var(--text2); border-bottom:1px solid var(--border); }
+    .data-table td { padding:10px 12px; font-size:13px; border-bottom:1px solid rgba(255,255,255,.04); vertical-align:top; }
+    .data-table tbody tr.row { cursor:pointer; }
+    .data-table tbody tr.row:hover td { background:rgba(47,109,246,.07); }
+    .data-table tr.st-new td:first-child { box-shadow: inset 3px 0 0 #38bdf8; }
+    .badge { display:inline-block; padding:2px 9px; border-radius:10px; font-size:11px; font-weight:600; white-space:nowrap; }
+    .muted { color:var(--text2); }
+    .msg { max-width:380px; color:var(--text2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    tr.det td { background:rgba(255,255,255,.02); }
+    .detg { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+    .detg .k { font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; margin-bottom:3px; }
+    .detg textarea, .detg select, .detg input { width:100%; background:var(--surface2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font:inherit; font-size:13px; }
+    .detg textarea { min-height:90px; resize:vertical; }
+    .btn { padding:7px 16px; border-radius:8px; border:1px solid var(--border); font-size:13px; font-weight:600; cursor:pointer; background:var(--surface2); color:var(--text); }
+    .btn-primary { background:#2f6df6; border-color:#2f6df6; color:#fff; }
+    .btn-danger { background:rgba(239,68,68,.12); color:#ef4444; border-color:rgba(239,68,68,.3); }
+    .log { font-size:12px; color:var(--text2); max-height:160px; overflow:auto; }
+    .log div { padding:3px 0; border-bottom:1px dashed rgba(255,255,255,.06); }
+    @media (max-width: 900px) { .detg { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <aside id="sidebar" class="sidebar"></aside>
+  <div class="main-wrapper">
+    <div class="page-header">
+      <h1>📥 Poptávky webu</h1>
+      <span class="sub">Formulář „Poptejte Prádlomat" na bestseries.cz — každá odeslaná poptávka se uloží sem a přijde notifikace do Velína.</span>
+    </div>
+    <div class="content">
+      <div class="stats-row" id="stats"></div>
+      <table class="data-table" id="tbl">
+        <thead><tr><th>Přijato</th><th>Stav</th><th>Jméno a firma</th><th>Kontakt</th><th>Model</th><th>Ks</th><th>Zpráva</th><th>Follow-up</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    var s = document.createElement('script');
+    s.src = 'js/sidebar.js?v=' + Date.now();
+    s.onload = function() { renderSidebar('bs-web-poptavky'); };
+    document.head.appendChild(s);
+  </script>
+  <script>
+  (function () {
+    var ST = { new: ['Nová', '#38bdf8'], contacted: ['Kontaktován', '#60a5fa'], offer: ['Nabídka odeslána', '#a78bfa'], won: ['Objednal', '#22c55e'], lost: ['Ztraceno', '#94a3b8'], spam: ['Spam', '#ef4444'] };
+    var DATA = [], OPEN = null;
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function dt(d) { return d ? new Date(d).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'; }
+    function badge(st) { var x = ST[st] || [st, '#94a3b8']; return '<span class="badge" style="background:' + x[1] + '22;color:' + x[1] + ';border:1px solid ' + x[1] + '55">' + esc(x[0]) + '</span>'; }
+    async function api(method, url, body) {
+      var r = await fetch(url, { method: method, credentials: 'include', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(j.error || ('Chyba ' + r.status));
+      return j;
+    }
+    function detHtml(r) {
+      return '<tr class="det" data-det="' + esc(r.id) + '"><td colspan="8"><div class="detg">' +
+        '<div><div class="k">Kontakt</div><div><b>' + esc(r.name) + '</b><br><a href="mailto:' + esc(r.email) + '">' + esc(r.email) + '</a>' + (r.phone ? '<br><a href="tel:' + esc(r.phone) + '">' + esc(r.phone) + '</a>' : '') + '</div>' +
+          '<div class="k" style="margin-top:12px">Poptávka</div><div>' + esc(r.model || '—') + ' × ' + esc(r.qty || 1) + ' ks</div>' +
+          '<div class="k" style="margin-top:12px">Zpráva</div><div style="white-space:pre-line">' + esc(r.message || '—') + '</div>' +
+          '<div class="k" style="margin-top:12px">Zdroj</div><div class="muted" style="font-size:12px">' + esc(r.source || '') + (r.page ? ' · ' + esc(r.page) : '') + (r.utm && Object.keys(r.utm).length ? '<br>' + esc(JSON.stringify(r.utm)) : '') + '</div></div>' +
+        '<div><div class="k">Stav</div><select class="f-st">' + Object.keys(ST).map(function (k) { return '<option value="' + k + '"' + (k === r.status ? ' selected' : '') + '>' + ST[k][0] + '</option>'; }).join('') + '</select>' +
+          '<div class="k" style="margin-top:12px">Follow-up (datum dalšího kontaktu)</div><input type="date" class="f-fu" value="' + esc(r.followup_at || '') + '">' +
+          '<div class="k" style="margin-top:12px">Interní poznámka</div><textarea class="f-note" placeholder="Co jsme domluvili, nabídka, další krok…">' + esc(r.note || '') + '</textarea>' +
+          '<div style="display:flex;gap:8px;margin-top:10px;align-items:center"><button class="btn btn-primary f-save">Uložit</button><button class="btn btn-danger f-del">Smazat</button><span class="muted f-msg" style="font-size:12px"></span></div>' +
+          '<div class="k" style="margin-top:12px">Historie</div><div class="log">' + (r.log || []).map(function (l) { return '<div>' + dt(l.at) + (l.by ? ' · ' + esc(l.by) : '') + ' — ' + esc(l.text) + '</div>'; }).join('') + '</div></div>' +
+        '</div></td></tr>';
+    }
+    function rowHtml(r) {
+      return '<tr class="row st-' + esc(r.status) + '" data-id="' + esc(r.id) + '"><td style="white-space:nowrap">' + dt(r.created_at) + '</td><td>' + badge(r.status) + '</td><td><b>' + esc(r.name) + '</b></td>' +
+        '<td>' + esc(r.email) + (r.phone ? '<div class="muted">' + esc(r.phone) + '</div>' : '') + '</td><td>' + esc(r.model || '—') + '</td><td>' + esc(r.qty || 1) + '</td>' +
+        '<td><div class="msg" title="' + esc(r.message || '') + '">' + esc(r.message || '—') + '</div></td><td style="white-space:nowrap">' + (r.followup_at ? new Date(r.followup_at + 'T00:00:00').toLocaleDateString('cs-CZ') : '—') + '</td></tr>' +
+        (OPEN === r.id ? detHtml(r) : '');
+    }
+    var T = ColFilters.table({
+      table: '#tbl',
+      columns: [
+        { key: 'at', label: 'Přijato', type: 'date', ph: 'dd.mm.rrrr', get: function (r) { return r.created_at; } },
+        { key: 'st', label: 'Stav', type: 'text', ph: 'Stav…', enum: true, get: function (r) { return (ST[r.status] || [r.status])[0]; } },
+        { key: 'name', label: 'Jméno', type: 'text', ph: 'Jméno, firma…', get: function (r) { return r.name; } },
+        { key: 'contact', label: 'Kontakt', type: 'text', ph: 'E-mail, telefon…', get: function (r) { return (r.email || '') + ' ' + (r.phone || ''); } },
+        { key: 'model', label: 'Model', type: 'text', ph: 'Model…', enum: true, get: function (r) { return r.model || ''; } },
+        { key: 'qty', label: 'Ks', type: 'num', ph: '=', get: function (r) { return Number(r.qty) || 1; } },
+        { key: 'msg', label: 'Zpráva', type: 'text', ph: 'Text…', get: function (r) { return r.message || ''; } },
+        { key: 'fu', label: 'Follow-up', type: 'date', ph: 'dd.mm.rrrr', get: function (r) { return r.followup_at || ''; } },
+      ],
+      renderRow: rowHtml, noun: 'poptávek', emptyText: 'Zatím žádné poptávky z webu.', limit: 1000,
+    });
+    function stats() {
+      var n = function (st) { return DATA.filter(function (r) { return r.status === st; }).length; };
+      var m30 = DATA.filter(function (r) { return Date.now() - new Date(r.created_at) < 30 * 86400e3; }).length;
+      document.getElementById('stats').innerHTML =
+        '<div class="stat-card new"><div class="l">Nové</div><div class="v">' + n('new') + '</div></div>' +
+        '<div class="stat-card"><div class="l">Za 30 dní</div><div class="v">' + m30 + '</div></div>' +
+        '<div class="stat-card"><div class="l">Nabídka odeslána</div><div class="v">' + n('offer') + '</div></div>' +
+        '<div class="stat-card"><div class="l">Objednali</div><div class="v" style="color:#22c55e">' + n('won') + '</div></div>' +
+        '<div class="stat-card"><div class="l">Celkem</div><div class="v">' + DATA.length + '</div></div>';
+    }
+    async function load() {
+      try { var j = await api('GET', '/api/bs-web/inquiries'); DATA = j.items || []; stats(); T.setRows(DATA); }
+      catch (e) { document.querySelector('#tbl tbody').innerHTML = '<tr><td colspan="8" class="muted">' + esc(e.message) + '</td></tr>'; }
+    }
+    document.getElementById('tbl').addEventListener('click', async function (e) {
+      var det = e.target.closest('tr.det');
+      if (det) {
+        var id = det.getAttribute('data-det'), m = det.querySelector('.f-msg');
+        if (e.target.closest('.f-save')) {
+          try { var j = await api('PUT', '/api/bs-web/inquiries/' + encodeURIComponent(id), { status: det.querySelector('.f-st').value, note: det.querySelector('.f-note').value, followup_at: det.querySelector('.f-fu').value });
+            var i = DATA.findIndex(function (x) { return x.id === id; }); if (i >= 0) DATA[i] = j.item; stats(); T.setRows(DATA); } catch (er) { m.textContent = er.message; }
+        } else if (e.target.closest('.f-del')) {
+          if (!confirm('Opravdu smazat tuto poptávku? Nelze vrátit.')) return;
+          try { await api('DELETE', '/api/bs-web/inquiries/' + encodeURIComponent(id)); DATA = DATA.filter(function (x) { return x.id !== id; }); OPEN = null; stats(); T.setRows(DATA); } catch (er) { m.textContent = er.message; }
+        }
+        return;
+      }
+      var tr = e.target.closest('tr.row'); if (!tr) return;
+      var rid = tr.getAttribute('data-id'); OPEN = OPEN === rid ? null : rid; T.setRows(DATA);
+    });
+    load();
+  })();
+  </script>
+  <script src="js/top-bar.js"></script>
+</body>
+</html>
