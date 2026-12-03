@@ -98,6 +98,24 @@ router.post('/:id(\\d+)/kontakt', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// POST /:id/stav {stav} — rychlá ruční změna stavu jednání přímo z tabulky (bez otevírání formuláře)
+router.post('/:id(\\d+)/stav', async (req, res, next) => {
+  try {
+    const stav = req.body && req.body.stav;
+    if (!STAVY.includes(stav)) return res.status(400).json({ error: 'Neplatný stav' });
+    const list = await load();
+    const p = list.find((x) => x.id === Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Partner nenalezen' });
+    const now = new Date().toISOString();
+    if (p.stav !== stav) {
+      p.historie = (p.historie || []).concat([{ at: now, z: p.stav || null, na: stav }]).slice(-40);
+      p.stav = stav; p.updated_at = now;
+      await save(list);
+    }
+    res.json({ ok: true, partner: p });
+  } catch (e) { next(e); }
+});
+
 // POST /:id/krok-hotovo — další krok je splněný: zapíše se do historie a pole se vyprázdní
 router.post('/:id(\\d+)/krok-hotovo', async (req, res, next) => {
   try {

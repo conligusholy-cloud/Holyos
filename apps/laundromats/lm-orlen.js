@@ -66,6 +66,7 @@ module.exports = function (app, ctx) {
   app.get('/admin/api/orlen/:id(\\d+)/zaznam/:view', requireAdmin, J((req) => hos('GET', '/' + req.params.id + '/zaznam/' + encodeURIComponent(req.params.view))));
   app.post('/admin/api/orlen/:id(\\d+)/skryt-relaci', requireAdmin, js, J((req) => hos('POST', '/' + req.params.id + '/skryt-relaci', req.body || {})));
   app.post('/admin/api/orlen/:id(\\d+)/smazat-navstevu', requireAdmin, js, J((req) => hos('POST', '/' + req.params.id + '/smazat-navstevu', req.body || {})));
+  app.post('/admin/api/orlen/:id(\\d+)/stav', requireAdmin, js, J((req) => hos('POST', '/' + req.params.id + '/stav', req.body || {})));
   app.post('/admin/api/orlen/:id(\\d+)/kontakt', requireAdmin, J((req) => hos('POST', '/' + req.params.id + '/kontakt')));
   app.post('/admin/api/orlen/:id(\\d+)/krok-hotovo', requireAdmin, J((req) => hos('POST', '/' + req.params.id + '/krok-hotovo')));
   // Kontaktní osoby a historie komunikace u partnera
@@ -93,6 +94,8 @@ module.exports.CSS = `.orl-grid{display:grid;grid-template-columns:repeat(4,1fr)
 .orl-kpi{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.orl-kpi div{flex:1;min-width:150px;border:1px solid var(--border);border-radius:10px;padding:9px 12px}
 .orl-kpi b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.orl-kpi span{font-size:12px;color:var(--text2)}
 .orl-stale{color:#fbbf24}
+select.orl-stsel{background:transparent;cursor:pointer;font-family:inherit;padding:2px 4px;max-width:120px}
+select.orl-stsel option{background:#1f2937;color:#e5e7eb}
 .orl-krok b{font-weight:600}.orl-krok .t{font-size:12px;color:var(--text2);white-space:nowrap}.orl-krok.dnes .t{color:#fbbf24;font-weight:700}.orl-krok.po .t{color:#f87171;font-weight:700}.orl-krok button{margin-top:4px}
 .orl-sp{background:var(--bg2,#0b1220);color:var(--text);border:1px solid var(--border2);border-radius:8px;padding:4px 6px;font:inherit;font-size:13px;max-width:130px}.orl-ws{border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:8px}.orl-ws summary{cursor:pointer;font-size:13.5px}.orl-wl{margin-top:8px;max-height:360px;overflow:auto;border-top:1px solid var(--border);padding-top:6px}.orl-wr{font-size:13px;padding:2px 0}.orl-ws.tst{opacity:.65;border-style:dashed}.orl-lr{cursor:pointer}.orl-lr:hover td{background:rgba(148,163,184,.07)}.orl-lr.open td{background:rgba(148,163,184,.1)}.orl-ar{color:var(--text2);display:inline-block;width:12px}
 .orl-chip{display:inline-block;font-size:11.5px;border:1px solid var(--border2);border-radius:99px;padding:0 7px;color:var(--text2)}

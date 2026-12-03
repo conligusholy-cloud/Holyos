@@ -196,7 +196,7 @@ function rowHtml(p){
   +'<td class="small">'+e(p.region||'—')+'</td>'
   +'<td class="num">'+cis(p.kusu)+'</td>'
   +'<td class="num">'+(p.investice?cis(p.investice)+' Kč':'—')+'</td>'
-  +'<td><span class="orl-st '+e(p.stav)+'">'+e(ST[p.stav]||p.stav)+'</span></td>'
+  +'<td><select class="orl-st orl-stsel '+e(p.stav)+'" data-orl-stav="'+p.id+'" title="Ručně změnit stav jednání">'+PORADI.map(function(k){return '<option value="'+k+'"'+(p.stav===k?' selected':'')+'>'+ST[k]+'</option>';}).join('')+'</select></td>'
   +krokCell(p)
   +'<td class="small'+(spi?' orl-stale':'')+'">'+den(p.kontakt_at)+(d!=null?'<div class="muted">před '+d+' dny</div>':'')+'</td>'
   +'<td class="a"><button class="btn sec sm" data-orl-kont="'+p.id+'" title="Zapsat, že jsem se dnes ozval">✓ Ozval jsem se</button> '
@@ -314,7 +314,9 @@ function autoKon(ev){var i=ev.target;if(!i.matches||!i.matches('[data-mf]')||i.g
  var pid=mb.getAttribute('data-pid');clearTimeout(KT[pid]);var st=mb.querySelector('.orl-kon');if(st){st.style.color='';st.textContent='Rozepsáno…';}
  KT[pid]=setTimeout(function(){if(document.body.contains(mb))saveDraft(mb,true);},1500);}
 P.addEventListener('input',autoKon);P.addEventListener('change',autoKon);
-P.addEventListener('change',function(ev){var sel=ev.target.closest&&ev.target.closest('[data-orl-sp]');if(!sel)return;
+P.addEventListener('change',function(ev){var st=ev.target.closest&&ev.target.closest('[data-orl-stav]');
+ if(st){st.disabled=true;req('/admin/api/orlen/'+st.getAttribute('data-orl-stav')+'/stav',{stav:st.value}).then(function(j){upd(j.partner);}).catch(function(er){alert(er.message);load();});return;}
+ var sel=ev.target.closest&&ev.target.closest('[data-orl-sp]');if(!sel)return;
  sel.disabled=true;req('/admin/api/orlen/'+sel.getAttribute('data-orl-sp')+'/spravce',{spravce_email:sel.value,spravce_jmeno:spName(sel.value)}).then(function(j){upd(j.partner);}).catch(function(er){alert(er.message);sel.disabled=false;});});
 window.__lmOrlenLoad=function(){if(list===null)load();};
 if(P.style.display!=='none')load(); // obnovení stránky (F5) na záložce Orlen
