@@ -3,8 +3,8 @@ var root=document.getElementById('mt'),P=root&&root.querySelector('.mt-orl');if(
 var list=null,cur=null,T=null,OPEN={},SP=[],ME='';
 function loadSp(){return req('/admin/api/orlen/spravci').then(function(j){SP=j.spravci||[];ME=j.me||'';}).catch(function(){});}
 function spName(em){var m=SP.filter(function(x){return x.email&&x.email.toLowerCase()===String(em||'').toLowerCase();})[0];return m?m.jmeno:'';}
-var ST={oslovit:'oslovit',osloven:'osloven',schuzka:'schůzka',jedna:'jedná se',dohodnuto:'dohodnuto',odmitl:'odmítl'};
-var PORADI=['oslovit','osloven','schuzka','jedna','dohodnuto','odmitl'];
+var ST={oslovit:'oslovit',nedovolano:'nedovoláno',osloven:'osloven',schuzka:'schůzka',jedna:'jedná se',dohodnuto:'dohodnuto',odmitl:'odmítl'};
+var PORADI=['oslovit','nedovolano','osloven','schuzka','jedna','dohodnuto','odmitl'];
 var TYP={hovor:'📞 Hovor',email:'✉️ E-mail',schuzka:'🤝 Schůzka',zprava:'💬 Zpráva',jine:'📝 Jiné'};
 var SMER={ven:'my → oni',dovnitr:'oni → nám'};
 function req(u,b){return fetch(u,{method:b===undefined?'GET':'POST',headers:b===undefined?{}:{'Content-Type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('Chyba '+r.status));return j;});});}

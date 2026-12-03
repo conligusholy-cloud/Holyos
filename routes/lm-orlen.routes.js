@@ -22,7 +22,7 @@ router.use((req, res, next) => {
 const KEY = 'lm_orlen_partneri';
 // Stavy jednání, v pořadí, v jakém se jimi prochází. Odmítl je vedle nich:
 // není to krok dozadu, je to konec cesty, a v součtech se nepočítá.
-const STAVY = ['oslovit', 'osloven', 'schuzka', 'jedna', 'dohodnuto', 'odmitl'];
+const STAVY = ['oslovit', 'nedovolano', 'osloven', 'schuzka', 'jedna', 'dohodnuto', 'odmitl'];
 const load = async () => { const v = await settings.getSetting(KEY, { type: 'json', defaultValue: [] }).catch(() => []); return Array.isArray(v) ? v : []; };
 const save = (list) => settings.setSetting(KEY, list.slice(0, 2000), { type: 'json',
   description: 'Laundromats — spolupráce Orlen: partneři, kteří by prádlomaty zainvestovali' });
