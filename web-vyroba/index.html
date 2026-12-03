@@ -317,6 +317,80 @@ footer .logo{color:#fff;margin-bottom:14px}footer .logo img{height:auto;width:34
  .feat{grid-template-columns:1fr}.tl{grid-template-columns:1fr;gap:34px}.tl:before{display:none}
  .row2{grid-template-columns:1fr}section{padding:68px 0}form{padding:26px}
 }
+
+/* ── Responzivita: malé PC / tablet / telefon ── */
+html,body{overflow-x:clip}
+h1,h2,h3{overflow-wrap:break-word;hyphens:manual}
+img,video{max-width:100%}
+.hero .wrap>*,.about>*,.tech>*,.prod>*,.contact>*,.brand>*,.grow>*,.equip>*,.models>*,.apps>*,.ap.hugo>*,.gr>*,.feat>*,.steps>*,.refs>*,footer .cols>*{min-width:0}
+@media(hover:none){.mod:hover{transform:none;box-shadow:none}.step:hover:after{transform:scaleX(0)}}
+@media(max-width:1200px){
+ section{padding:88px 0}.head{margin-bottom:44px}
+ .about,.tech,.contact,.prod{gap:44px}.brand{gap:36px}.grow{gap:40px}.equip{gap:32px;padding:36px}
+ .hero .wrap{gap:32px;padding-top:68px;padding-bottom:60px}
+ .models{gap:18px}.mod .bd{padding:22px 22px 26px}.mod h3{font-size:30px}
+ .step{padding:30px 22px 34px}.step b{font-size:56px}
+ .ap{padding:32px 28px}.ap.hugo{grid-template-columns:1fr 210px}
+ footer .cols{grid-template-columns:1.2fr 1fr 1fr;gap:28px}footer .cols>div:first-child{grid-column:1/-1}
+}
+@media(max-width:1024px){
+ .steps{grid-template-columns:1fr 1fr}.step{border-bottom:1px solid var(--ln)}.step:nth-child(2n){border-right:0}
+ .refs{grid-template-columns:repeat(2,1fr)}
+ .feat div{padding:24px 20px}
+ .eq3 b{font-size:34px}
+ .mod li{font-size:14px}
+}
+@media(max-width:920px){
+ .models{max-width:560px;margin:0 auto}
+ .facts .wrap{grid-template-columns:repeat(3,1fr)}.fact{border-bottom:0;padding:24px 16px}.fact b{font-size:38px}
+ .hero-art{order:2}
+ .pillar{grid-template-columns:56px 1fr}
+ .gcard{padding:24px}
+ footer .cols{grid-template-columns:1fr 1fr}
+}
+@media(max-width:640px){
+ .facts .wrap{grid-template-columns:1fr;padding:0}.fact{flex-direction:row;align-items:baseline;gap:14px;padding:16px 18px;border-right:0;border-bottom:1px solid var(--ln)}.fact:last-child{border-bottom:0}.fact b{font-size:32px;min-width:120px}.fact span{margin-top:0}
+ .steps{grid-template-columns:1fr}.step{border-right:0}
+}
+@media(max-width:560px){
+ .wrap{padding:0 18px}
+ section{padding:56px 0}.head{margin-bottom:30px}
+ .hero .wrap{padding-top:34px;padding-bottom:40px;gap:26px}
+ .hero h1{font-size:clamp(28px,8.6vw,36px)!important}
+ .kick{font-size:11px;margin-bottom:18px}.kick:before{width:28px}
+ .lead{font-size:16.5px;margin:18px 0 22px}.sub{font-size:16px}
+ .places{gap:6px;margin:0 0 22px}.places .pl{padding:7px 11px;font-size:13px}.places .pl svg{width:16px;height:16px}
+ .cta{flex-direction:column}.cta .btn{width:100%;justify-content:center}
+ .origin{font-size:11.5px;align-items:flex-start}
+ .hvid{border-radius:18px;aspect-ratio:4/5}
+ h2{font-size:clamp(26px,7.6vw,34px)}
+ .about p{font-size:16px}.pillar{grid-template-columns:44px 1fr;padding:20px 0}.pillar b{font-size:26px}.pillar h3{font-size:16px}
+ .step{padding:24px 20px 26px}.step b{font-size:44px;margin-bottom:12px}
+ .mod .pic{height:230px;padding:16px}.mod .bd{padding:20px 18px 22px}.mod h3{font-size:28px}.mod li{font-size:13.5px;gap:10px}.mod li span{font-size:10.5px}
+ .stamp{top:16px;right:16px;width:38px;height:38px}
+ .ap{padding:24px 20px}.ap h3{font-size:24px}.ap li{grid-template-columns:28px 1fr;gap:12px;font-size:15px}.ap li svg{width:24px;height:24px}
+ .equip{padding:22px 18px}.equip h3{font-size:22px}.eq3{gap:8px}.eq3 div{padding:14px 6px}.eq3 b{font-size:26px}.eq3 span{font-size:10px;letter-spacing:.06em}
+ .brand .lead2{font-size:16px}.refs{gap:12px}.ref figcaption{font-size:12px}
+ .ce{font-size:13px;width:auto}
+ .gbars{height:200px;gap:10px}.gb b{font-size:20px}.gl{gap:10px;font-size:11px}.gyoy{flex-wrap:wrap;gap:8px}.gyoy b{font-size:30px}
+ .road:before,.road .fill{left:52px}.road li{gap:26px}.road li:before{left:46px}.road li.goalstep:before{left:43px}.road .y{width:38px;font-size:13.5px}.road b{font-size:15px}.road p{font-size:13.5px}
+ .hl{padding:22px 20px}.hl b{font-size:44px}
+ .tp{padding-right:0}.tp b{font-size:46px}.tp p{font-size:15px}
+ .feat div{padding:22px 18px}
+ .netmap{min-height:320px}
+ .spec{font-size:14.5px}.spec th{width:42%;font-size:11px}
+ form{padding:20px 16px;gap:14px}
+ input,textarea,select{font-size:16px}
+ footer{padding:42px 0 26px}footer .cols{grid-template-columns:1fr;gap:22px}footer .logo img{width:260px}
+ .bot{flex-direction:column;gap:8px}
+ .note{font-size:13.5px}
+}
+@media(max-width:380px){
+ .wrap{padding:0 14px}
+ .navcta{display:none!important}
+ .fact b{min-width:96px;font-size:28px}
+ .mod li{flex-wrap:wrap}.mod li em{text-align:left}
+}
 </style>
 </head>
 <body>
