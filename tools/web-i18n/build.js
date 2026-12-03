@@ -124,11 +124,18 @@ function build() {
       const t = tr(cs); if (!t) return;
       out = out.split("'" + cs + "'").join("'" + esc(t, "'") + "'");
       out = out.split('"' + cs + '"').join('"' + esc(t, '"') + '"');
-      out = out.split('>' + cs + '</h3>').join('>' + t + '</h3>');
-      out = out.split('>' + cs + '</p>').join('>' + t + '</p>');
+      // tyto dva texty jsou uvnitř JS řetězce v apostrofech → apostrof v překladu (např. albánské „t'ju“) se musí escapovat
+      out = out.split('>' + cs + '</h3>').join('>' + esc(t, "'") + '</h3>');
+      out = out.split('>' + cs + '</p>').join('>' + esc(t, "'") + '</p>');
     });
     out = out.split("toLocaleString('cs-CZ')").join("toLocaleString('" + L.locale + "')");
     out = out.split('(x.j&&x.j.error)||').join('');
+    // Kontrola: každý inline skript musí jít přeložit (jinak by na stránce přestaly fungovat grafy, mapa, formulář…)
+    const vm = require('vm');
+    (out.match(/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/g) || []).forEach((blk, i) => {
+      const code = blk.replace(/^<script[^>]*>/, '').replace(/<\/script>$/, '');
+      try { new vm.Script(code); } catch (e) { console.error('[' + lang + '] CHYBA v JavaScriptu (skript ' + i + '): ' + e.message); problems++; }
+    });
     const dir = path.join(ROOT, lang);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'index.html'), out);

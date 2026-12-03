@@ -782,7 +782,7 @@ function odeslat(ev){
   b.disabled=true;b.textContent='Po dërgohet…';
   fetch('/api/poptavka',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:v('n'),email:v('e'),phone:v('t'),model:v('k'),qty:v('q'),message:v('m'),website:v('hp'),page:location.pathname+location.hash,utm:utm})})
   .then(function(r){return r.json().then(function(j){return {ok:r.ok&&j.ok,j:j}})})
-  .then(function(x){if(x.ok){document.getElementById('pf').innerHTML='<div style="padding:30px 6px;text-align:center"><div style="font-size:44px;line-height:1">✓</div><h3 style="margin:14px 0 8px;font-size:24px;text-transform:uppercase">Faleminderit, e kemi kërkesën</h3><p style="color:#b3bdc8;margin:0">Do t'ju kontaktojmë me një ofertë, zakonisht brenda një dite pune.</p></div>';}
+  .then(function(x){if(x.ok){document.getElementById('pf').innerHTML='<div style="padding:30px 6px;text-align:center"><div style="font-size:44px;line-height:1">✓</div><h3 style="margin:14px 0 8px;font-size:24px;text-transform:uppercase">Faleminderit, e kemi kërkesën</h3><p style="color:#b3bdc8;margin:0">Do t\'ju kontaktojmë me një ofertë, zakonisht brenda një dite pune.</p></div>';}
     else{b.disabled=false;b.textContent='Dërgo kërkesën';m.style.color='#f87171';m.textContent='Kërkesa nuk u dërgua dot, ju lutemi provoni përsëri.';}})
   .catch(function(){b.disabled=false;b.textContent='Dërgo kërkesën';m.style.color='#f87171';m.textContent='Gabim lidhjeje, ju lutemi provoni përsëri.';});
   return false;
