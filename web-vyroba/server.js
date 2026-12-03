@@ -6,6 +6,7 @@ const path = require('path');
 const ROOT = __dirname;
 const PORT = process.env.PORT || 3000;
 const HOLYOS_URL = String(process.env.HOLYOS_URL || 'https://app.holyos.cz').replace(/\/$/, '');
+const LANGS = ['en', 'de', 'es', 'pl', 'sq', 'pt'];
 const TYPY = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8', '.json': 'application/json',
@@ -34,8 +35,30 @@ http.createServer((req, res) => {
     });
     return;
   }
+  const query = new URLSearchParams(req.url.split('?')[1] || '');
   let url = decodeURIComponent(req.url.split('?')[0]);
-  if (url === '/') url = '/index.html';
+
+  // Jazykové verze: /en/, /de/, /es/, /pl/, /sq/, /pt/ (čeština je na /)
+  const cookies = Object.fromEntries(String(req.headers.cookie || '').split(';').map((c) => c.trim().split('=')).filter((p) => p[0]));
+  const setLang = (l) => 'bs_lang=' + l + '; Path=/; Max-Age=31536000; SameSite=Lax';
+  if (url === '/' && (req.method === 'GET' || req.method === 'HEAD')) {
+    // Ruční volba jazyka (přepínač) se pamatuje v cookie
+    if (query.get('lang') === 'cs') { res.writeHead(302, { Location: '/', 'Set-Cookie': setLang('cs'), 'Cache-Control': 'no-store' }); return res.end(); }
+    // Nový návštěvník: jazyk podle prohlížeče, jinak čeština (roboti bez Accept-Language dostanou češtinu)
+    let want = LANGS.includes(cookies.bs_lang) || cookies.bs_lang === 'cs' ? cookies.bs_lang : '';
+    if (!want) {
+      const al = String(req.headers['accept-language'] || '').toLowerCase().split(',').map((x) => x.trim().split(/[;-]/)[0]);
+      want = al.find((x) => x === 'cs' || x === 'sk' || LANGS.includes(x)) || '';
+      if (want === 'sk') want = 'cs';
+    }
+    if (want && want !== 'cs') { res.writeHead(302, { Location: '/' + want + '/', Vary: 'Accept-Language, Cookie', 'Cache-Control': 'no-store' }); return res.end(); }
+  }
+  const mLang = url.match(/^\/([a-z]{2})(\/.*)?$/);
+  if (mLang && LANGS.includes(mLang[1])) {
+    if (!mLang[2]) { res.writeHead(301, { Location: '/' + mLang[1] + '/' }); return res.end(); }
+    res.setHeader('Set-Cookie', setLang(mLang[1]));
+  }
+  if (url.endsWith('/')) url += 'index.html';
   const file = path.normalize(path.join(ROOT, url));
   // Ochrana proti úniku mimo složku a zákaz servírování zdrojů serveru
   if (!file.startsWith(ROOT) || /server\.js$|package\.json$/.test(file)) {

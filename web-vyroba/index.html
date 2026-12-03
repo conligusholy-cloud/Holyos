@@ -6,6 +6,17 @@
 <title>BS Laundromats Industries — výrobce Prádlomatů</title>
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png"><link rel="icon" type="image/png" sizes="512x512" href="/img/favicon-512.png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <meta name="description" content="Best Series s.r.o. je český výrobce samoobslužných prádelen (Prádlomatů). Konstrukce, montáž a programování ve vlastních výrobních prostorách.">
+<!--LANG-HEAD-->
+<link rel="canonical" href="https://www.bestseries.cz/">
+<link rel="alternate" hreflang="cs" href="https://www.bestseries.cz/">
+<link rel="alternate" hreflang="en" href="https://www.bestseries.cz/en/">
+<link rel="alternate" hreflang="de" href="https://www.bestseries.cz/de/">
+<link rel="alternate" hreflang="es" href="https://www.bestseries.cz/es/">
+<link rel="alternate" hreflang="pl" href="https://www.bestseries.cz/pl/">
+<link rel="alternate" hreflang="sq" href="https://www.bestseries.cz/sq/">
+<link rel="alternate" hreflang="pt" href="https://www.bestseries.cz/pt/">
+<link rel="alternate" hreflang="x-default" href="https://www.bestseries.cz/en/">
+<!--/LANG-HEAD-->
 <style>
 .places{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-6px 0 26px}.places .pl-k{width:100%;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--st);margin-bottom:2px}.places .pl{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--ln);background:var(--k2);color:var(--tx);font-size:14px;font-weight:600;border-radius:999px}.places .pl svg{width:18px;height:18px;color:var(--or)}
 :root{--k:#0d1013;--k2:#14181d;--k3:#1c2229;--ln:#2a323b;--st:#8b97a5;--tx:#e9eef3;--or:#2f6df6;--or2:#1f55d6;--w:#f4f5f6;--w2:#e6e9ec;--ink:#14181d;--ink2:#4a5561;--lw:#d4d9de}
@@ -28,6 +39,14 @@ nav.mainnav a.act,.more-b.act{color:#fff}nav.mainnav>a.act:after,.more-b.act:aft
 .more{position:relative}.more-b{background:none;border:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px}.more-b svg{width:15px;height:15px;transition:transform .2s}.more.on .more-b svg{transform:rotate(180deg)}
 .more-m{display:none;position:absolute;right:-14px;top:calc(100% + 12px);min-width:200px;flex-direction:column;padding:8px;background:var(--k2);border:1px solid var(--ln);box-shadow:0 18px 40px rgba(0,0,0,.45)}.more.on .more-m{display:flex}
 .more-m a{padding:11px 14px!important;color:var(--tx)}.more-m a:hover,.more-m a.act{background:var(--k3);color:#fff}
+.lang{position:relative;flex:none}
+.lang-b{display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 12px;border-radius:21px;border:1px solid var(--ln);background:transparent;color:var(--st);font:inherit;font-size:12.5px;font-weight:800;letter-spacing:.08em;cursor:pointer;transition:.18s}
+.lang-b:hover,.lang.on .lang-b{color:#fff;border-color:var(--or);background:rgba(47,109,246,.15)}
+.lang-b svg{width:16px;height:16px}.lang-b .ch{width:13px;height:13px;transition:transform .2s}.lang.on .lang-b .ch{transform:rotate(180deg)}
+.lang-m{display:none;position:absolute;right:0;top:calc(100% + 12px);min-width:170px;flex-direction:column;padding:6px;background:var(--k2);border:1px solid var(--ln);box-shadow:0 18px 40px rgba(0,0,0,.45);z-index:70}.lang.on .lang-m{display:flex}
+.lang-m a{padding:10px 14px;color:var(--tx);font-size:14px;font-weight:700;display:flex;justify-content:space-between;gap:16px}.lang-m a:hover{background:var(--k3);color:#fff}.lang-m a.cur{color:#fff;background:var(--k3)}.lang-m a.cur:after{content:'✓';color:var(--or)}
+.mlang{display:none;margin-top:22px;flex-wrap:wrap;gap:8px}.mnav .mlang a{padding:9px 14px;border:1px solid var(--ln);font-size:13px;letter-spacing:.06em;text-transform:none}.mnav .mlang a.cur{border-color:var(--or);color:#fff}
+@media(max-width:560px){.lang{display:none}.mlang{display:flex}}
 .navcta .s{display:none}
 .burger{display:none;width:44px;height:44px;border:1px solid var(--ln);background:transparent;cursor:pointer;flex-direction:column;justify-content:center;align-items:center;gap:5px;flex:none}
 .burger span{display:block;width:20px;height:2px;background:var(--tx);transition:transform .2s,opacity .2s}
@@ -406,13 +425,17 @@ img,video{max-width:100%}
     </nav>
     <a class="btn p navcta" href="#kontakt"><span class="l">Poptat Prádlomat</span><span class="s">Poptat</span></a>
     <a class="loginbtn" href="https://www.bestseries2.cz/login" target="_blank" rel="noopener" title="Přihlášení" aria-label="Přihlášení do systému Best Series 2.0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></a>
+    <div class="lang" id="lang"><button type="button" class="lang-b" aria-haspopup="true" aria-expanded="false" aria-label="Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span class="lc">CS</span><svg class="ch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="lang-m"><a href="/?lang=cs" hreflang="cs" lang="cs" data-l="cs" class="cur">Čeština</a><a href="/en/" hreflang="en" lang="en" data-l="en">English</a><a href="/de/" hreflang="de" lang="de" data-l="de">Deutsch</a><a href="/es/" hreflang="es" lang="es" data-l="es">Español</a><a href="/pl/" hreflang="pl" lang="pl" data-l="pl">Polski</a><a href="/sq/" hreflang="sq" lang="sq" data-l="sq">Shqip</a><a href="/pt/" hreflang="pt" lang="pt" data-l="pt">Português</a></div></div>
     <button type="button" class="burger" aria-label="Otevřít menu" aria-expanded="false" aria-controls="mnav"><span></span><span></span><span></span></button>
   </div>
 </header>
   <div class="mnav" id="mnav" hidden>
     <a href="#modely">Modely</a><a href="#vyroba">Výroba</a><a href="#proces">Proces</a><a href="#rust">Růst</a><a href="#technologie">Technologie</a><a href="#aplikace">Aplikace</a><a href="#znacka">Značka</a><a href="#pusobime">Působnost</a><a href="#kontakt">Kontakt</a>
     <a class="btn p" href="#kontakt">Poptat Prádlomat</a>
+    <div class="mlang"><a href="/?lang=cs" hreflang="cs" lang="cs" data-l="cs" class="cur">Čeština</a><a href="/en/" hreflang="en" lang="en" data-l="en">English</a><a href="/de/" hreflang="de" lang="de" data-l="de">Deutsch</a><a href="/es/" hreflang="es" lang="es" data-l="es">Español</a><a href="/pl/" hreflang="pl" lang="pl" data-l="pl">Polski</a><a href="/sq/" hreflang="sq" lang="sq" data-l="sq">Shqip</a><a href="/pt/" hreflang="pt" lang="pt" data-l="pt">Português</a></div>
   </div>
+<script>(function(){var l=document.getElementById('lang');if(!l)return;var b=l.querySelector('.lang-b');b.addEventListener('click',function(e){e.stopPropagation();var o=!l.classList.contains('on');l.classList.toggle('on',o);b.setAttribute('aria-expanded',o)});document.addEventListener('click',function(e){if(!e.target.closest('.lang')){l.classList.remove('on');b.setAttribute('aria-expanded',false)}});document.addEventListener('keydown',function(e){if(e.key==='Escape')l.classList.remove('on')})})();</script>
 <script>(function(){var h=document.querySelector('header'),b=h.querySelector('.burger'),m=document.getElementById('mnav'),mo=h.querySelector('.more'),mb=h.querySelector('.more-b');
 function setM(o){m.hidden=!o;b.setAttribute('aria-expanded',o);b.classList.toggle('on',o);document.documentElement.classList.toggle('mnav-open',o)}
 b.addEventListener('click',function(){setM(m.hidden)});m.addEventListener('click',function(e){if(e.target.closest('a'))setM(false)});

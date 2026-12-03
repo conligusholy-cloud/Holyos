@@ -1,0 +1,846 @@
+[
+ {
+  "id": "t5c32b6ba",
+  "cs": "Modely"
+ },
+ {
+  "id": "t389efe2a",
+  "cs": "Výroba"
+ },
+ {
+  "id": "t1d6b9194",
+  "cs": "Technologie"
+ },
+ {
+  "id": "t523868eb",
+  "cs": "Aplikace"
+ },
+ {
+  "id": "t67ca7439",
+  "cs": "Značka"
+ },
+ {
+  "id": "tb3d468c6",
+  "cs": "Více"
+ },
+ {
+  "id": "t3c9b101e",
+  "cs": "Proces"
+ },
+ {
+  "id": "tfb38765f",
+  "cs": "Růst"
+ },
+ {
+  "id": "t0e859b69",
+  "cs": "Působnost"
+ },
+ {
+  "id": "ta92b9bcb",
+  "cs": "Kontakt"
+ },
+ {
+  "id": "t883498a4",
+  "cs": "<span class=\"l\">Poptat Prádlomat</span><span class=\"s\">Poptat</span>"
+ },
+ {
+  "id": "t710dadff",
+  "cs": "Poptat Prádlomat"
+ },
+ {
+  "id": "tb32ff95e",
+  "cs": "Navrženo a vyrobeno v ČR"
+ },
+ {
+  "id": "te9f731a2",
+  "cs": "Průmyslová prádelna. <em>Velikost parkovacího místa.</em>"
+ },
+ {
+  "id": "td9ded4fa",
+  "cs": "České samoobslužné prádelny pro vaše podnikání. Vlastní výroba, vzdálený dohled a provedení ve vaší značce."
+ },
+ {
+  "id": "tf1294ede",
+  "cs": "Vhodná umístění"
+ },
+ {
+  "id": "t8d0cd2b2",
+  "cs": "Čerpací stanice"
+ },
+ {
+  "id": "t0806b035",
+  "cs": "Obchodní centra"
+ },
+ {
+  "id": "t4e2ec279",
+  "cs": "Kempy"
+ },
+ {
+  "id": "tb32b38e6",
+  "cs": "Samostatné provozy"
+ },
+ {
+  "id": "tdcbf3914",
+  "cs": "Samoobslužné myčky"
+ },
+ {
+  "id": "tfe6f46b6",
+  "cs": "Sídliště"
+ },
+ {
+  "id": "t75b4f365",
+  "cs": "Vybrat model"
+ },
+ {
+  "id": "t27dde7c5",
+  "cs": "Výrobce Prádlomatů · vlastní výroba 4 500 m²"
+ },
+ {
+  "id": "tc4d3fc19",
+  "cs": "<b>2018</b><span>zkušenosti od roku</span>"
+ },
+ {
+  "id": "t7c0370d0",
+  "cs": "<b>7</b><span>zemí s našimi stroji</span>"
+ },
+ {
+  "id": "t94faa1d1",
+  "cs": "<b>4 500 m²</b><span>vlastní výrobní hala v ČR</span>"
+ },
+ {
+  "id": "t1e7ad8cd",
+  "cs": "Naše Prádlomaty"
+ },
+ {
+  "id": "t25cdea71",
+  "cs": "Tři modely. Jeden výrobce."
+ },
+ {
+  "id": "t461bc273",
+  "cs": "Prádlomat vyrábíme ve třech velikostech. Všechny jsou naší vlastní konstrukce, s naším řízením a ovládáním One-Touch."
+ },
+ {
+  "id": "t9eeec823",
+  "cs": "Nižší investice"
+ },
+ {
+  "id": "tdaf4f87e",
+  "cs": "Nejmenší model pro první nasazení. Kompaktní jednotka s ovládáním One-Touch."
+ },
+ {
+  "id": "t0d086ed1",
+  "cs": "<span>Výbava</span><em>pračka 18 kg<br>sušička 18 kg</em>"
+ },
+ {
+  "id": "tabbb072f",
+  "cs": "<span>Ovládání</span>One-Touch"
+ },
+ {
+  "id": "tcc3ce156",
+  "cs": "<span>Platba</span>Karta, mince, bankovky"
+ },
+ {
+  "id": "te39daaf0",
+  "cs": "<span>Kombinace</span>Lze upravit"
+ },
+ {
+  "id": "t139e1158",
+  "cs": "<span>Vzhled</span>Individuální, ve vaší značce"
+ },
+ {
+  "id": "t38de939a",
+  "cs": "Poptat MINI"
+ },
+ {
+  "id": "te712c466",
+  "cs": "Vyšší kapacita"
+ },
+ {
+  "id": "tf9914285",
+  "cs": "Vyvážený model s vyšší kapacitou pro místa s pravidelným provozem."
+ },
+ {
+  "id": "ta183b17f",
+  "cs": "<span>Výbava</span><em>pračka 8 kg<br>pračka 18 kg<br>sušička 18 kg</em>"
+ },
+ {
+  "id": "t59595704",
+  "cs": "Poptat FLEX"
+ },
+ {
+  "id": "ta8f5dab8",
+  "cs": "Nejvyšší kapacita"
+ },
+ {
+  "id": "t4483bd0b",
+  "cs": "Největší model pro lokality s nejvyšší poptávkou po praní a sušení."
+ },
+ {
+  "id": "t5f436c73",
+  "cs": "<span>Výbava</span><em>2× pračka 18 kg<br>2× sušička 18 kg</em>"
+ },
+ {
+  "id": "t71ff0b48",
+  "cs": "Poptat MAX"
+ },
+ {
+  "id": "tdadd35aa",
+  "cs": "Prádlomat splňuje požadavky označení CE a platných evropských směrnic"
+ },
+ {
+  "id": "t72bd9542",
+  "cs": "Průmyslové vybavení"
+ },
+ {
+  "id": "t73b85378",
+  "cs": "Profesionální stroje nejvyšší řady"
+ },
+ {
+  "id": "teb3b3b8a",
+  "cs": "V Prádlomatech používáme průmyslové pračky a sušičky nejvyšší profesionální řady na trhu. Vynikají jedinečnou konstrukcí přizpůsobenou přímo pro Prádlomat a dlouhou životností."
+ },
+ {
+  "id": "t5d79108c",
+  "cs": "Zařízení pochází od společnosti Alliance Laundry Systems, jednoho z největších výrobců průmyslového vybavení do prádelen."
+ },
+ {
+  "id": "td8b4c95e",
+  "cs": "<b style=\"color:#fff\">Tady neděláme kompromisy.</b> Jakýkoli ústupek z tohoto standardu se dramaticky promítá do životnosti strojů a do nákladů na provoz a servis."
+ },
+ {
+  "id": "t873686c8",
+  "cs": "<b>8<sup>kg</sup></b><span>pračka</span>"
+ },
+ {
+  "id": "t3efd208b",
+  "cs": "<b>18<sup>kg</sup></b><span>pračka</span>"
+ },
+ {
+  "id": "tf54bb89b",
+  "cs": "<b>18<sup>kg</sup></b><span>sušička</span>"
+ },
+ {
+  "id": "t0b691f61",
+  "cs": "Cenu a dodací lhůtu upřesníme podle zvoleného modelu a množství. Kombinaci strojů v každém modelu lze upravit podle vašich potřeb. Nevíte, který model zvolit? Napište nám a poradíme."
+ },
+ {
+  "id": "t140e96f3",
+  "cs": "O výrobě"
+ },
+ {
+  "id": "tc7b9cbe7",
+  "cs": "Vlastní vývoj a výroba."
+ },
+ {
+  "id": "t1e3ccef9",
+  "cs": "BS Laundromats Industries je česká výrobní společnost. Prádlomaty navrhujeme, sestavujeme a programujeme ve vlastních výrobních prostorách, od konstrukce až po software, který stroj řídí."
+ },
+ {
+  "id": "t456c1270",
+  "cs": "Díky tomu máme kontrolu nad kvalitou, termíny i dalším vývojem. Víme, co je v každém stroji, a jsme schopní reagovat na změny v konstrukci bez dlouhých vyjednávání s dodavateli."
+ },
+ {
+  "id": "tc39dcf75",
+  "cs": "Od roku 2018 čerpáme zkušenosti z provozu, vývoje i výroby."
+ },
+ {
+  "id": "t2f55ca3e",
+  "cs": "Vlastní konstrukce"
+ },
+ {
+  "id": "t91f2157c",
+  "cs": "Návrh stroje, který zvládne nepřetržitý provoz zákazníků."
+ },
+ {
+  "id": "td972c7a8",
+  "cs": "Vlastní výrobní prostory"
+ },
+ {
+  "id": "tab741ddc",
+  "cs": "Montáž a sestavení stroje probíhá v naší dílně."
+ },
+ {
+  "id": "t578fe634",
+  "cs": "Vlastní software"
+ },
+ {
+  "id": "t2134a6b5",
+  "cs": "Řízení stroje a ovládání One-Touch programujeme sami."
+ },
+ {
+  "id": "ta27334f2",
+  "cs": "Výrobní proces"
+ },
+ {
+  "id": "t51d3d9ff",
+  "cs": "Cesta Prádlomatu od nápadu po provoz."
+ },
+ {
+  "id": "t68bb5a9a",
+  "cs": "Od konstrukce přes software a výrobu až po instalaci. Všechno pod jednou střechou, s vlastními týmy."
+ },
+ {
+  "id": "t20e78c98",
+  "cs": "Konstrukce"
+ },
+ {
+  "id": "t8446450f",
+  "cs": "Konstrukční tým neustále posouvá technologii Prádlomatu dopředu."
+ },
+ {
+  "id": "t9ad05227",
+  "cs": "Software"
+ },
+ {
+  "id": "t273b1966",
+  "cs": "Náš IT tým vyvíjí unikátní řešení, které propojuje majitele, zákazníka, platební terminál i samotné stroje, včetně diagnostiky a dálkového ovládání. Díky tomu je provozní servis až o 68 % levnější než u jiných řešení."
+ },
+ {
+  "id": "t30ab86fa",
+  "cs": "Výroba a montáž"
+ },
+ {
+  "id": "td69e8422",
+  "cs": "Od výroby dílů po kompletní montáž, vše pod jednou střechou a pod naší kontrolou."
+ },
+ {
+  "id": "tc23a6fc6",
+  "cs": "Instalace"
+ },
+ {
+  "id": "t48948e0b",
+  "cs": "Instalační tým uvede stroj na místě do plného provozu do 1,5 hodiny. Instalace i přesun jsou tak nejrychlejší na trhu."
+ },
+ {
+  "id": "t7e343209",
+  "cs": "Růst výroby"
+ },
+ {
+  "id": "t41035695",
+  "cs": "Výroba roste s obrovským zájmem zákazníků."
+ },
+ {
+  "id": "t928ba8e3",
+  "cs": "Za poslední tři roky jsme výrobu několikanásobně navýšili. Naším cílem je do roku 2031 vyrobit více než 10 000 Prádlomatů po celém světě."
+ },
+ {
+  "id": "t4171fa4a",
+  "cs": "Index objemu výroby"
+ },
+ {
+  "id": "tf870f405",
+  "cs": "2026*<small>prvních 10 měsíců</small>"
+ },
+ {
+  "id": "t6f6617a3",
+  "cs": "<b>+200&nbsp;%</b><span>meziroční růst výroby: prvních 10 měsíců 2026 oproti celému roku 2025</span>"
+ },
+ {
+  "id": "td69b10ea",
+  "cs": "Cesta k roku 2031"
+ },
+ {
+  "id": "t1962af1d",
+  "cs": "Začátek"
+ },
+ {
+  "id": "t4dc044c7",
+  "cs": "První Prádlomaty a zkušenosti z provozu."
+ },
+ {
+  "id": "t11634385",
+  "cs": "Index výroby 67 %"
+ },
+ {
+  "id": "tb30b6496",
+  "cs": "Výroba nabírá tempo."
+ },
+ {
+  "id": "td3349753",
+  "cs": "Index výroby 150 %"
+ },
+ {
+  "id": "t3db7d6f6",
+  "cs": "Více než dvojnásobek oproti roku 2024."
+ },
+ {
+  "id": "tcac41ed5",
+  "cs": "Index výroby 450 %"
+ },
+ {
+  "id": "t4996efca",
+  "cs": "Za prvních 10 měsíců, o 200 % víc než za celý rok 2025."
+ },
+ {
+  "id": "t7779ef95",
+  "cs": "Náš cíl"
+ },
+ {
+  "id": "tcc0cf2ab",
+  "cs": "Prádlomatů po celém světě."
+ },
+ {
+  "id": "t75cb7e54",
+  "cs": "* Index objemu výroby, údaje společnosti. Cíl je plánovaná hodnota."
+ },
+ {
+  "id": "tffb402a6",
+  "cs": "Z naší výroby"
+ },
+ {
+  "id": "t208918b9",
+  "cs": "Podívejte se, jak vzniká Prádlomat."
+ },
+ {
+  "id": "t91944360",
+  "cs": "One-Touch."
+ },
+ {
+  "id": "t50924f25",
+  "cs": "Vlastní technologie ovládání, která zjednodušuje používání stroje i placení. Zákazník nic nestuduje, jen se dotkne."
+ },
+ {
+  "id": "t8a186911",
+  "cs": "Jak se Prádlomat používá, krok za krokem"
+ },
+ {
+  "id": "t65c8cfb3",
+  "cs": "Jedno dotknutí"
+ },
+ {
+  "id": "tfe7a08cc",
+  "cs": "Ovládání je intuitivní, bez návodu a bez složitých menu."
+ },
+ {
+  "id": "t6aec9609",
+  "cs": "Snadné placení"
+ },
+ {
+  "id": "t49ead8b8",
+  "cs": "Platba přímo u stroje kartou, mincemi nebo bankovkami."
+ },
+ {
+  "id": "t32ad918d",
+  "cs": "Vlastní řízení"
+ },
+ {
+  "id": "t3d9b9378",
+  "cs": "Software a řídicí logiku vyvíjíme sami a dál rozvíjíme."
+ },
+ {
+  "id": "tc0feb046",
+  "cs": "Ověřeno provozem"
+ },
+ {
+  "id": "t9ceb6dda",
+  "cs": "Technologie pracuje v desítkách vyrobených strojů."
+ },
+ {
+  "id": "t68ddff2d",
+  "cs": "Hlasové pokyny s AI · až 6 jazyků"
+ },
+ {
+  "id": "t763964d0",
+  "cs": "Jednotlivé kroky provází hlasové pokyny s umělou inteligencí, takže je ovládání ještě intuitivnější. Pokyny jsou k dispozici až v 6 libovolných jazykových mutacích."
+ },
+ {
+  "id": "tc0d10f58",
+  "cs": "Stroj, který máte pod kontrolou."
+ },
+ {
+  "id": "tde7d23b2",
+  "cs": "K Prádlomatům patří vlastní aplikace. Dohled nad provozem i servis zvládnete z telefonu, odkudkoli."
+ },
+ {
+  "id": "t8fa5b03d",
+  "cs": "Dálkové řízení"
+ },
+ {
+  "id": "t02bd33ee",
+  "cs": "Provoz na dálku"
+ },
+ {
+  "id": "ta4d2bda1",
+  "cs": "Aplikace pro řízení a dohled nad Prádlomaty bez ohledu na to, kde právě jste."
+ },
+ {
+  "id": "tdb07ae99",
+  "cs": "Statistiky v reálném čase<small>Tržby, využití strojů a provoz hned, jak se stane.</small>"
+ },
+ {
+  "id": "t6c0cb1eb",
+  "cs": "Ovládání na dálku<small>Řízení Prádlomatu přímo z telefonu nebo počítače.</small>"
+ },
+ {
+  "id": "t551e9149",
+  "cs": "Diagnostika systému i spotřebičů<small>Stav celého Prádlomatu i jednotlivých praček a sušiček na dálku.</small>"
+ },
+ {
+  "id": "t0ea2dba7",
+  "cs": "Exporty a napojení na účetnictví<small>Data exportujete nebo propojíte s jakýmkoli účetním systémem.</small>"
+ },
+ {
+  "id": "tbb9c10b8",
+  "cs": "Servisní aplikace"
+ },
+ {
+  "id": "te5fe1847",
+  "cs": "HUGO"
+ },
+ {
+  "id": "t9476f915",
+  "cs": "Interaktivní servisní aplikace s umělou inteligencí. Nemusíte mít tisíce návodů, všechny jsou v telefonu."
+ },
+ {
+  "id": "t73a61c78",
+  "cs": "Ptáte se jako parťákovi<small>HUGO poradí hned, krok za krokem.</small>"
+ },
+ {
+  "id": "tb67fb21f",
+  "cs": "Všechny návody na jednom místě<small>Žádné papíry ani složky.</small>"
+ },
+ {
+  "id": "t51f9ae9d",
+  "cs": "<i>H</i>HUGO"
+ },
+ {
+  "id": "t78f33a04",
+  "cs": "Pračka nenatahuje vodu."
+ },
+ {
+  "id": "t596d6375",
+  "cs": "Zkontrolujte přívodní ventil. Pokud je otevřený, otevřu vám postup kontroly filtru."
+ },
+ {
+  "id": "t63600e1b",
+  "cs": "Ventil je otevřený."
+ },
+ {
+  "id": "t25aaeace",
+  "cs": "Dobře. Další krok: filtr na vstupu. Ukážu vám, kde je."
+ },
+ {
+  "id": "tbe490089",
+  "cs": "Servis a údržba"
+ },
+ {
+  "id": "t1de18c20",
+  "cs": "Řízení servisu a údržby"
+ },
+ {
+  "id": "tb855eaa7",
+  "cs": "Aplikace, ve které servis a údržbu Prádlomatů plánujete, zadáváte a sledujete na jednom místě."
+ },
+ {
+  "id": "te1b8f628",
+  "cs": "Plánování údržby<small>Pravidelné kontroly nikdy neuniknou.</small>"
+ },
+ {
+  "id": "t60eece9c",
+  "cs": "Servisní požadavky<small>Zadání, přiřazení a stav řešení pod kontrolou.</small>"
+ },
+ {
+  "id": "t9efae6c5",
+  "cs": "Infolinka"
+ },
+ {
+  "id": "t2169f702",
+  "cs": "Infolinka s AI ústřednou"
+ },
+ {
+  "id": "t6eefd41c",
+  "cs": "Volající se nedostane na špatnou osobu. AI ústředna pozná, o co jde, a přesměruje hovor na toho, kdo je kompetentní."
+ },
+ {
+  "id": "t1a73df02",
+  "cs": "Řízené přesměrování<small>Hovor jde rovnou na kompetentní osobu.</small>"
+ },
+ {
+  "id": "t3d299ada",
+  "cs": "Váš vlastní AI operátor<small>Vytvoříte si ho a nastavíte, aby řešil požadavky podle vašich představ.</small>"
+ },
+ {
+  "id": "ta5cd215f",
+  "cs": "Vlastní značka"
+ },
+ {
+  "id": "t05c8db75",
+  "cs": "Individualizace je osobnost."
+ },
+ {
+  "id": "t707304bd",
+  "cs": "Dejte Prádlomatu svou značku. Vymyslete si vlastní vzhled, barvy i logo a vytvořte z něj jedinečnou prádelnu, která nese vaše jméno."
+ },
+ {
+  "id": "tabc70f19",
+  "cs": "Barva polepu: <b id=\"sn-p\">Modrá</b>"
+ },
+ {
+  "id": "t09e78dfc",
+  "cs": "Barva podkladu: <b id=\"sn-b\">Grafit</b>"
+ },
+ {
+  "id": "tc6431c6b",
+  "cs": "Prádlomat"
+ },
+ {
+  "id": "t4cbfcbab",
+  "cs": "Kde působíme"
+ },
+ {
+  "id": "tc01b495d",
+  "cs": "Prádlomaty z Rychnova nad Kněžnou do celé Evropy."
+ },
+ {
+  "id": "t3d29fbc3",
+  "cs": "Naše stroje už pracují v 7 zemích. V dalších zemích hledáme příležitosti a intenzivně pracujeme na rozvoji. Centrála i výroba jsou v České republice."
+ },
+ {
+  "id": "t51594cd8",
+  "cs": "<b>7</b> zemí · centrála <b style=\"color:#a78bfa\">Česká republika</b>"
+ },
+ {
+  "id": "t2e4c54f0",
+  "cs": "Poptávka"
+ },
+ {
+  "id": "t1d71a3ad",
+  "cs": "Poptejte Prádlomat."
+ },
+ {
+  "id": "tab1f23b8",
+  "cs": "Vyberte model, uveďte počet kusů a my se ozveme s nabídkou."
+ },
+ {
+  "id": "ta8323a2a",
+  "cs": "Web"
+ },
+ {
+  "id": "ta83e7149",
+  "cs": "Jméno a firma"
+ },
+ {
+  "id": "t0d01e2e8",
+  "cs": "E-mail"
+ },
+ {
+  "id": "t40314f88",
+  "cs": "Telefon"
+ },
+ {
+  "id": "t68c2cc7f",
+  "cs": "Model"
+ },
+ {
+  "id": "t9c2fbbbb",
+  "cs": "Nevím, poraďte mi"
+ },
+ {
+  "id": "t5f3c2017",
+  "cs": "Počet kusů"
+ },
+ {
+  "id": "td16f9d1b",
+  "cs": "Zpráva"
+ },
+ {
+  "id": "te8d84291",
+  "cs": "Odeslat poptávku"
+ },
+ {
+  "id": "t05751173",
+  "cs": "Ozveme se vám s nabídkou, obvykle do jednoho pracovního dne. Údaje použijeme jen k vyřízení poptávky."
+ },
+ {
+  "id": "t1297c9f8",
+  "cs": "Výrobce samoobslužných prádelen.<br>Prádlomaty MINI, FLEX a MAX."
+ },
+ {
+  "id": "t816b41ec",
+  "cs": "Společnost"
+ },
+ {
+  "id": "t518eb336",
+  "cs": "IČO 05643724"
+ },
+ {
+  "id": "t59742a17",
+  "cs": "DIČ CZ05643724"
+ },
+ {
+  "id": "t4cbb1131",
+  "cs": "Sledujte nás"
+ },
+ {
+  "id": "t4a8540b2",
+  "cs": "© 2026 Best Series s.r.o. Všechna práva vyhrazena."
+ },
+ {
+  "id": "t4d4566f2",
+  "cs": "Ochrana osobních údajů"
+ },
+ {
+  "id": "t19671458",
+  "cs": "Hlavní menu"
+ },
+ {
+  "id": "tdb4291e0",
+  "cs": "Přihlášení"
+ },
+ {
+  "id": "t0d2620b8",
+  "cs": "Přihlášení do systému Best Series 2.0"
+ },
+ {
+  "id": "td2cee4c8",
+  "cs": "Otevřít menu"
+ },
+ {
+  "id": "tf629b140",
+  "cs": "Prádlomat MINI"
+ },
+ {
+  "id": "td48938bc",
+  "cs": "Označení CE"
+ },
+ {
+  "id": "tc66fcb1e",
+  "cs": "Prádlomat FLEX"
+ },
+ {
+  "id": "td17af0af",
+  "cs": "Prádlomat MAX"
+ },
+ {
+  "id": "tf4295a3f",
+  "cs": "Modrá"
+ },
+ {
+  "id": "t31092495",
+  "cs": "Červená"
+ },
+ {
+  "id": "ta0600add",
+  "cs": "Oranžová"
+ },
+ {
+  "id": "t55dd67e5",
+  "cs": "Žlutá"
+ },
+ {
+  "id": "t7a643289",
+  "cs": "Zelená"
+ },
+ {
+  "id": "t50174306",
+  "cs": "Tyrkysová"
+ },
+ {
+  "id": "t208030b2",
+  "cs": "Fialová"
+ },
+ {
+  "id": "t5ed5b4f3",
+  "cs": "Růžová"
+ },
+ {
+  "id": "t888ae508",
+  "cs": "Bílá"
+ },
+ {
+  "id": "t876c23f7",
+  "cs": "Grafit"
+ },
+ {
+  "id": "t388f4a38",
+  "cs": "Černá"
+ },
+ {
+  "id": "t0d6bb321",
+  "cs": "Šedá"
+ },
+ {
+  "id": "t4eb30784",
+  "cs": "Tmavě modrá"
+ },
+ {
+  "id": "t9e53afbe",
+  "cs": "Lahvově zelená"
+ },
+ {
+  "id": "t654c6110",
+  "cs": "Bordó"
+ },
+ {
+  "id": "tce98f4dc",
+  "cs": "Hnědá"
+ },
+ {
+  "id": "tbb818f01",
+  "cs": "Prádlomat ve vlastních barvách"
+ },
+ {
+  "id": "t94decac6",
+  "cs": "Prádlomat ve vzhledu Orlen"
+ },
+ {
+  "id": "tc7c66804",
+  "cs": "Země, ve kterých působíme"
+ },
+ {
+  "id": "t8e0efbf4",
+  "cs": "Best Series s.r.o. je český výrobce samoobslužných prádelen (Prádlomatů). Konstrukce, montáž a programování ve vlastních výrobních prostorách."
+ },
+ {
+  "id": "t32dda5cf",
+  "cs": "BS Laundromats Industries — výrobce Prádlomatů"
+ },
+ {
+  "id": "tc2aadbf2",
+  "cs": "Odesílám…"
+ },
+ {
+  "id": "ta6444732",
+  "cs": "Poptávku se nepodařilo odeslat, zkuste to prosím znovu."
+ },
+ {
+  "id": "tb04d4837",
+  "cs": "Chyba připojení, zkuste to prosím znovu."
+ },
+ {
+  "id": "tb882a9e9",
+  "cs": "Děkujeme, poptávku máme"
+ },
+ {
+  "id": "t622bdcd7",
+  "cs": "Ozveme se vám s nabídkou, obvykle do jednoho pracovního dne."
+ },
+ {
+  "id": "t740acea7",
+  "cs": "Česká republika"
+ },
+ {
+  "id": "t7d7b9518",
+  "cs": "Polsko"
+ },
+ {
+  "id": "tb7458093",
+  "cs": "Slovensko"
+ },
+ {
+  "id": "t1b224708",
+  "cs": "Irsko"
+ },
+ {
+  "id": "t93e3c7fc",
+  "cs": "Anglie"
+ },
+ {
+  "id": "t3cbac3cc",
+  "cs": "Portugalsko"
+ },
+ {
+  "id": "tb825c486",
+  "cs": "Albánie"
+ }
+]

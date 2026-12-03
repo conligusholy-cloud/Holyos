@@ -1,0 +1,11 @@
+{
+  "name": "web-i18n",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Best Series — generátor jazykových verzí webu výroby",
+  "scripts": {
+    "extract": "node build.js --extract",
+    "build": "node build.js"
+  },
+  "dependencies": { "cheerio": "^1.0.0" }
+}
