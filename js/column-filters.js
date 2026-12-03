@@ -463,6 +463,14 @@
       },
       isEnum,
       get: (key) => (state[key] ? JSON.parse(JSON.stringify(state[key])) : null),
+      // Snímek aktivních podmínek (pro uložení „mého filtru") a jeho načtení zpět
+      snapshot: () => { const out = {}; cols.forEach((c) => { const l = activeConds(c.key); if (l.length) out[c.key] = JSON.parse(JSON.stringify(l)); }); return out; },
+      load: (snap, silent) => {
+        Object.keys(state).forEach((k) => delete state[k]);
+        Object.keys(snap || {}).forEach((k) => { if (colBy[k]) state[k] = JSON.parse(JSON.stringify(snap[k])); });
+        cols.forEach((c) => refreshCell(c.key));
+        if (!silent) fire(true);
+      },
       state,
     };
     return ctrl;
@@ -490,6 +498,14 @@
     const fcols = colsAll.filter((c) => c && c.filter !== false);
     const sort = { key: null, dir: 1 };
     const sumOn = {}; // sloupce se zapnutým součtem (Σ)
+    // Σ je u každého číselného sloupce (type: 'num'); vypnout lze přes sum: false. Měna se bere ze sumBy nebo z pole currency řádku.
+    const hasSum = (c) => c && c.sum !== false && (c.sum === true || c.type === 'num');
+    const sumKey = (c, r) => (c.sumBy ? String(c.sumBy(r) || '') : String((r && (r.currency || r.currencyCode)) || ''));
+    // Můj výchozí filtr (ukládá se v prohlížeči uživatele, zvlášť pro každou tabulku)
+    const defKey = 'cf.default:' + location.pathname + ':' + (o.key || (typeof o.table === 'string' ? o.table : colsAll.map((c) => (c ? c.key : '')).join(',')));
+    const readDef = () => { try { const t = localStorage.getItem(defKey); return t ? JSON.parse(t) : null; } catch (e) { return null; } };
+    const writeDef = (v) => { try { if (v) localStorage.setItem(defKey, JSON.stringify(v)); else localStorage.removeItem(defKey); return true; } catch (e) { return false; } };
+    let defTried = false;
     let rows = [];
     let visible = [];
     const limit = o.limit || 500;
@@ -515,7 +531,7 @@
           if (th.querySelector('.cf-sort')) return;
           th.style.whiteSpace = 'nowrap';
           th.insertAdjacentHTML('beforeend', ' <button type="button" class="cf-sort" data-sk="' + escH(c.key) + '" style="background:none;border:none;color:var(--text2,#9ca3af);cursor:pointer;padding:0 2px"></button>');
-          if (c.sum) th.insertAdjacentHTML('beforeend', ' <button type="button" class="cf-sigma" data-sk="' + escH(c.key) + '" title="Součet hodnot ve sloupci (podle aktuálního filtru)" style="background:none;border:1px solid var(--border2,#475569);border-radius:6px;color:var(--text2,#9ca3af);cursor:pointer;padding:0 5px;font-size:11px;font-weight:800">Σ</button><div class="cf-sumv" data-sk="' + escH(c.key) + '" style="display:none;font-size:12px;font-weight:800;color:#22c55e;text-transform:none;letter-spacing:0;margin-top:2px"></div>');
+          if (hasSum(c)) th.insertAdjacentHTML('beforeend', ' <button type="button" class="cf-sigma" data-sk="' + escH(c.key) + '" title="Součet hodnot ve sloupci (podle aktuálního filtru)" style="background:none;border:1px solid var(--border2,#475569);border-radius:6px;color:var(--text2,#9ca3af);cursor:pointer;padding:0 5px;font-size:11px;font-weight:800">Σ</button><div class="cf-sumv" data-sk="' + escH(c.key) + '" style="display:none;font-size:12px;font-weight:800;color:#22c55e;text-transform:none;letter-spacing:0;margin-top:2px"></div>');
         });
         const tr = document.createElement('tr'); tr.className = 'cf-filter-row';
         let h = '';
@@ -602,7 +618,7 @@
         const out = sb.parentNode.querySelector('.cf-sumv[data-sk="' + sb.dataset.sk + '"]'); if (!out || !c) return;
         if (!on) { out.style.display = 'none'; out.textContent = ''; return; }
         const g = new Map();
-        list.forEach((r) => { const v = c.get(r); if (v == null || v === '' || isNaN(Number(v))) return; const k = c.sumBy ? String(c.sumBy(r) || '') : ''; g.set(k, (g.get(k) || 0) + Number(v)); });
+        list.forEach((r) => { const v = c.get(r); if (v == null || v === '' || isNaN(Number(v))) return; const k = sumKey(c, r); g.set(k, (g.get(k) || 0) + Number(v)); });
         out.style.display = '';
         out.textContent = g.size ? 'Σ ' + [...g.entries()].map(([k, v]) => (Math.round(v * 100) / 100).toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + (k ? ' ' + k : '')).join(' + ') : 'Σ 0';
       });
@@ -611,14 +627,34 @@
         parts.info.innerHTML = (n ? 'Zobrazeno <b>' + list.length + '</b> z ' + rows.length + ' ' + noun : 'Zobrazeno všech ' + rows.length + ' ' + noun) +
           (!progressive && list.length > limit ? ' · prvních ' + limit + ' — upřesni filtr' : '') +
           (n ? ' <button type="button" class="btn btn-secondary btn-sm cf-clear-all">✕ Zrušit filtry</button>' : '') +
+          (n || sort.key ? ' <button type="button" class="btn btn-secondary btn-sm cf-save-def" title="Uloží aktuální filtry a řazení jako výchozí pro tuto tabulku. Příště se použijí automaticky.">★ Uložit jako můj filtr</button>' : '') +
+          (readDef() ? ' <button type="button" class="btn btn-secondary btn-sm cf-load-def" title="Použít můj uložený filtr">↺ Můj filtr</button> <button type="button" class="btn btn-secondary btn-sm cf-del-def" title="Smazat můj uložený filtr (tabulka se bude otevírat bez filtru)">🗑</button>' : '') +
           ' <span title="Ikona vlevo v poli filtru = typ podmínky (Obsahuje, Rovná se, Větší než, Rozsah, Měsíc, Dnes…). Kliknutím ji změníš, „Přidat podmínku…“ přidá další. Sloupce s málo hodnotami: klikni do pole a zaškrtej. Šipky ↑↓ v hlavičce = řazení (3 stavy). Rychlý zápis: >1000, 5..10, >1.10.2026, 10.2026, dnes, !slovo" style="cursor:help">ⓘ</span>';
         const cb = parts.info.querySelector('.cf-clear-all'); if (cb) cb.onclick = () => cf.clear();
+        const sv = parts.info.querySelector('.cf-save-def');
+        if (sv) sv.onclick = () => { const ok = writeDef({ f: cf.snapshot(), sort: sort.key ? { key: sort.key, dir: sort.dir } : null, sum: Object.assign({}, sumOn) }); if (ok) { sv.textContent = '✓ Uloženo'; setTimeout(render, 900); } else sv.textContent = 'Nelze uložit'; };
+        const ld = parts.info.querySelector('.cf-load-def');
+        if (ld) ld.onclick = () => { const d = readDef(); if (!d) return; cf.load(d.f || {}, true); sort.key = d.sort && colByKey[d.sort.key] ? d.sort.key : null; sort.dir = d.sort && d.sort.dir === -1 ? -1 : 1; Object.keys(sumOn).forEach((k) => delete sumOn[k]); Object.keys(d.sum || {}).forEach((k) => { if (d.sum[k]) sumOn[k] = true; }); render(); };
+        const dl = parts.info.querySelector('.cf-del-def'); if (dl) dl.onclick = () => { writeDef(null); render(); };
       }
       if (typeof o.onRender === 'function') o.onRender(list);
     }
     return {
       cf,
-      setRows(r) { rows = Array.isArray(r) ? r : []; render(); },
+      setRows(r) {
+        rows = Array.isArray(r) ? r : [];
+        // Při prvním načtení dat se použije „můj filtr" (jen pokud stránka sama žádný filtr nenastavila)
+        if (!defTried) {
+          defTried = true;
+          const d = readDef();
+          if (d && cf.activeCount() === 0) {
+            cf.load(d.f || {}, true);
+            if (d.sort && d.sort.key && colByKey[d.sort.key]) { sort.key = d.sort.key; sort.dir = d.sort.dir === -1 ? -1 : 1; }
+            Object.keys(d.sum || {}).forEach((k) => { if (d.sum[k]) sumOn[k] = true; });
+          }
+        }
+        render();
+      },
       refresh: render,
       getRows: () => rows,
       getVisible: () => visible,
