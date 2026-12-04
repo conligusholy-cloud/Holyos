@@ -240,7 +240,13 @@ async function vyplatyPodilu(ted) {
   for (const e of due) {
     try {
       const firma = await prisma.gamePlayer.findUnique({ where: { id: e.firma_id } });
-      const investor = await prisma.gamePlayer.findUnique({ where: { id: e.investor_id } });
+      // Podíl může držet fond aliance. Ten žádného investora nemá — investor_id
+      // je prázdné a držitele nese fond_id. Hledat hráče #null není jen zbytečné:
+      // Prisma na tom spadne, celý řádek skončí v záchytu a dalsi_at se neposune.
+      // Výplata fondu o kus níž se tím nikdy neprovedla, i když tam napsaná je.
+      const investor = e.fond_id != null
+        ? await prisma.gameAliance.findUnique({ where: { id: e.fond_id } })
+        : await prisma.gamePlayer.findUnique({ where: { id: e.investor_id } });
       if (!firma || !investor) {
         await prisma.gameEquity.update({ where: { id: e.id }, data: { stav: 'odkoupeno' } });
         continue;
@@ -333,4 +339,4 @@ function start() {
   console.log('[game-finance] hlídání splátek a podílů běží');
 }
 
-module.exports = { start, tik, anuitaMesicu: MESIC_MS };
+module.exports = { start, tik, vyplatyPodilu, anuitaMesicu: MESIC_MS };
