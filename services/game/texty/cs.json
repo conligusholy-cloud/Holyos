@@ -167,6 +167,7 @@
   "dor.fond_nabidka_odmitnuta": "{p1} protinávrh fondu {p2} odmítl.",
   "dor.fond_nabidka_prijata": "{p1} přijal protinávrh fondu {p2}.",
   "dor.fond_nabidka_zvenci": "{p1} nabízí fondu {p2} podíl {cislo:p3} % ve své firmě za {penize:p4}.",
+  "dor.fond_nahrada": "Fondu {p1} dorovnala banka {penize:p2}. Od 19. listopadu se fondu nevyplácely podíly z držených firem — byla to chyba hry, ne firem, takže se náhrada platí z banky. Peníze jsou v pokladně fondu.",
   "dor.fond_navrh_akcie": "{p1} dal ve fondu {p2} hlasovat o vydání {cislo:p3} akcií po {penize:p4}.",
   "dor.fond_navrh_akcie_dividenda": "{p1} dal ve fondu {p2} hlasovat o dividendě {penize:p3} na akcii.",
   "dor.fond_navrh_akcie_sazba": "{p1} navrhuje ve fondu {p2}: dividenda z akcií {p3} % za herní rok.",

@@ -539,6 +539,112 @@ router.get('/pokladna', api(async (req, res) => {
   res.type('text/plain; charset=utf-8').send(await pokladnaPrehled(req.query.limit));
 }));
 
+// GET /fond-nahrada → co fondům uniklo, než se výplata podílů opravila.
+// Jen počítá a ukazuje; peníze posílá až POST. Text schválně — ať se to dá
+// otevřít rovnou v prohlížeči a přečíst bez nástroje.
+router.get('/fond-nahrada', api(async (req, res) => {
+  const NAHR = require('../services/game/fond-nahrada');
+  const [vzorky, aliance] = await Promise.all([
+    prisma.gameFondDrzba.findMany({
+      where: { kdy: { gte: new Date(NAHR.ROZBITO_OD) } },
+      select: { aliance_id: true, firma_id: true, mesicne: true, kdy: true } }),
+    prisma.gameAliance.findMany({ select: { id: true, nazev: true, pokladna: true } }),
+  ]);
+  const jmena = new Map(aliance.map((a) => [a.id, a]));
+  const l = NAHR.spocti(vzorky);
+  const hotovo = await prisma.gameFondNahrada.findMany({ select: { aliance_id: true, castka: true } })
+    .catch(() => []);
+  const uz = new Map(hotovo.map((r) => [r.aliance_id, r.castka]));
+  if (String(req.query.json || '') === '1') {
+    return res.json({ ok: true, od: new Date(NAHR.ROZBITO_OD).toISOString(),
+      do: new Date(NAHR.konecOkna()).toISOString(),
+      vzorku: vzorky.length,
+      fondy: l.map((f) => Object.assign({}, f,
+        { nazev: (jmena.get(f.aliance_id) || {}).nazev || '', uz_vyplaceno: uz.get(f.aliance_id) || 0 })) });
+  }
+  const kc = (n) => Math.round(n).toLocaleString('cs-CZ');
+  const r = [];
+  r.push('Náhrada fondům za nevyplacené podíly');
+  r.push('  okno: ' + new Date(NAHR.ROZBITO_OD).toISOString()
+    + '  →  ' + new Date(NAHR.konecOkna()).toISOString());
+  r.push('  (konec je 12 h před opravou — ten měsíc už oprava sama vyplatila)');
+  r.push('  vzorků v okně: ' + vzorky.length);
+  r.push('');
+  let suma = 0;
+  l.forEach((f) => {
+    const a = jmena.get(f.aliance_id) || {};
+    suma += f.celkem;
+    r.push('#' + f.aliance_id + ' ' + (a.nazev || '?'));
+    r.push('   změřeno ze vzorků: ' + kc(f.zmereno) + ' L$');
+    r.push('   dopočteno na začátku: ' + kc(f.odhad) + ' L$');
+    r.push('   NÁHRADA: ' + kc(f.celkem) + ' L$    (pokladna teď ' + kc(a.pokladna || 0) + ' L$)');
+    if (uz.has(f.aliance_id)) r.push('   už vyplaceno: ' + kc(uz.get(f.aliance_id)) + ' L$ — znovu se neposílá');
+    f.podily.forEach((d) => {
+      r.push('     firma #' + d.firma_id + ': ' + kc(d.zmereno + d.odhad)
+        + ' L$  (vzorků ' + d.vzorku + ', od ' + d.prvni + ')');
+    });
+    r.push('');
+  });
+  r.push('CELKEM: ' + kc(suma) + ' L$ pro ' + l.length + ' fondů');
+  res.type('text/plain; charset=utf-8').send(r.join('\n'));
+}));
+
+// POST /fond-nahrada { potvrzeni: 'odskodne', aliance_id? } → pošle to.
+// Peníze jdou z banky do pokladny fondu, ne z firem. Účtenka se zapíše do
+// game_fond_nahrada a unikátní index na aliance_id je ta jediná pojistka,
+// kterou tohle potřebuje: podruhé zápis neprojde a peníze se neposílají.
+// Členové se to musí dozvědět — jsou to jejich peníze.
+router.post('/fond-nahrada', api(async (req, res) => {
+  const b = req.body || {};
+  if (String(b.potvrzeni || '') !== 'odskodne') {
+    return res.status(400).json({ error: 'Chybí potvrzení. Pošli {"potvrzeni":"odskodne"}.' });
+  }
+  const jen = b.aliance_id == null ? null : parseInt(b.aliance_id, 10);
+  const NAHR = require('../services/game/fond-nahrada');
+  const vzorky = await prisma.gameFondDrzba.findMany({
+    where: { kdy: { gte: new Date(NAHR.ROZBITO_OD) } },
+    select: { aliance_id: true, firma_id: true, mesicne: true, kdy: true } });
+  const l = NAHR.spocti(vzorky).filter((f) => f.celkem > 0
+    && (jen == null || f.aliance_id === jen));
+  const od = new Date(NAHR.ROZBITO_OD);
+  const doKdy = new Date(NAHR.konecOkna());
+  const hotovo = [], preskoceno = [];
+  for (const f of l) {
+    try {
+      await prisma.$transaction(async (tx) => {
+        // Účtenka první: když už tam je, unikátní index tohle shodí a
+        // k penězům se vůbec nedojde.
+        await tx.gameFondNahrada.create({ data: { aliance_id: f.aliance_id,
+          castka: f.celkem, zmereno: f.zmereno, odhad: f.odhad, od, do_kdy: doKdy } });
+        const al = await tx.gameAliance.update({ where: { id: f.aliance_id },
+          data: { pokladna: { increment: f.celkem } }, select: { nazev: true } });
+        const clenove = await tx.gameAlianceClen.findMany({
+          where: { aliance_id: f.aliance_id, stav: 'clen' }, select: { player_id: true } });
+        if (clenove.length) {
+          await tx.gameDelivery.createMany({ data: clenove.map((c) => ({
+            player_id: c.player_id, kind: 'zprava',
+            popis: 'Banka dorovnala fondu ' + al.nazev + ' nevyplacené podíly.',
+            text_kod: 'dor.fond_nahrada',
+            text_data: { p1: al.nazev, p2: Math.round(f.celkem) } })) });
+        }
+      });
+      hotovo.push({ aliance_id: f.aliance_id, castka: f.celkem });
+      console.log('[game] náhrada fondu #' + f.aliance_id + ': '
+        + Math.round(f.celkem).toLocaleString('cs-CZ') + ' L$');
+    } catch (e) {
+      preskoceno.push({ aliance_id: f.aliance_id, duvod: (e && e.code === 'P2002')
+        ? 'už dostal' : (e && e.message) });
+    }
+  }
+  // Graf fondu musí ten skok ukázat hned, ne až za hodinu.
+  for (const h of hotovo) {
+    await require('../services/game/fond-historie').vzorkujFond(h.aliance_id)
+      .catch(() => null);
+  }
+  res.json({ ok: true, poslano: hotovo.reduce((a, x) => a + x.castka, 0),
+    fondu: hotovo.length, hotovo, preskoceno });
+}));
+
 // POST /pokladna/srovnat { id } → srovná pokladnu jednoho hráče na číslo hry.
 // Dělá se, AŽ se příčina rozdílu najde a opraví — jinak se rozdíl má sčítat.
 router.post('/pokladna/srovnat', api(async (req, res) => {

@@ -8645,6 +8645,28 @@ model GameFondHistorie {
   @@map("game_fond_historie")
 }
 
+// Jednorázová náhrada fondu za podíly, které se mu od 19. 11. do 4. 12.
+// nevyplácely — výplata se ptala na hráče #null a spadla. Peníze nejdou
+// z firem, ty si svoje nechaly; jdou z banky.
+//
+// Jeden řádek na fond a unikátní index na aliance_id. To je celá pojistka
+// proti tomu, aby se odškodné poslalo dvakrát: druhý zápis prostě neprojde.
+model GameFondNahrada {
+  id         Int      @id @default(autoincrement())
+  aliance_id Int
+  castka     Float
+  // Z čeho to vyšlo: změřeno ze vzorků a dopočteno před prvním vzorkem.
+  // Bez tohohle rozpadu by za rok nikdo nevěděl, jak se k číslu došlo.
+  zmereno    Float    @default(0)
+  odhad      Float    @default(0)
+  od         DateTime
+  do_kdy     DateTime
+  created_at DateTime @default(now())
+
+  @@unique([aliance_id], map: "game_fond_nahrada_aliance")
+  @@map("game_fond_nahrada")
+}
+
 model GameFondVklad {
   id         Int      @id @default(autoincrement())
   aliance_id Int

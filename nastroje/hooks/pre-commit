@@ -919,6 +919,16 @@ if git diff --cached --name-only | grep -qE 'services/game/(dividenda|finance)';
   fi
 fi
 
+# Náhrada fondům za nevyplacené podíly. Peníze jdou z banky a nikdo je
+# nemůže srovnat proti tomu, co firmy zaplatily — nezaplatily nic.
+if git diff --cached --name-only | grep -qE 'services/game/fond-nahrada\.js'; then
+  if ! node nastroje/tfondnahrada.js; then
+    echo ""
+    echo "STOP: výpočet náhrady fondům nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Výplata podílu, který drží fond aliance. Fond nemá doručenky — peníze mu
 # chodí do pokladny. Kdyby se mu poslala doručenka, nikdo by si ji
 # nevyzvedl; kdyby se nepřipsalo nic, výplata by zmizela. Commit zastaví.
