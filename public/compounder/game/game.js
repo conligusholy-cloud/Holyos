@@ -6870,6 +6870,18 @@ function smlouvaHtml(u) {
     + '<div class="kv"><span>' + esc(tx('hra.vazanost')) + '</span><b class="' + (kryty ? 'ok' : '') + '">'
     + (kryty ? 'do ' + datumCas(vaz).split(' ')[0] + ' ' + esc(tx('hra.nikdo_te_nepreplati')) : esc(tx('hra.na_dobu_neurcitou_2'))) + tx('veta.b_div_div_class_kv_span_3', { p1: esc(tx('hra.vypovedni_doba_2')), p2: vypovedNazev(c.vypoved_mesicu), p3: esc(tx('hra.na_dobu_neurcitou_vypovedet_muze')) });
 }
+// Kdy naposled dorazilo, kdo kde stojí. Ptáme se na to každých pětačtyřicet
+// vteřin, ale při otevření seznamu míst se vyplatí mít to čerstvé: hráč z něj
+// staví a nic ho neotráví tak jako „tohle místo už někdo obsadil přede mnou".
+var CLAIMS_AT = 0;
+function mistaObnov() {
+  if (Date.now() - CLAIMS_AT < 15000) return false;
+  loadClaims(function () {
+    var box = $('net-mista');
+    if (box && !box.classList.contains('hidden')) paintMista();
+  });
+  return true;
+}
 function loadClaims(then) {
   // Bez filtru na města — konkurenci chceme vidět na celé mapě, i tam, kam
   // jsme ještě nikoho neposlali.
@@ -6879,6 +6891,7 @@ function loadClaims(then) {
     var next = {};
     (r.j.spots || []).forEach(function (c) { next[c.spot_id] = c; });
     CLAIMS = next;
+    CLAIMS_AT = Date.now();
     var zas = {};
     (r.j.zasitovana || []).forEach(function (id) { zas[id] = 1; });
     ZASITOVANE = zas;
@@ -8079,7 +8092,7 @@ function netZalozka(kam) {
   if (kam === 'zebricek') { ZEB = null; paintZeb(); }
   else if (kam === 'vyvoj') paintVyvoj();
   else if (kam === 'stroje') paintStroje();
-  else if (kam === 'mista') paintMista();
+  else if (kam === 'mista') { mistaObnov(); paintMista(); }
   else if (kam === 'unie') paintUnie();
   else paintNet();
 }
@@ -8926,8 +8939,14 @@ function vsechnaMista() {
       });
       var u = moje[0] || null;
       var c = !u && CLAIMS[sp.id] && !CLAIMS[sp.id].mine ? CLAIMS[sp.id] : null;
+      // Zábor bez stroje je pořád MOJE místo: koupená zem, natažené přípojky,
+      // místo visící na Market place. Dokud se počítalo mezi volná, posílal
+      // seznam hráče stavět tam, kde už stojí — a hra mu to odmítla hláškou,
+      // že místo má zabrané. Volné je jen to, co nedrží vůbec nikdo.
+      var zabor = !u && CLAIMS[sp.id] && CLAIMS[sp.id].mine ? CLAIMS[sp.id] : null;
       out.push({ sp: sp, areaId: aid, mesto: a.name || '', u: u, kolik: moje.length, cizi: c,
-        stav: u ? 'moje' : (c ? 'cizi' : 'volna') });
+        zabor: zabor,
+        stav: (u || zabor) ? 'moje' : (c ? 'cizi' : 'volna') });
     });
   });
   return out.sort(function (x, y) { return (y.sp.score || 0) - (x.sp.score || 0); });
@@ -8938,8 +8957,17 @@ function mistoRadek(r) {
   var im = u ? (MODEL_IMG[u.eco && u.eco.model] || MODEL_IMG.flex) : null;
   var e = u ? u.eco : economics(sp, 'flex', 1);
   var zem = jePozemek(sp) || mamPozemek(sp.id);
+  // Co je to za místo. Hráč se ptá na tři různé věci a dosud se mu odpovídalo
+  // jedním slovem „volné": jestli se tam platí nájem, jestli se ta zem dá
+  // koupit, nebo jestli ji už koupenou má.
+  var druh = mamPozemek(sp.id)
+    ? esc(tx('mista.koupena_zem'))
+    : (jePozemek(sp)
+      ? esc(tx('mista.ke_koupi')) + tx('veta.pozemek_za', { p1: kcFull(pozemekCena(sp)) })
+      : esc(tx('mista.k_pronajmu')) + tx('veta.najem', { p1: kcFull(rentOf(sp)) }));
   var stav = u
     ? '<b class="ok">' + esc(m ? m.name : '') + '</b>'
+      + (mamPozemek(sp.id) ? ' · ' + esc(tx('mista.koupena_zem')) : '')
       + (r.kolik > 1 ? tx('veta.a_dalsi', { p1: (r.kolik - 1) }) : '')
       + tx('hra.zisk_dvojtecka', { p1: kcFull(r.kolik > 1
           ? (S.units || []).filter(function (x) {
@@ -8949,7 +8977,13 @@ function mistoRadek(r) {
     : r.cizi
       ? '<span class="err">' + esc(r.cizi.firma || r.cizi.nick || 'konkurence') + '</span> · '
         + esc((MODELS[r.cizi.model] || {}).name || '') + tx('veta.najem', { p1: kcFull(r.cizi.rent || 0) })
-      : tx('veta.span_class_warn_span_najem', { p1: esc(tx('hra.volne_2')) }) + (zem ? esc(tx('hra.zadny_pozemek')) : kcFull(rentOf(sp)))
+    // Zábor bez stroje: hráč potřebuje vědět, co na něm stojí a co zbývá
+    // dodělat, ne aby ho seznam poslal stavět znovu.
+    : r.zabor
+      ? '<b class="ok">' + esc(tx('mista.zabrano')) + '</b> · ' + druh
+        + ' · ' + esc(r.zabor.pripraveno ? tx('mista.pripraveno') : tx('mista.chybi_pripojky'))
+        + (trhMoje(sp.id) ? ' · ' + esc(tx('mista.visi_na_marketu')) : '')
+      : '<span class="warn">' + esc(tx('hra.volne_2')) + '</span> · ' + druh
         + tx('veta.flex_by_vydelal', { p1: kcFull(e.profit) });
   return '<div class="zeb-row misto" data-misto-id="' + esc(sp.id) + '">'
     + (im ? '<img class="misto-ico" src="' + esc(im.src) + '" alt="">'

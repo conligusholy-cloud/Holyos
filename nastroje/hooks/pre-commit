@@ -498,6 +498,16 @@ if git diff --cached --name-only | grep -qE 'services/game/akcie|services/game/r
   fi
 fi
 
+# Seznam míst: co je v něm volné a co je to za místo. Zábor bez stroje se
+# počítal mezi volná a hra pak hráče posílala stavět tam, kde už stojí.
+if git diff --cached --name-only | grep -qE 'public/compounder/game/game.js'; then
+  if ! node nastroje/tmistaseznam.js; then
+    echo ""
+    echo "STOP: seznam míst nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Zisk v žebříčku a zisk v hlavičce. Počítá se dvakrát — v prohlížeči pro
 # hlavičku, na serveru pro žebříček, Velín a dividendy. Dva opisy téhož
 # vzorce se dřív nebo později rozejdou a hráč to hlásí jako podvod.
