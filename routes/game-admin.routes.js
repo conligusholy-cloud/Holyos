@@ -1245,7 +1245,20 @@ router.get('/players/:id/transakce', api(async (req, res) => {
     prisma.gameEquity.findMany({ where: { OR: [{ firma_id: id }, { investor_id: id }] }, orderBy: { created_at: 'desc' } }),
     prisma.gameLoan.findMany({ where: { OR: [{ lender_id: id }, { borrower_id: id }] }, orderBy: { created_at: 'desc' } }),
   ]);
+  // Komu hráč platí: podíly v jeho firmě (investor nebo fond) a kolik z toho měsíčně odejde
+  const zbyde = acct._zbydeMesicne(st, p.state_at);
+  const fondIds = [...new Set(pod.filter((e) => e.fond_id).map((e) => e.fond_id))];
+  const fondy = fondIds.length ? await prisma.gameAliance.findMany({ where: { id: { in: fondIds } }, select: { id: true, nazev: true } }) : [];
+  const fondNazev = {}; fondy.forEach((f) => { fondNazev[f.id] = f.nazev; });
+  const div = require('../services/game/dividenda');
+  const platim = pod.filter((e) => e.firma_id === id && e.stav === 'bezi').map((e) => {
+    const r = div.rozpad(zbyde, e.podil, p.dividenda_pct, p.dividenda_min, e.nedoplatek);
+    return { komu: e.fond_id ? 'Fond ' + (fondNazev[e.fond_id] || ('#' + e.fond_id)) : e.investor_nick,
+      fond: !!e.fond_id, podil: e.podil, mesicne: r.vyplata, vyplaceno: e.vyplaceno, nedoplatek: Math.round(e.nedoplatek || 0) };
+  });
   res.json({ ok: true,
+    platim,
+    politika: { pct: p.dividenda_pct, min: p.dividenda_min },
     stav: { state_at: p.state_at, state_rev: p.state_rev, kb: Math.round(JSON.stringify(st).length / 1024),
       hotovost: Math.round(st.cash || 0), pradlomatu: units.length,
       se_ziskem: units.filter((u) => u.eco && u.eco.profit > 0).length,
