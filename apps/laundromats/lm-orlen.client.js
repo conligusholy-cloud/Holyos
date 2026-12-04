@@ -40,7 +40,50 @@ function souhrn(){
   +'<div><b>'+cis(zive.length)+'</b><span>partnerů v jednání</span></div>'
   +'<div><b>'+cis(dohodnuti.length)+'</b><span>dohodnuto</span></div>'
   +'<div><b>'+cis(kusuD)+' <span style="font-size:13px;color:var(--text2)">z '+cis(kusuZ)+'</span></b><span>prádlomatů dohodnuto / v jednání</span></div>'
-  +'<div><b>'+cis(invD)+' Kč</b><span>dohodnutá investice</span></div></div>';}
+  +'<div><b>'+cis(invD)+' Kč</b><span>dohodnutá investice</span></div></div>';
+ feedback();}
+
+// ── Zpětná vazba: kdo dostal e-mail, kdo ho otevřel a kdo se podíval na web ──
+var FB={f:'all',open:true};
+function maxAt(arr){return (arr||[]).reduce(function(a,x){return x&&x.at&&x.at>a?x.at:a;},'');}
+function fbData(p){
+ var sent=(p.komunikace||[]).filter(function(k){return k.typ==='email'&&k.smer==='ven';});
+ var pr=p.precteno||[],ms={};pr.forEach(function(x){ms[x.m||x.at]=1;});
+ var vis=(p.navstevy||[]).filter(function(v){return !v.bot&&!v.test;});
+ var d={p:p,sent:sent.length,lastSent:maxAt(sent),opened:Object.keys(ms).length,real:pr.some(function(x){return !x.proxy;}),lastOpen:maxAt(pr),
+  visits:vis.length,lastVis:maxAt(vis),device:vis.length?vis[vis.length-1].device:''};
+ d.last=[d.lastSent,d.lastOpen,d.lastVis].sort().pop();
+ d.cat=d.visits>0?'click':(d.opened>0?'open':(d.sent>0?'wait':'none'));
+ return d;}
+function feedback(){
+ var w=P.querySelector('.orl-fb');if(!w)return;if(!list){w.innerHTML='';return;}
+ var D=list.map(fbData).filter(function(d){return d.cat!=='none';});
+ if(!D.length){w.innerHTML='';return;}
+ var sentP=D.filter(function(d){return d.sent>0;}).length||D.length;
+ var otev=D.filter(function(d){return d.opened>0||d.visits>0;}).length,klik=D.filter(function(d){return d.visits>0;}).length,wait=D.filter(function(d){return d.cat==='wait';}).length;
+ var mails=D.reduce(function(a,d){return a+d.sent;},0),pct=function(n){return sentP?Math.round(n/sentP*100):0;};
+ var h='<div class="orl-fbh"><h3>📈 Zpětná vazba — přehled</h3><span class="muted small">kdo dostal e-mail, kdo ho otevřel a kdo se podíval na web</span><span style="flex:1"></span><button class="btn sec sm" data-orl-fbtoggle="1">'+(FB.open?'Skrýt':'Zobrazit')+'</button></div>';
+ if(FB.open){
+  h+='<div class="orl-fbk">'
+   +'<div><b>'+cis(sentP)+'</b><span>partnerů, kterým odešel e-mail ('+cis(mails)+' e-mailů celkem)</span></div>'
+   +'<div><b>'+cis(otev)+' <span class="pct">'+pct(otev)+' %</span></b><span>otevřelo e-mail nebo web</span><div class="bar"><i style="width:'+pct(otev)+'%"></i></div></div>'
+   +'<div><b>'+cis(klik)+' <span class="pct">'+pct(klik)+' %</span></b><span>proklikalo na web</span><div class="bar"><i style="width:'+pct(klik)+'%"></i></div></div>'
+   +'<div><b style="color:#fbbf24">'+cis(wait)+'</b><span>bez reakce — vhodné připomenout</span></div></div>';
+  var F=[['all','Všichni ('+D.length+')'],['click','Prokliknuli web ('+klik+')'],['open','Jen otevřeli e-mail ('+D.filter(function(d){return d.cat==='open';}).length+')'],['wait','Bez reakce ('+wait+')']];
+  h+='<div class="orl-fbf">'+F.map(function(x){return '<button class="btn sec sm'+(FB.f===x[0]?' on':'')+'" data-orl-fbf="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div>';
+  var rows=D.filter(function(d){return FB.f==='all'||d.cat===FB.f;});
+  var ord={click:0,open:1,wait:2};
+  rows.sort(function(a,b){return ord[a.cat]-ord[b.cat]||String(b.last).localeCompare(String(a.last));});
+  h+='<table class="orl-fbt"><thead><tr><th>Firma / osoba</th><th>Stav</th><th>E-mail odeslán</th><th>E-mail otevřen</th><th>Web otevřen</th></tr></thead><tbody>'
+   +(rows.length?rows.map(function(d){var p=d.p;
+    return '<tr data-orl-fbgo="'+p.id+'" title="Klikněte pro otevření detailu partnera"><td><b>'+e(p.firma||p.osoba)+'</b>'+(p.firma&&p.osoba?'<div class="muted small">'+e(p.osoba)+'</div>':'')+'</td>'
+     +'<td><span class="orl-st '+e(p.stav)+'">'+e(ST[p.stav]||p.stav)+'</span></td>'
+     +'<td>'+(d.sent?'<span class="y">✓ '+d.sent+'×</span><div class="muted small">'+dt(d.lastSent)+'</div>':'<span class="n">—</span>')+'</td>'
+     +'<td>'+(d.opened?'<span class="y">✓ '+d.opened+'×</span><div class="muted small">'+dt(d.lastOpen)+(d.real?'':' · mohlo se načíst předem')+'</div>':(d.sent?'<span class="w">zatím ne</span>':'<span class="n">—</span>'))+'</td>'
+     +'<td>'+(d.visits?'<span class="y">✓ '+d.visits+'×</span><div class="muted small">'+dt(d.lastVis)+(d.device?' · '+e(d.device):'')+'</div>':(d.sent?'<span class="w">zatím ne</span>':'<span class="n">—</span>'))+'</td></tr>';}).join('')
+    :'<tr><td colspan="5" class="muted" style="padding:12px">Nikdo v této skupině.</td></tr>')
+   +'</tbody></table><div class="muted small" style="margin-top:6px">„Otevřen“ = načetl se neviditelný obrázek v e-mailu (některé poštovní programy ho načtou předem, takže jde o pravděpodobné přečtení). „Web“ = klik na odkaz z e-mailu, boti a testovací otevření se nepočítají.</div>';}
+ w.innerHTML=h;}
 
 // ── Rozkliknutý detail společnosti: osoby + historie komunikace ──
 function osobaHtml(p,o){
@@ -254,6 +297,9 @@ P.querySelector('.orl-new').onclick=function(){form(null);};
 function pair(v){var a=String(v).split(':');return {id:+a[0],oid:a.slice(1).join(':')};}
 P.addEventListener('click',function(ev){
  var t=ev.target;
+ var fbf=t.closest('[data-orl-fbf]');if(fbf){FB.f=fbf.getAttribute('data-orl-fbf');feedback();return;}
+ if(t.closest('[data-orl-fbtoggle]')){FB.open=!FB.open;feedback();return;}
+ var fbg=t.closest('[data-orl-fbgo]');if(fbg){var gid=+fbg.getAttribute('data-orl-fbgo');OPEN[gid]=false;toggle(gid);var gtr=P.querySelector('tr.orl-lr[data-pid="'+gid+'"]');if(gtr)gtr.scrollIntoView({behavior:'smooth',block:'center'});return;}
  if(t.closest('.orl-close')){P.querySelector('.orl-edit').style.display='none';cur=null;return;}
  if(t.closest('.orl-save')){var btn=t.closest('.orl-save');btn.disabled=true;
    req('/admin/api/orlen',sber()).then(function(){P.querySelector('.orl-edit').style.display='none';cur=null;return load();})

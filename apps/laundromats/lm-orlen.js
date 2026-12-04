@@ -81,6 +81,7 @@ module.exports.PANEL = `<div class="mt-orl" style="display:none">
   <div class="mt-bar"><h2>🛢 Spolupráce Orlen</h2><span style="flex:1"></span><button class="btn sm orl-new">+ Nový partner</button></div>
   <p class="muted small" style="margin:-6px 0 14px">Partneři, kteří by prádlomaty koupili a zainvestovali. Best Series je vyrobí a dodá, Orlen poskytne místa. Seznam je jen pro vás — nic se odsud zákazníkovi neposílá.</p>
   <div class="orl-sum"></div>
+  <div class="orl-fb card"></div>
   <div class="orl-edit card" style="display:none"></div>
   <div class="orl-list card"></div>
 </div>`;
@@ -94,6 +95,14 @@ module.exports.CSS = `.orl-grid{display:grid;grid-template-columns:repeat(4,1fr)
 .orl-kpi{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.orl-kpi div{flex:1;min-width:150px;border:1px solid var(--border);border-radius:10px;padding:9px 12px}
 .orl-kpi b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.orl-kpi span{font-size:12px;color:var(--text2)}
 .orl-stale{color:#fbbf24}
+.orl-fb{margin-bottom:12px}.orl-fb:empty{display:none}.orl-fbh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.orl-fbh h3{margin:0;font-size:16px}
+.orl-fbk{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.orl-fbk div{flex:1;min-width:170px;border:1px solid var(--border);border-radius:10px;padding:9px 12px}
+.orl-fbk b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.orl-fbk span{font-size:12px;color:var(--text2)}.orl-fbk .pct{font-size:13px;color:var(--text2);font-weight:600}
+.orl-fbk .bar{height:5px;border-radius:3px;background:var(--border);margin-top:7px;overflow:hidden}.orl-fbk .bar i{display:block;height:100%;background:#2f6df6}
+.orl-fbf{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px}.orl-fbf button.on{border-color:#6fa0ff;color:#fff}
+.orl-fbt{width:100%;border-collapse:collapse;font-size:13px}.orl-fbt th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--text2);padding:6px 8px;border-bottom:1px solid var(--border)}
+.orl-fbt td{padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top}.orl-fbt tr[data-orl-fbgo]{cursor:pointer}.orl-fbt tr[data-orl-fbgo]:hover{background:rgba(129,140,248,.08)}
+.orl-fbt .y{color:#22c55e;font-weight:700}.orl-fbt .n{color:var(--text2)}.orl-fbt .w{color:#fbbf24;font-weight:700}
 select.orl-stsel{background:transparent;cursor:pointer;font-family:inherit;padding:2px 4px;max-width:120px}
 select.orl-stsel option{background:#1f2937;color:#e5e7eb}
 .orl-krok b{font-weight:600}.orl-krok .t{font-size:12px;color:var(--text2);white-space:nowrap}.orl-krok.dnes .t{color:#fbbf24;font-weight:700}.orl-krok.po .t{color:#f87171;font-weight:700}.orl-krok button{margin-top:4px}
