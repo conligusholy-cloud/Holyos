@@ -105,5 +105,29 @@ const KAT = JSON.parse(cti('services/game/texty/cs.json'));
   ok('katalog má ' + k, !!KAT[k]);
 });
 
+// ─── Pořadí rout ─────────────────────────────────────────────────────────────
+// Tlačítko na zpětný odkup svítí jen tomu, komu fond doopravdy kus firmy
+// drží — hra se na to ptá GET /trade/fond/nabidky. Jenže Express bere první
+// routu, která sedí, a '/trade/fond/:id' si „nabidky" přečetla jako číslo
+// fondu: parseInt('nabidky') je NaN, tedy fond 0, tedy 404 „Takový fond tu
+// není". Hra výpadek bere jako prázdný seznam, takže nezobrazila ani běžící
+// nabídky, ani to tlačítko. Vypadalo to, že ta možnost ve hře vůbec není.
+const ROUTY = fs.readFileSync(path.join(__dirname, '..', 'routes', 'game-trade.routes.js'), 'utf8');
+const kdeNabidky = ROUTY.indexOf("router.get('/trade/fond/nabidky'");
+const kdeDynamicka = ROUTY.indexOf("router.get('/trade/fond/:id'");
+ok('routa na rozjednané nabídky v souboru je', kdeNabidky > 0);
+ok('a stojí NAD dynamickou /trade/fond/:id', kdeNabidky > 0 && kdeNabidky < kdeDynamicka,
+  'nabidky@' + kdeNabidky + ' vs :id@' + kdeDynamicka);
+// Táž past čeká na každou další pojmenovanou podcestu pod /trade/fond/.
+const nazvy = (ROUTY.match(/router\.get\('\/trade\/fond\/([a-z-]+)'/g) || []);
+nazvy.forEach((m) => {
+  const kde = ROUTY.indexOf(m);
+  ok('a ' + m.split("'")[1] + ' taky', kde < kdeDynamicka);
+});
+// Hra si ten seznam musí umět vzít — bez něj se tlačítko nevykreslí.
+const HRA = fs.readFileSync(path.join(__dirname, '..', 'public', 'compounder', 'game', 'game.js'), 'utf8');
+ok('hra se na držené podíly ptá', /api\('\/trade\/fond\/nabidky'\)/.test(HRA));
+ok('a tlačítko svítí podle nich', /if \(\(DRZI_VE_MNE \|\| \[\]\)\.length\) \{/.test(HRA));
+
 console.log(chyb ? '\n' + chyb + ' nesedí' : '\nvšechno sedí');
 process.exit(chyb ? 1 : 0);

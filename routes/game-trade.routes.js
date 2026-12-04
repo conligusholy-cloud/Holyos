@@ -1945,6 +1945,35 @@ router.get('/trade/aliance/hlasovani', hrac, api(async (req, res) => {
 // neměl se kde podívat. Ven jde to, co je stejně veřejné jinde: kniha
 // akcionářů, podílníci firem na jejich vizitce, hodnota v žebříčku. Nejde
 // ven, o čem fond zrovna hlasuje a kdo kolik vložil — to je věc členů.
+// POZOR na pořadí: tahle routa MUSÍ být nad '/trade/fond/:id'. Express bere
+// první, která sedí, a dynamická by si „nabidky" přečetla jako číslo fondu —
+// parseInt('nabidky') je NaN, tedy fond 0, tedy 404 „Takový fond tu není".
+// Přesně tím to taky bylo: hra si o rozjednané nabídky říkala na každém
+// otevření Burzy, dostávala 404, a protože výpadek bere jako prázdný seznam,
+// nezobrazila ani běžící nabídky, ani tlačítko na zpětný odkup. Vypadalo to,
+// že ta možnost ve hře vůbec není.
+// GET /trade/fond/nabidky → co mám u fondů rozjednané
+router.get('/trade/fond/nabidky', hrac, api(async (req, res) => {
+  const rows = await prisma.gameFondNavrh.findMany({
+    where: { autor_id: req.player.id, druh: { in: ['nabidka', 'odkup_zpet'] } },
+    orderBy: { id: 'desc' }, take: 20 });
+  const fondy = await prisma.gameAliance.findMany({ select: { id: true, nazev: true } });
+  const nazev = new Map(fondy.map((f) => [f.id, f.nazev]));
+  // Které fondy drží kus mojí firmy. Bez toho nemá hráč v okně odkupu z čeho
+  // vybírat a nevidí, kolik si vůbec může vzít zpátky.
+  const veMne = await prisma.gameEquity.findMany({
+    where: { firma_id: req.player.id, fond_id: { not: null }, stav: 'bezi' },
+    select: { fond_id: true, podil: true } });
+  const podle = new Map();
+  veMne.forEach((e) => podle.set(e.fond_id, (podle.get(e.fond_id) || 0) + (Number(e.podil) || 0)));
+  res.json({ ok: true, nabidky: rows.map((n) => ({ id: n.id, stav: n.stav, do: n.do,
+    druh: n.druh, fond: nazev.get(n.aliance_id) || '', detail: n.detail,
+    // Na čem se zrovna stojí: původní nabídka, nebo protinávrh fondu.
+    na_stole: FONDNAB.naStole(n.detail) })),
+    drzi_ve_mne: Array.from(podle.entries()).map(([id, podil]) => ({
+      aliance_id: id, nazev: nazev.get(id) || '', podil: Math.round(podil * 1000) / 1000 })) });
+}));
+
 router.get('/trade/fond/:id', hrac, api(async (req, res) => {
   const alianceId = parseInt(req.params.id, 10) || 0;
   const al = await prisma.gameAliance.findUnique({ where: { id: alianceId } });
@@ -2462,28 +2491,6 @@ router.post('/trade/aliance/fond/navrh/:id/protinavrh', hrac, api(async (req, re
         p3: Math.round(podil * 100), p4: cena } })) });
   }
   res.json({ ok: true });
-}));
-
-// GET /trade/fond/nabidky → co mám u fondů rozjednané
-router.get('/trade/fond/nabidky', hrac, api(async (req, res) => {
-  const rows = await prisma.gameFondNavrh.findMany({
-    where: { autor_id: req.player.id, druh: { in: ['nabidka', 'odkup_zpet'] } },
-    orderBy: { id: 'desc' }, take: 20 });
-  const fondy = await prisma.gameAliance.findMany({ select: { id: true, nazev: true } });
-  const nazev = new Map(fondy.map((f) => [f.id, f.nazev]));
-  // Které fondy drží kus mojí firmy. Bez toho nemá hráč v okně odkupu z čeho
-  // vybírat a nevidí, kolik si vůbec může vzít zpátky.
-  const veMne = await prisma.gameEquity.findMany({
-    where: { firma_id: req.player.id, fond_id: { not: null }, stav: 'bezi' },
-    select: { fond_id: true, podil: true } });
-  const podle = new Map();
-  veMne.forEach((e) => podle.set(e.fond_id, (podle.get(e.fond_id) || 0) + (Number(e.podil) || 0)));
-  res.json({ ok: true, nabidky: rows.map((n) => ({ id: n.id, stav: n.stav, do: n.do,
-    druh: n.druh, fond: nazev.get(n.aliance_id) || '', detail: n.detail,
-    // Na čem se zrovna stojí: původní nabídka, nebo protinávrh fondu.
-    na_stole: FONDNAB.naStole(n.detail) })),
-    drzi_ve_mne: Array.from(podle.entries()).map(([id, podil]) => ({
-      aliance_id: id, nazev: nazev.get(id) || '', podil: Math.round(podil * 1000) / 1000 })) });
 }));
 
 // POST /trade/fond/nabidka/:id/odpoved { volba } → majitel na protinávrh
