@@ -25,7 +25,40 @@ const path = require('path');
 const crypto = require('crypto');
 
 const TEXTY = path.join(__dirname, '..', 'services', 'game', 'texty');
-const MODEL = process.env.TEXTY_MODEL || 'claude-sonnet-4-5';
+// Jméno modelu se neříká napevno. Modely se po čase vypínají a projevilo se
+// to tak, že překlad jednoho dne přestal chodit s hláškou „model was not
+// found" — a nikdo netušil proč. Nástroj se proto API zeptá, co umí, a vezme
+// nejnovější Sonnet. TEXTY_MODEL to přebije, záloha platí, když se seznam
+// přečíst nedá.
+const MODEL_ZALOHA = process.env.TEXTY_MODEL_ZALOHA || 'claude-sonnet-4-6';
+let MODEL = process.env.TEXTY_MODEL || null;
+async function model() {
+  if (MODEL) return MODEL;
+  try {
+    const r = await POSLI('https://api.anthropic.com/v1/models?limit=100', {
+      headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY || '',
+        'anthropic-version': '2023-06-01' } });
+    if (r.ok) {
+      const j = await r.json();
+      // Sonnet schválně: překládá se po tisících textů a na tohle je to
+      // ten rozumný poměr. Řadí se podle data vzniku, ne podle jména —
+      // čísla verzí se nedají porovnávat jako text.
+      const sonnety = (j.data || []).filter((m) => /sonnet/i.test(m.id || ''))
+        .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+      if (sonnety.length) {
+        MODEL = sonnety[0].id;
+        console.log('model: ' + MODEL + ' (nejnovější Sonnet podle API)');
+        return MODEL;
+      }
+    }
+    console.warn('model: seznam vrátil ' + r.status + ', beru zálohu');
+  } catch (e) {
+    console.warn('model: seznam se nepodařilo přečíst (' + (e && e.message) + '), beru zálohu');
+  }
+  MODEL = MODEL_ZALOHA;
+  console.log('model: ' + MODEL);
+  return MODEL;
+}
 const otisk = (x) => crypto.createHash('sha1')
   .update(typeof x === 'string' ? x : JSON.stringify(x)).digest('hex').slice(0, 12);
 
@@ -147,7 +180,7 @@ async function prelozDavku(davka, slovnik, jazyk) {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': klic,
       'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: MODEL, max_tokens: 8000,
+    body: JSON.stringify({ model: await model(), max_tokens: 8000,
       system: ZADANI.replace('{JAZYK}', (JAZYKY[jazyk] || JAZYKY.en).nazev)
         .replace('{TVARY}', (JAZYKY[jazyk] || JAZYKY.en).tvary)
         .replace('{SLOVNIK}', slovnik),

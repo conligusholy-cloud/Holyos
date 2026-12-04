@@ -539,6 +539,58 @@ router.get('/pokladna', api(async (req, res) => {
   res.type('text/plain; charset=utf-8').send(await pokladnaPrehled(req.query.limit));
 }));
 
+// GET /zastavy-rozpor → firmy, kde prodané a zastavené podíly dohromady
+// přerostly sto procent. Zastavit se smí jen to, co je volné, a hlídá se to
+// při vystavení nabídky i při jejím přijetí — jenže podíly se hýbou i potom:
+// konverze půjčky vydá NOVÝ podíl a zředí všechny ostatní, zástava u běžící
+// půjčky se ale nezředí s nimi. Tohle najde, kde se to rozešlo, a o kolik.
+// Jen čte.
+router.get('/zastavy-rozpor', api(async (req, res) => {
+  const [eq, pujcky] = await Promise.all([
+    prisma.gameEquity.findMany({ where: { stav: 'bezi' },
+      select: { firma_id: true, firma_nick: true, podil: true, investor_nick: true, fond_id: true } }),
+    prisma.gameLoan.findMany({ where: { stav: 'bezi', zastava_podil: { not: null } },
+      select: { id: true, borrower_id: true, borrower_nick: true, lender_nick: true,
+        zastava_podil: true, konverze_podil: true } }),
+  ]);
+  const firmy = new Map();
+  const dej = (id, nick) => {
+    if (!firmy.has(id)) firmy.set(id, { id, nick: nick || ('#' + id), prodano: 0, zastaveno: 0, drzitele: [], zastavy: [] });
+    const f = firmy.get(id);
+    if (nick && f.nick.charAt(0) === '#') f.nick = nick;
+    return f;
+  };
+  eq.forEach((e) => {
+    const f = dej(e.firma_id, e.firma_nick);
+    f.prodano += Number(e.podil) || 0;
+    f.drzitele.push({ kdo: e.investor_nick, podil: e.podil, fond: e.fond_id != null });
+  });
+  pujcky.forEach((l) => {
+    const f = dej(l.borrower_id, l.borrower_nick);
+    f.zastaveno += Number(l.zastava_podil) || 0;
+    f.zastavy.push({ pujcka: l.id, komu: l.lender_nick, podil: l.zastava_podil });
+  });
+  const pct = (x) => (Math.round((Number(x) || 0) * 1000) / 10).toString().replace('.', ',') + ' %';
+  const l = [...firmy.values()].map((f) => Object.assign(f,
+    { zbyva: 1 - f.prodano - f.zastaveno })).filter((f) => f.zastaveno > 0 || f.zbyva < -1e-9);
+  l.sort((a, b) => a.zbyva - b.zbyva);
+  if (String(req.query.json || '') === '1') return res.json({ ok: true, firmy: l });
+  const r = ['Zástavy podílem proti tomu, co je ve firmě volné', ''];
+  l.forEach((f) => {
+    const spatne = f.zbyva < -1e-9;
+    r.push((spatne ? 'ROZPOR  ' : '        ') + f.nick + ' (#' + f.id + ')');
+    r.push('   prodáno ' + pct(f.prodano) + ' · zastaveno ' + pct(f.zastaveno)
+      + ' · majiteli zbývá ' + pct(f.zbyva));
+    f.zastavy.forEach((z) => r.push('     zástava ' + pct(z.podil) + ' u ' + z.komu + ' (půjčka #' + z.pujcka + ')'));
+    f.drzitele.sort((a, b) => b.podil - a.podil).slice(0, 6)
+      .forEach((d) => r.push('     drží ' + pct(d.podil) + ' ' + (d.fond ? 'fond ' : '') + d.kdo));
+    r.push('');
+  });
+  r.push('firem se zástavou nebo v rozporu: ' + l.length
+    + ' · v rozporu: ' + l.filter((f) => f.zbyva < -1e-9).length);
+  res.type('text/plain; charset=utf-8').send(r.join('\n'));
+}));
+
 // ─── Zpráva do herních novin ─────────────────────────────────────────────────
 // Noviny jsou jinak psané samy: zločin si do nich píše, co se v případech
 // děje. Tohle je ta druhá možnost — oznámení od redakce, které se netýká
