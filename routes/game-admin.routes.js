@@ -1354,7 +1354,16 @@ router.get('/players/:id', api(async (req, res) => {
     };
   });
   const st = p.state || {};
+  // Kolik ze zisku odchází držitelům podílů v jeho firmě (fondu zvlášť a ostatním investorům)
+  const zb = acct._zbydeMesicne(st, p.state_at);
+  const pdl = await prisma.gameEquity.findMany({ where: { firma_id: p.id, stav: 'bezi' } }).catch(() => []);
+  const odch = { fond: 0, investori: 0, podil_fond: 0, podil_investori: 0 };
+  pdl.forEach((e) => {
+    const v = require('../services/game/dividenda').rozpad(zb, e.podil, p.dividenda_pct, p.dividenda_min, e.nedoplatek).vyplata;
+    if (e.fond_id) { odch.fond += v; odch.podil_fond += e.podil; } else { odch.investori += v; odch.podil_investori += e.podil; }
+  });
   res.json({ ok: true, player: {
+    odchazi: odch,
     id: p.id, nick: p.nick, email: p.email,
     jmeno: [p.first_name, p.last_name].filter(Boolean).join(' ') || null,
     created_at: p.created_at, last_login_at: p.last_login_at, disabled: p.disabled,
