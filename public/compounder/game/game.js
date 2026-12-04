@@ -5510,10 +5510,17 @@ function paintShop() {
     b.onclick = function () { buySheet(b.getAttribute('data-buy')); };
   });
 }
-// Kolik kusů jednoho stroje jde objednat naráz. Padesát je strop fronty
-// hlášení serveru a každý kus je v ní jeden záznam — dvacet je bezpečně pod
-// ním a víc než dost: kdo staví víc, objedná znovu.
-var NAKUP_MAX = 20;
+// Kolik kusů jednoho stroje jde objednat naráz.
+//
+// Dvacet bylo málo: kdo má v hotovosti dvě stě milionů, objednává po dvaceti
+// kusech desetkrát za sebou. Strop tu ale být musí, a to z jednoho důvodu:
+// každý objednaný kus je JEDEN záznam ve frontě hlášení serveru (S.nahlasit)
+// a ta při přetečení zahazuje nejstarší záznam. Zahozený záznam znamená
+// objednávku, o které se server nedoví — hráč stroj má, server o něm neví
+// a provize tomu, kdo hráče přivedl, nedojde.
+//
+// Strop proto nesmí být vyšší než fronta. Drží se to testem (tnakupvic.js).
+var NAKUP_MAX = 1000;
 function buyPocet(n) {
   return Math.max(1, Math.min(NAKUP_MAX, Math.floor(Number(n) || 1)));
 }
@@ -16956,7 +16963,12 @@ function prevezmiStav(srv, rev) {
 // Fronta proto žije v UKLÁDANÉM stavu, ne v paměti: po načtení stránky se
 // nesmí ztratit. Každý nákup má svůj klíč a opakuje se, dokud ho server
 // nepotvrdí; klíč je to, co brání tomu, aby z opakování vznikly dva stroje.
-var NAHLASIT_MAX = 50;         // víc už je rozbitý klient, ne špatná síť
+// Fronta nenahlášených nákupů. Musí unést celou největší objednávku (NAKUP_MAX)
+// a ještě mít rezervu, kdyby hráč objednal podruhé dřív, než se první fronta
+// stihne vyprázdnit. Při přetečení padá nejstarší záznam, a to je ztracená
+// objednávka — proto je rezerva raději velká. Jeden záznam je pár desítek
+// bajtů, takže ani plná fronta stav hry znatelně nenafoukne.
+var NAHLASIT_MAX = 1200;
 function klicNakupu() {
   return String((ME && ME.id) || 0) + ':' + Date.now() + ':'
     + Math.random().toString(36).slice(2, 8);

@@ -31,6 +31,7 @@ const vytahni = (re, jmeno) => {
 };
 const kusy = [
   vytahni(/var NAKUP_MAX = \d+;/, 'NAKUP_MAX'),
+  vytahni(/var NAHLASIT_MAX = \d+;/, 'NAHLASIT_MAX'),
   vytahni(/function buyPocet\(n\) \{[\s\S]*?\n\}/, 'buyPocet'),
   vytahni(/function buyZasilky\(modelKey, n, ted, hned, zaMs\) \{[\s\S]*?\n\}/, 'buyZasilky'),
 ];
@@ -39,6 +40,7 @@ const box = {};
 vm.createContext(box);
 vm.runInContext(kusy.join('\n'), box);
 const pocet = box.buyPocet, zasilky = box.buyZasilky, MAX = box.NAKUP_MAX;
+const FRONTA = box.NAHLASIT_MAX;
 
 // ─── Kolik kusů ──────────────────────────────────────────────────────────────
 ok('jeden kus je jeden kus', pocet(1) === 1);
@@ -48,10 +50,18 @@ ok('prázdno je jeden', pocet('') === 1 && pocet(null) === 1 && pocet(undefined)
 ok('nesmysl je jeden', pocet('pět') === 1 && pocet(NaN) === 1);
 ok('nula ani zápor neprojdou', pocet(0) === 1 && pocet(-5) === 1);
 ok('půlka stroje se neobjednává', pocet(2.9) === 2);
-// Strop je tu kvůli frontě hlášení: každý kus je v ní jeden záznam a ta má
-// vlastní strop. Bez omezení by se objednávka na tisíc kusů o ni otloukla.
+// Strop je tu kvůli frontě hlášení: každý objednaný kus je v ní JEDEN záznam
+// a fronta při přetečení zahazuje nejstarší. Zahozený záznam = objednávka,
+// o které se server nedoví: hráč stroj má, server o něm neví a provize tomu,
+// kdo hráče přivedl, nedojde. Strop nákupu proto nesmí přelézt frontu.
 ok('nad strop to nejde', pocet(MAX + 50) === MAX);
-ok('a strop je rozumný', MAX >= 5 && MAX <= 50, String(MAX));
+ok('celá objednávka se vejde do fronty hlášení', MAX <= FRONTA,
+  MAX + ' kusů ≤ ' + FRONTA + ' míst');
+// A ještě rezerva: hráč může objednat podruhé dřív, než se fronta vyprázdní.
+ok('a zbyde v ní rezerva na druhou objednávku', FRONTA >= MAX + 100,
+  FRONTA + ' ≥ ' + (MAX + 100));
+// Strop má být tak vysoko, aby do něj běžný velký hráč nenarazil.
+ok('a stovkou kusů naráz to nekončí', MAX >= 500, String(MAX));
 
 // ─── Zásilky ─────────────────────────────────────────────────────────────────
 const TED = 1764000000000, ZA = 86400000;
@@ -77,7 +87,7 @@ ok('jediný kus nováčka dorazí hned',
   zasilky('mini', 1, TED, true, ZA)[0].arrivesAt === TED);
 // Nesmyslný počet nesmí vyrobit prázdnou ani nekonečnou objednávku.
 ok('nesmyslný počet dá jednu zásilku', zasilky('flex', 'x', TED, false, ZA).length === 1);
-ok('a nad strop se nepřeleze', zasilky('flex', 999, TED, false, ZA).length === MAX);
+ok('a nad strop se nepřeleze', zasilky('flex', MAX + 999, TED, false, ZA).length === MAX);
 
 // ─── Zapojení ────────────────────────────────────────────────────────────────
 const bs = hra.slice(hra.indexOf('function buySheet(modelKey, drz, pocet)'));
