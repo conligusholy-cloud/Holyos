@@ -1362,8 +1362,12 @@ router.get('/players/:id', api(async (req, res) => {
     const v = require('../services/game/dividenda').rozpad(zb, e.podil, p.dividenda_pct, p.dividenda_min, e.nedoplatek).vyplata;
     if (e.fond_id) { odch.fond += v; odch.podil_fond += e.podil; } else { odch.investori += v; odch.podil_investori += e.podil; }
   });
+  // Půjčky od jiných hráčů: splátky, které platí jako dlužník
+  const pujcky = await prisma.gameLoan.findMany({ where: { borrower_id: p.id, stav: 'bezi' } }).catch(() => []);
+  const splatkyHraci = pujcky.reduce((a, l) => a + (l.splatka || 0), 0);
   res.json({ ok: true, player: {
     odchazi: odch,
+    splatky_hraci: splatkyHraci, pujcek_hraci: pujcky.length,
     id: p.id, nick: p.nick, email: p.email,
     jmeno: [p.first_name, p.last_name].filter(Boolean).join(' ') || null,
     created_at: p.created_at, last_login_at: p.last_login_at, disabled: p.disabled,
