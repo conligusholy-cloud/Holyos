@@ -180,6 +180,23 @@ function vykresli(z, jazyk) {
         p3: d.propadlo > 0 ? t('zlocin.zprava.uzavreno.propadlo', { p1: d.propadlo }, jazyk) : '',
         p4: d.nedoplatek > 0 ? t('zlocin.zprava.uzavreno.nedoplatek', { p1: Math.round(d.nedoplatek) }, jazyk) : '' }) };
   }
+  // Zpráva od redakce: oznámení, které se netýká žádného případu — oprava
+  // hry, změna pravidel, výsledky. Klíč do katalogu nese text_data.klic,
+  // takže se tou samou cestou dá vyhlásit cokoli dalšího a Ital to má
+  // italsky. Údaje se předávají, jak přišly; čísla se formátují značkou
+  // {penize:…} v katalogu, ne tady.
+  if (kod === 'redakce') {
+    const k = 'noviny.' + String(d.klic || '');
+    const n = t(k + '.nadpis', d.udaje || null, jazyk);
+    const x = t(k + '.text', d.udaje || null, jazyk);
+    // Klíč, který v katalogu není, se vrátí jako svoje jméno. V novinách by
+    // pak visel holý 'noviny.neco.nadpis' — záloha ve sloupcích je horší
+    // jen tím, že je česky, a to je pořád lepší než jméno klíče.
+    if (n === k + '.nadpis' || x === k + '.text') {
+      return { nadpis: z.nadpis || '', text: z.text || '' };
+    }
+    return { nadpis: emblem + n, text: x };
+  }
   if (kod === 'zruseno') {
     return { nadpis: nadpis('zruseno', { p1: firma }), text: text('zruseno', { p1: firma }) };
   }

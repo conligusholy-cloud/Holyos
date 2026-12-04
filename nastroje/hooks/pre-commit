@@ -919,6 +919,16 @@ if git diff --cached --name-only | grep -qE 'services/game/(dividenda|finance)';
   fi
 fi
 
+# Zpráva od redakce v herních novinách. Leží tam dny a čte ji i hráč, co hraje
+# italsky — hotová česká věta by se do ní uložit nesměla.
+if git diff --cached --name-only | grep -qE 'services/game/(zlocin-texty\.js|texty/cs\.json)'; then
+  if ! node nastroje/tnovinyredakce.js; then
+    echo ""
+    echo "STOP: zpráva do novin nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Náhrada fondům za nevyplacené podíly. Peníze jdou z banky a nikdo je
 # nemůže srovnat proti tomu, co firmy zaplatily — nezaplatily nic.
 if git diff --cached --name-only | grep -qE 'services/game/fond-nahrada\.js'; then

@@ -3042,6 +3042,8 @@
   "model.max.popis": "Dvě pračky a dvě sušičky. Pro místa, kde je o praní rvačka.",
   "model.mini.idealni": "do 55",
   "model.mini.popis": "Nejmenší a nejlevnější. Hodí se tam, kde nechodí davy.",
+  "noviny.fond_nahrada.nadpis": "Banka dorovnala fondům {penize:p1}. Byla to chyba hry",
+  "noviny.fond_nahrada.text": "Od 19. listopadu, kdy fondy mohly začít držet podíly ve firmách, jim z těch podílů nepřišla ani koruna. Hra přitom členům poctivě ukazovala, kolik jim z firem měsíčně teče. Čísla seděla, peníze nedorazily: výplata hledala držitele podílu mezi hráči, jenže podíl fondu žádného hráče nemá, a celá se tím zasekla.\n\nOpraveno 4. prosince. Od té chvíle výplaty chodí normálně — každý herní měsíc připíše každý držený podíl svůj díl do pokladny fondu.\n\nZpětně se nic nevymáhalo. Peníze zůstaly firmám, které je nevyplatily, a ty je mezitím utratily za stroje; účet za patnáct dní by položil majitele, kteří chybu neudělali. Fondům se proto dorovnalo z banky.\n\nDohromady {penize:p1} třem fondům: {p2} {penize:p3}, {p4} {penize:p5} a {p6} {penize:p7}. Částky nejsou odhad. Hra si u každého drženého podílu po hodině zapisuje, kolik nese měsíčně, a náhrada je součet toho, co by se bylo vyplatilo — podíl po podílu, hodinu po hodině.\n\nPeníze leží v pokladnách fondů a jejich členové o nich rozhodují jako o každých jiných.",
   "obchod.cash100.name": "Hrst laundrů",
   "obchod.cash1000.name": "Trezor",
   "obchod.cash200.name": "Balík laundrů",

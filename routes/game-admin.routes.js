@@ -539,6 +539,66 @@ router.get('/pokladna', api(async (req, res) => {
   res.type('text/plain; charset=utf-8').send(await pokladnaPrehled(req.query.limit));
 }));
 
+// ─── Zpráva do herních novin ─────────────────────────────────────────────────
+// Noviny jsou jinak psané samy: zločin si do nich píše, co se v případech
+// děje. Tohle je ta druhá možnost — oznámení od redakce, které se netýká
+// žádného případu: oprava hry, změna pravidel, výsledky.
+//
+// Nepíše se do nich hotová česká věta. Zpráva leží v novinách dny a čte ji
+// i hráč, co hraje italsky; proto se ukládá klíč do katalogu a údaje a věta
+// se skládá až u čtenáře. Klíč, který v katalogu není, se odmítne rovnou —
+// jinak by v novinách visel holý 'noviny.neco.nadpis'.
+function novinkaKlice(klic) {
+  const k = String(klic || '').trim();
+  return { klic: k, nadpis: 'noviny.' + k + '.nadpis', text: 'noviny.' + k + '.text' };
+}
+function novinkaChybi(k) {
+  const cs = (TEXTY._katalogy || {}).cs || {};
+  const chybi = [];
+  if (!cs[k.nadpis]) chybi.push(k.nadpis);
+  if (!cs[k.text]) chybi.push(k.text);
+  return chybi;
+}
+
+// GET /noviny/nahled?klic=…&udaje={"p1":1} → jak to bude vypadat. Nic nepíše.
+router.get('/noviny/nahled', api(async (req, res) => {
+  const k = novinkaKlice(req.query.klic);
+  if (!k.klic) return res.status(400).json({ error: 'Chybí klíč.' });
+  const chybi = novinkaChybi(k);
+  if (chybi.length) return res.status(404).json({ error: 'V katalogu chybí: ' + chybi.join(', ') });
+  let udaje = null;
+  try { udaje = req.query.udaje ? JSON.parse(req.query.udaje) : null; }
+  catch (e) { return res.status(400).json({ error: 'Údaje nejsou platný JSON.' }); }
+  const ZT = require('../services/game/zlocin-texty');
+  const jazyky = TEXTY.jazykyHotove();
+  const nahled = {};
+  jazyky.forEach((j) => { nahled[j] = ZT.vykresli({ text_kod: 'redakce',
+    text_data: { klic: k.klic, udaje, ikona: req.query.ikona || '' } }, j); });
+  res.json({ ok: true, klic: k.klic, jazyky, nahled });
+}));
+
+// POST /noviny { klic, udaje?, ikona? } → vyvěsí to.
+router.post('/noviny', api(async (req, res) => {
+  const b = req.body || {};
+  const k = novinkaKlice(b.klic);
+  if (!k.klic) return res.status(400).json({ error: 'Chybí klíč.' });
+  const chybi = novinkaChybi(k);
+  if (chybi.length) return res.status(404).json({ error: 'V katalogu chybí: ' + chybi.join(', ') });
+  const udaje = b.udaje == null ? null : b.udaje;
+  const ikona = String(b.ikona || '').slice(0, 8);
+  const ZT = require('../services/game/zlocin-texty');
+  // Česká podoba se ukládá do sloupců jako záloha pro případ, že by klíč
+  // z katalogu někdy zmizel. Oříznutí na délku sloupce schválně: zprávu
+  // nesmí shodit to, že je o pár znaků delší.
+  const cs = ZT.vykresli({ text_kod: 'redakce', text_data: { klic: k.klic, udaje, ikona } }, TEXTY.ZDROJ);
+  const z = await prisma.gameZlocinZprava.create({ data: {
+    zlocin_id: null, nadpis: cs.nadpis.slice(0, 160), text: cs.text.slice(0, 1200),
+    text_kod: 'redakce', text_data: { klic: k.klic, udaje, ikona }, emblem: ikona || null } });
+  const kdo = (req.user && (req.user.displayName || req.user.username)) || 'admin';
+  console.log('[game] do novin: ' + k.klic + ' (#' + z.id + ', vyvěsil ' + kdo + ')');
+  res.json({ ok: true, id: z.id, nadpis: cs.nadpis, text: cs.text });
+}));
+
 // GET /fond-nahrada → co fondům uniklo, než se výplata podílů opravila.
 // Jen počítá a ukazuje; peníze posílá až POST. Text schválně — ať se to dá
 // otevřít rovnou v prohlížeči a přečíst bez nástroje.
