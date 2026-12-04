@@ -3062,6 +3062,7 @@ module.exports._defaults = ALL;
 module.exports._cashCustom = CASH_CUSTOM;
 module.exports._urokMesicne = urokMesicne;
 module.exports._zbydeMesicne = zbydeMesicne;
+module.exports._splatkyMesicne = splatkyMesicne;
 module.exports._korekceBoostu = korekceBoostu;
 module.exports._cisteJmeni = cisteJmeni;
 module.exports._kdoPrivedl = kdoPrivedl;

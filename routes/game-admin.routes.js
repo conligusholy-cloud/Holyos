@@ -1367,6 +1367,7 @@ router.get('/players/:id', api(async (req, res) => {
     zastava: typeof st.duvera === 'number' ? Math.round(st.duvera) : null,
     pradlomatu: Array.isArray(st.units) ? st.units.length : 0,
     prijem: acct._zbydeMesicne(st, p.state_at),
+    splatky: acct._splatkyMesicne(st),
     pozvanek: st.refs || 0,
     ref: p.ref_id || null,
     sid: p.sid || null,
