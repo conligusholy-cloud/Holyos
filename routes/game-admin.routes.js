@@ -81,6 +81,7 @@ router.get('/players', api(async (req, res) => {
       { nick: { contains: q, mode: 'insensitive' } },
       { email: { contains: q, mode: 'insensitive' } },
       { last_name: { contains: q, mode: 'insensitive' } },
+      { company: { contains: q, mode: 'insensitive' } },
     ],
   } : {};
   const rows = await prisma.gamePlayer.findMany({ where, orderBy: { created_at: 'desc' }, take });
@@ -111,7 +112,7 @@ router.get('/players', api(async (req, res) => {
     // číslo, které vidí v hlavičce hry. Jinak si stěžuje, že Velín lže.
     const prijem = acct._zbydeMesicne(st, p.state_at);
     return {
-      id: p.id, nick: p.nick, email: p.email,
+      id: p.id, nick: p.nick, email: p.email, firma: p.company || null,
       prijem: Math.round(prijem),
       jmeno: [p.first_name, p.last_name].filter(Boolean).join(' ') || null,
       created_at: p.created_at, last_login_at: p.last_login_at, state_at: p.state_at,

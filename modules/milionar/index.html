@@ -1130,6 +1130,7 @@
         + (p.profil ? '<div class="note">' + esc(p.profil) + '</div>' : '')
         + (p.zdroj ? '<div class="note">z: ' + esc(p.zdroj) + '</div>' : '')
         + (p.varovani ? '<div><span class="st" style="background:rgba(248,113,113,.18);color:#f87171" title="Nevyřízená AI upozornění na jeho texty">⚠️ ' + p.varovani + '</span></div>' : '') + '</td>'
+        + '<td>' + (p.firma ? '<b>' + esc(p.firma) + '</b>' : '<span class="note">—</span>') + '</td>'
         + '<td class="num">' + podvodBadge(p.podvod) + '</td>'
         + '<td class="num">' + znalostBadge(p.znalost) + '</td>'
         + '<td class="num">' + ((p.podvod && p.podvod.zisk) ? '<b style="color:#f87171">' + cz(p.podvod.zisk) + ' L$</b>'
@@ -1195,6 +1196,7 @@
       var n = function (k, l, f) { return { key: k, label: l, type: 'num', get: f }; };
       return [
         { key: 'nick', label: 'Nick', type: 'text', ph: 'Nick…', get: function (p) { return p.nick || ''; } },
+        { key: 'firma', label: 'Firma ve hře', type: 'text', ph: 'Firma…', get: function (p) { return p.firma || ''; } },
         n('podv', 'Podvodník', function (p) { return p.podvod ? p.podvod.pct + (p.podvod.podvodnik ? 100 : 0) : 0; }),
         n('znal', 'Známe', function (p) { return p.znalost ? p.znalost.pct : 0; }),
         n('ziskp', 'Neopr. zisk', function (p) { return p.podvod ? Number(p.podvod.zisk) || 0 : 0; }),
@@ -1216,7 +1218,7 @@
       get('/players?limit=300' + (q ? '&q=' + encodeURIComponent(q) : '')).then(function (j) {
         var tbl = document.getElementById('pl-tbl');
         if (!PL_TBL) {
-          tbl.innerHTML = '<thead><tr><th>Nick</th><th class="num" title="Odhad podvodu 0–99 % (multi účty, levný přeprodej strojů, provize) — najeď myší na číslo">Podvodník</th><th class="num" title="Kolik o hráči víme — najeď myší na číslo">Známe</th><th class="num" title="Provize z účelových účtů + sleva při nákupu strojů od nových účtů">Neopr. zisk</th><th>Jméno a e-mail</th><th>Odkud hraje</th><th>Sídlo ve hře</th>'
+          tbl.innerHTML = '<thead><tr><th>Nick</th><th>Firma ve hře</th><th class="num" title="Odhad podvodu 0–99 % (multi účty, levný přeprodej strojů, provize) — najeď myší na číslo">Podvodník</th><th class="num" title="Kolik o hráči víme — najeď myší na číslo">Známe</th><th class="num" title="Provize z účelových účtů + sleva při nákupu strojů od nových účtů">Neopr. zisk</th><th>Jméno a e-mail</th><th>Odkud hraje</th><th>Sídlo ve hře</th>'
             + '<th class="num">Prádlomatů</th><th class="num" title="Objednané prádlomaty, které ještě nedorazily">Na cestě</th><th class="num">Míst</th><th class="num">Měst</th><th class="num">Zbyde / měsíc</th>'
             + '<th class="num">Hotovost</th><th class="num">Úvěr</th><th class="num">Otevření</th><th class="num">Přivedl</th>'
             + '<th class="num">Nákupů</th><th class="num">Utraceno</th><th>Založeno</th><th>Naposledy</th><th></th></tr></thead><tbody></tbody>';
