@@ -134,6 +134,22 @@ function ctx(obhlidky, revealed) {
   // stačilo přehodit řádky a na tlačítku by svítila nejvyšší částka.
   const nej = telo(hra, 'obhlidkyNejlevnejsi');
   ok('nejlevnější se hledá podle ceny', /sort\(/.test(nej) && /price_czk/.test(nej));
+
+  // ─── Cena za místo se nedá napsat v korunách ─────────────────────────────
+  // Je pod korunou a měna s celými jednotkami ji zaokrouhlí nahoru: všechny
+  // čtyři balíčky pak hlásily „1 Kč za místo" a vypadaly stejně draho.
+  // Místo toho se píše, o kolik procent je místo levnější než v nejmenším.
+  ok('cena za místo se v korunách neukazuje',
+    hra.indexOf('cenaReal(c.za_misto)') < 0, '— zaokrouhlí se na 1 Kč u všech čtyř');
+  const radek = telo(hra, 'obhlidkyRadek');
+  ok('u větších balíčků se píše sleva na místo',
+    /c\.sleva > 0/.test(radek) && /obhlidky_mist_sleva/.test(radek), '— ' + radek.replace(/\s+/g, ' ').slice(0, 120));
+  ok('u nejmenšího se sleva nepíše', /obhlidky_mist'/.test(radek));
+  ok('server slevu posílá', /sleva: zaklad > 0 \? Math\.max\(0, Math\.round\(\(1 - x\.za_misto \/ zaklad\)/.test(uct));
+  // Procenta se počítají ze zobrazené ceny, takže platí i v eurech a zlotých.
+  ok('a počítá ji ze zobrazené ceny, ne z haléřů',
+    /const cena = prev\.zobraz\(c\.price\);[\s\S]{0,420}za_misto: cena \/ OBHLIDKY\[k\]\.mist/.test(uct));
+  ['veta.obhlidky_mist', 'veta.obhlidky_mist_sleva'].forEach((k) => ok('katalog má ' + k, !!KAT[k]));
   // Tlačítko nesmí vést do prázdna: bez brány, ceníku nebo účtu se nenabízí.
   const lze = telo(hra, 'obhlidkyNabidnoutLze');
   ok('bez brány, ceníku nebo účtu se nenabízí nic',

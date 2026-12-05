@@ -416,9 +416,15 @@ async function obhlidkyPublic(prev) {
     const cena = prev.zobraz(c.price);
     out.push({ kind: c.kind, name: c.name, short: c.short, price_czk: cena,
       mist: OBHLIDKY[k].mist,
-      za_misto: Math.round(cena / OBHLIDKY[k].mist * 100) / 100 });
+      // Cena za místo je pod korunou a v měně s celými jednotkami se celá
+      // zaokrouhlí — všechny čtyři balíčky pak hlásily „1 Kč za místo" a
+      // vypadaly stejně draho. Posílá se proto, o kolik procent je místo
+      // levnější než v nejmenším balíčku; to platí v každé měně.
+      za_misto: cena / OBHLIDKY[k].mist });
   }
-  return out;
+  const zaklad = out.length ? out[0].za_misto : 0;
+  return out.map((x) => Object.assign(x, {
+    sleva: zaklad > 0 ? Math.max(0, Math.round((1 - x.za_misto / zaklad) * 100)) : 0 }));
 }
 
 // Kolik korun za hovor — ať je vidět, že větší balíček vyjde líp.

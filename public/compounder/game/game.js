@@ -17826,6 +17826,15 @@ function obhlidkyNabidnoutLze() {
 }
 // Nejlevnější balíček — ten je ta návnada. Čím menší číslo na tlačítku, tím
 // snáz se o něm přemýšlí; kdo chce víc, vybere si v nabídce.
+// Řádek pod názvem balíčku. Cena za místo je pod korunou a v měně s celými
+// jednotkami se celá zaokrouhlí — všechny čtyři balíčky pak hlásily „1 Kč za
+// místo" a vypadaly stejně draho. Místo ní se píše, o kolik procent je místo
+// levnější než v nejmenším balíčku; to platí v korunách, eurech i zlotých.
+function obhlidkyRadek(c) {
+  return c && c.sleva > 0
+    ? tx('veta.obhlidky_mist_sleva', { p1: c.mist, p2: c.sleva })
+    : tx('veta.obhlidky_mist', { p1: (c && c.mist) || 0 });
+}
 function obhlidkyNejlevnejsi() {
   return (OBHLIDKY_CAT || []).slice().sort(function (a, b) {
     return (a.price_czk || 0) - (b.price_czk || 0);
@@ -17864,7 +17873,7 @@ function obhlidkyNabidkaSheet(areaId) {
     + OBHLIDKY_CAT.map(function (c) {
         return '<div class="pack" data-obh-koupit="' + esc(c.kind) + '">'
           + '<div class="pack-l"><b>' + esc(polNazev(c)) + '</b><span class="fine">'
-          + tx('veta.obhlidky_za_misto', { p1: c.mist, p2: cenaReal(c.za_misto) })
+          + obhlidkyRadek(c)
           + '</span>' + prinosHtml(prinosBalicku(c)) + '</div>'
           + '<button class="btn sm">' + cenaReal(c.price_czk) + '</button></div>';
       }).join(''));
@@ -18240,7 +18249,7 @@ function obhlidkyPacksHtml() {
         ? OBHLIDKY_CAT.map(function (c) {
             return '<div class="pack" data-obhlidky="' + esc(c.kind) + '">'
               + '<div class="pack-l"><b>' + esc(polNazev(c)) + '</b><span class="fine">'
-              + tx('veta.obhlidky_za_misto', { p1: c.mist, p2: cenaReal(c.za_misto) })
+              + obhlidkyRadek(c)
               + '</span>' + prinosHtml(prinosBalicku(c)) + '</div>'
               + '<button class="btn sm">' + cenaReal(c.price_czk) + '</button></div>';
           }).join('')
