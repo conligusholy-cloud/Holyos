@@ -196,7 +196,12 @@ const PRAHY = { koupit: BEZNE, vyplatit: ZASADNI, zrusit: BEZNE, dividenda: BEZN
   // stáhnout je směl jen autor, a ten je u obou někdo zvenčí fondu. Běžný
   // práh schválně — vzít zpátky vlastní čekající krok nemá být těžší než
   // ho udělat.
-  stahnout: BEZNE };
+  stahnout: BEZNE,
+  // Žádost o členství. Běžné rozhodnutí: žadatel do fondu nic nevkládá ani
+  // z něj nic nebere a váha hlasu se počítá z vkladů, takže nový člen s
+  // nulovým vkladem nikoho nepřehlasuje. Je to přijetí do party, ne nakládání
+  // s penězi.
+  zadost: BEZNE };
 const prahDruhu = (druh) => (PRAHY[druh] == null ? null : PRAHY[druh]);
 
 // ─── Žebríček fondů ──────────────────────────────────────────────

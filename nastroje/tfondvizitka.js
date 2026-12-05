@@ -44,7 +44,12 @@ const ctx = {
     gameAlianceClen: { findMany: async (a) => {
       ctx.clenWhere = a.where;
       return [{ player_id: 7 }, { player_id: 9 }];
-    } },
+    },
+    // Vizitka se ptá i na to, jestli se do fondu dá požádat o členství.
+    findFirst: async (a) => { ctx.pozvanWhere = a.where; return null; },
+    count: async (a) => { ctx.obsazenoWhere = a.where; return 2; } },
+    gameFondNavrh: {
+      findFirst: async (a) => { ctx.zadostWhere = a.where; return null; } },
     gameEquity: { findMany: async (a) => {
       ctx.equityWhere = a.where;
       // Cena v datech je schválně: vizitka ji nesmí poslat ven, i když ji
@@ -68,6 +73,7 @@ const ctx = {
     volne: al.akcie_celkem - al.akcie_vydano, podil: al.akcie_podil,
     cena: al.akcie_cena, hodnota: h, ucetni: 71602 }),
   PRAVA: { VETSINA: 0.5 },
+  ALIANCE: { jeMisto: () => true, MAX_CLENU: 8 },
   stx: () => (k) => k,
   parseInt, Promise, Array, Set, Map, Math, Object, Number, console,
 };

@@ -1813,6 +1813,11 @@ const DRUHY = {
   nabidka: { prah: FOND.prahDruhu('koupit'), kod: 'dor.fond_nabidka_zvenci',
     udaje: (d, kdo, al) => ({ p1: kdo, p2: al, p3: Math.round((d.podil || 0) * 100),
       p4: Math.round(d.cena || 0) }) },
+  // Žádost o členství. Druhý druh, který vzniká ZVENČÍ: hráč sám se hlásí do
+  // fondu. Autor proto není člen a nehlasuje — zakládá se vlastní cestou
+  // /trade/fond/zadost, ne přes /trade/aliance/fond/navrh.
+  zadost: { prah: FOND.prahDruhu('zadost'), kod: 'dor.fond_zadost',
+    udaje: (d, kdo, al) => ({ p1: kdo, p2: al }) },
   // Vydání akcií: fond prodá kus sebe komukoli. Hlasuje se o ceně a počtu
   // kusů; kolik procent se tím prodá, vyjde z hodnoty fondu až při provedení,
   // protože ta se mezi hlasováním a provedením hýbe.
@@ -2019,10 +2024,25 @@ router.get('/trade/fond/:id', hrac, api(async (req, res) => {
     m.set(e.firma_id, r);
   });
   const s = akcieStav(al, hodnota);
+  // Může se tenhle hráč do fondu přihlásit? Ptá se na to vizitka, protože
+  // tlačítko, které po stisku jen řekne „to nejde", je k ničemu. Server si
+  // všechno ověřuje znovu při podání i při provedení žádosti.
+  const bezi = await prisma.gameFondNavrh.findFirst({
+    where: { aliance_id: alianceId, druh: 'zadost', autor_id: req.player.id,
+      stav: 'bezi', do: { gt: new Date() } }, select: { id: true } });
+  const pozvan = await prisma.gameAlianceClen.findFirst({
+    where: { player_id: req.player.id, aliance_id: alianceId, stav: 'pozvan' },
+    select: { id: true } });
+  const obsazeno = await prisma.gameAlianceClen.count({ where: { aliance_id: alianceId } });
   res.json({ ok: true, fond: {
     id: al.id, nazev: al.nazev, zalozen: al.created_at,
     hodnota, pokladna: Math.max(0, Math.round(al.pokladna || 0)),
     muj: !!(moje && moje.aliance_id === alianceId),
+    zadost_bezi: !!bezi,
+    pozvanku_mam: !!pozvan,
+    plno: !ALIANCE.jeMisto(obsazeno),
+    // Jsem někde jinde? Pak se nejdřív musí odejít, ne žádat.
+    jinde: !!(moje && moje.aliance_id !== alianceId),
     clenove: clenove.map((c) => ({ id: c.player_id, nazev: jmeno(c.player_id),
       nick: (jm.get(c.player_id) || {}).nick || null,
       ja: c.player_id === req.player.id })),
@@ -2401,6 +2421,59 @@ function nabidkaChyba(req, duvod, udaje) {
   return stx(req)('server.nabidka_nejde');
 }
 
+// POST /trade/fond/zadost { aliance_id } → požádat o členství ve fondu
+//
+// Do fondu se dosud dalo dostat jen na pozvání. Kdo si fond vyhlédl sám,
+// neměl jak dát o sobě vědět — a členové se o něm nedozvěděli vůbec.
+//
+// Žádost je návrh jako každý jiný, jen přichází zvenčí: hlasují o ní
+// členové podle svých vkladů a žadatel do toho nemluví. Nic to nestojí a
+// nikomu to nebere peníze, takže běžný práh.
+router.post('/trade/fond/zadost', hrac, api(async (req, res) => {
+  const alianceId = parseInt((req.body || {}).aliance_id, 10) || 0;
+  const al = await prisma.gameAliance.findUnique({ where: { id: alianceId } });
+  if (!al) return res.status(404).json({ error: stx(req)('server.takovy_fond_tu_neni') });
+  // V jednom fondu najednou. Kdo už někde je, musí nejdřív odejít — jinak by
+  // se přihlásil všude a čekal, kde ho vezmou.
+  const uzClen = await prisma.gameAlianceClen.findFirst({
+    where: { player_id: req.player.id, stav: 'clen' } });
+  if (uzClen) {
+    return res.status(409).json({ error: stx(req)(uzClen.aliance_id === alianceId
+      ? 'server.v_tomhle_fondu_uz_jsi' : 'server.nejdriv_odejdi_ze_sveho') });
+  }
+  // Pozvánka je rychlejší cesta: kdo ji má, ať ji přijme, ne aby o totéž
+  // ještě žádal.
+  const pozvan = await prisma.gameAlianceClen.findFirst({
+    where: { player_id: req.player.id, aliance_id: alianceId, stav: 'pozvan' } });
+  if (pozvan) return res.status(409).json({ error: stx(req)('server.pozvanku_uz_mas') });
+  // Místo se počítá i s nevyřízenými pozvánkami, stejně jako u zvaní.
+  const kolik = await prisma.gameAlianceClen.count({ where: { aliance_id: alianceId } });
+  if (!ALIANCE.jeMisto(kolik)) {
+    return res.status(409).json({ error: stx(req)('server.aliance_je_plna', { p1: ALIANCE.MAX_CLENU }) });
+  }
+  // Dvakrát o totéž se nežádá — jinak by žadatel členům zaplnil panel.
+  const bezi = await prisma.gameFondNavrh.findFirst({
+    where: { aliance_id: alianceId, druh: 'zadost', autor_id: req.player.id,
+      stav: 'bezi', do: { gt: new Date() } } });
+  if (bezi) return res.status(409).json({ error: stx(req)('server.zadost_uz_bezi') });
+
+  const kdo = req.player.company || req.player.nick;
+  const n = await prisma.gameFondNavrh.create({ data: {
+    aliance_id: alianceId, autor_id: req.player.id, druh: 'zadost',
+    detail: { hrac_id: req.player.id, hrac_nick: kdo },
+    prah: DRUHY.zadost.prah, do: new Date(Date.now() + NAVRH_HODIN * 3600000) } });
+  // Členové se to musí dozvědět — rozhodují oni, ne ten, kdo se hlásí.
+  const clenove = await prisma.gameAlianceClen.findMany({
+    where: { aliance_id: alianceId, stav: 'clen' }, select: { player_id: true } });
+  if (clenove.length) {
+    await prisma.gameDelivery.createMany({ data: clenove.map((c) => ({
+      player_id: c.player_id, kind: 'zprava', text_kod: 'dor.fond_zadost',
+      text_data: { p1: kdo, p2: al.nazev } })) }).catch(() => null);
+  }
+  console.log('[game] fond #' + alianceId + ': ' + kdo + ' žádá o členství (návrh #' + n.id + ')');
+  res.json({ ok: true, navrh_id: n.id });
+}));
+
 // POST /trade/fond/nabidka { aliance_id, podil, cena } → nabídnout podíl fondu
 router.post('/trade/fond/nabidka', hrac, api(async (req, res) => {
   const b = req.body || {};
@@ -2634,6 +2707,42 @@ router.post('/trade/aliance/fond/navrh/:id/provest', hrac, api(async (req, res) 
     await zprava('dor.fond_stazeno',
       { p1: (al && al.nazev) || '', p2: t.firma_nick || '' });
     console.log('[game] fond #' + moje.aliance_id + ': stáhl nabídku na ' + t.firma_nick);
+    return res.json({ ok: true });
+  }
+
+  // ── Žádost o členství ─────────────────────────────────────────────────────
+  // Členové kývli. Než se ale žadatel zapíše, musí platit totéž co při
+  // podání: pořád nesmí být v jiném fondu a pořád se musí vejít do stropu.
+  // Mezi hlasováním a provedením je až den a za ten se obojí může změnit.
+  if (n.druh === 'zadost') {
+    const koho = parseInt(d.hrac_id, 10) || 0;
+    const uzavri = () => prisma.gameFondNavrh.update({ where: { id: n.id },
+      data: { stav: 'proveden' } });
+    const jinde = await prisma.gameAlianceClen.findFirst({
+      where: { player_id: koho, stav: 'clen' } });
+    if (jinde) {
+      await uzavri();
+      return res.status(409).json({ error: stx(req)(jinde.aliance_id === moje.aliance_id
+        ? 'server.ten_hrac_uz_clenem_je' : 'server.ten_hrac_uz_alianci_ma') });
+    }
+    const kolik = await prisma.gameAlianceClen.count({ where: { aliance_id: moje.aliance_id } });
+    if (!ALIANCE.jeMisto(kolik)) {
+      return res.status(409).json({ error: stx(req)('server.aliance_je_plna', { p1: ALIANCE.MAX_CLENU }) });
+    }
+    // Upsert, ne create: žadatel tu může mít starý řádek po odmítnuté
+    // pozvánce a unikátní index by zápis shodil.
+    await prisma.gameAlianceClen.upsert({
+      where: { aliance_id_player_id: { aliance_id: moje.aliance_id, player_id: koho } },
+      create: { aliance_id: moje.aliance_id, player_id: koho, stav: 'clen',
+        pozval_id: req.player.id },
+      update: { stav: 'clen', pozval_id: req.player.id } });
+    await uzavri();
+    await prisma.gameDelivery.create({ data: { player_id: koho, kind: 'zprava',
+      text_kod: 'dor.fond_zadost_prijata',
+      text_data: { p1: (al && al.nazev) || '' } } }).catch(() => null);
+    await zprava('dor.fond_zadost_hotovo',
+      { p1: d.hrac_nick || '', p2: (al && al.nazev) || '' });
+    console.log('[game] fond #' + moje.aliance_id + ': přijat nový člen #' + koho);
     return res.json({ ok: true });
   }
 

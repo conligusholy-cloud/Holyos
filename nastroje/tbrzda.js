@@ -53,6 +53,9 @@ const OCEKAVANI = {
   // Nabídka podílu fondu zvenču — a stejná věc obráceně: majitel kupuje
   // svůj podíl zpátky. Obojí je nový závazek, takže při díře stojí.
   '/trade/fond/nabidka': true,
+  // Žádost o členství zakládá nový návrh, o kterém pak někdo hlasuje —
+  // stejná rodina jako pozvání a nabídka podílu, takže se brzdí.
+  '/trade/fond/zadost': true,
   '/trade/fond/odkup-zpet': true,
   '/trade/aliance/fond/navrh/:id/protinavrh': true,
   '/trade/fond/nabidka/:id/odpoved': false,

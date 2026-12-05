@@ -31,6 +31,10 @@ const CESTY = [
   // takže se zastavují. Odpověď majitele a stažení vlastní nabídky ne — to
   // už je dokončování rozjednané věci a brzda nemá nikoho zamykat uprostřed.
   /^\/trade\/fond\/nabidka$/,
+  // Žádost o členství ve fondu zakládá nový návrh, o kterém se pak hlasuje —
+  // stejná rodina jako pozvání a nabídka podílu. Samotné hlasování a přijetí
+  // už brzda nezastavuje: to je dokončování rozjednané věci.
+  /^\/trade\/fond\/zadost$/,
   // Zpětný odkup podílu od fondu je totéž obráceně: nový závazek na obou
   // stranách — fond pouští kus portfolia, majitel se zavazuje zaplatit.
   /^\/trade\/fond\/odkup-zpet$/,

@@ -949,6 +949,16 @@ if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|rou
   fi
 fi
 
+# Žádost o členství ve fondu. Přichází zvenčí, takže se tu dá obejít to, co
+# platí u pozvání — jeden fond na hráče a strop členů.
+if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|public/compounder/game/game\.js|services/game/fond\.js'; then
+  if ! node nastroje/tfondzadost.js; then
+    echo ""
+    echo "STOP: žádost o členství ve fondu nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Mimořádná splátka půjčky od hráče. Po ní musí zbývající dluh sedět na
 # korunu — jinak si tím hráč vyrobí peníze, nebo o ně přijde.
 if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|public/compounder/game/game\.js|services/game/dluh-mista\.js'; then

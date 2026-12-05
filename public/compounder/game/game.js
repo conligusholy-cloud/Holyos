@@ -9884,6 +9884,28 @@ function fondInfoNapoj(box) {
 // Co fond drží, kolik má členů a jestli vydal akcie. Ven jde jen to, co je
 // stejně veřejné jinde — o čem se zrovna hlasuje a kdo kolik vložil, je věc
 // členů toho fondu.
+// Co z vizitky cizího fondu nabídnout: tlačítko, důvod, proč to nejde, nebo
+// nic. Tlačítko, které po stisku jen řekne „to nejde", je k ničemu — a mlčet
+// o tom, proč to nejde, je skoro stejně zlé.
+function fondZadostHtml(f) {
+  if (!f || f.muj) return '';
+  var duvod = f.zadost_bezi ? 'fond.zadost_bezi_fine'
+    : f.pozvanku_mam ? 'fond.zadost_pozvanka'
+      : f.jinde ? 'fond.zadost_jinde'
+        : f.plno ? 'fond.zadost_plno' : null;
+  if (duvod) return '<p class="fine">' + esc(tx(duvod)) + '</p>';
+  return '<button class="btn big" id="fond-zadost" style="width:100%;margin-top:12px">'
+    + esc(tx('fond.zadat_o_clenstvi')) + '</button>';
+}
+function fondZadat(f, btn) {
+  btn.disabled = true;
+  apiJson('/trade/fond/zadost', { aliance_id: f.id }).then(function (r) {
+    btn.disabled = false;
+    if (!r.ok) return toast((r.j && r.j.error) || esc(tx('hra.nepovedlo_se_7')), 'err');
+    closeSheet();
+    toast(tx('veta.fond_zadost_odeslana', { p1: esc(f.nazev) }), 'ok', true);
+  }).catch(function () { btn.disabled = false; toast(esc(tx('hra.server_neodpovida')), 'err'); });
+}
 function fondInfoSheet(id) {
   sheet('<h3>' + esc(tx('fond.vizitka')) + '</h3>'
     + '<p class="muted small">' + esc(tx('hra.nacitam_4')) + '</p>');
@@ -9926,7 +9948,13 @@ function fondInfoSheet(id) {
             + (c.ja ? ' \u00b7 ' + esc(tx('fond.ty')) : '') + '</span>'
             + '<span class="muted small">' + esc(c.nick || '') + '</span></div>';
         }).join('')
+      // Do fondu se dosud dalo dostat jen na pozvání. Kdo si fond vyhlédl
+      // sám, neměl jak dát o sobě vědět. Tlačítko stojí tady, na vizitce —
+      // tam se hráč dívá, když ho fond zaujme.
+      + fondZadostHtml(f)
       + '<p class="fine">' + esc(tx('fond.vizitka_popis')) + '</p>');
+    var zb = $('fond-zadost');
+    if (zb) zb.onclick = function () { fondZadat(f, zb); };
   }).catch(function () {
     sheet('<h3>' + esc(tx('fond.vizitka')) + '</h3><p class="fine err">'
       + esc(tx('hra.server_neodpovida')) + '</p>');
@@ -11641,6 +11669,12 @@ function fondNavrhPopis(n) {
   if (n.druh === 'stahnout') {
     return tx('veta.fond_stahnout_popis', { p1: esc(d.popis || '') });
   }
+  // Žádost o členství. Bez vlastní větve by spadla na výplatu členům a na
+  // kartě by svítilo „Vyplatit 0 L$ z fondu" — nula proto, že žádost žádnou
+  // částku nemá. Člen by hlasoval o něčem jiném, než co čte.
+  if (n.druh === 'zadost') {
+    return tx('veta.fond_zadost_popis', { p1: esc(d.hrac_nick || '') });
+  }
   if (n.druh === 'odkup_zpet') {
     var naZ = d.protinavrh || d;
     return tx('veta.fond_odkup_zpet_popis', { p1: esc(d.firma_nick || ''),
@@ -11966,7 +12000,7 @@ function fondVnitrek() {
         vyplatit: 'fond.vyplatit_provest',
         akcie: 'fond.akcie_vydat', akcie_dividenda: 'fond.akcie_vyplatit',
         akcie_sazba: 'fond.akcie_sazba_provest', clen_sazba: 'fond.clen_sazba_provest',
-        odkup_podilu: 'fond.odkup_podilu_provest' };
+        odkup_podilu: 'fond.odkup_podilu_provest', zadost: 'fond.zadost_provest' };
       var popisek = popisky[n.druh] || 'fond.vyplatit_provest';
       // Kolik na vyhlášení chybí, patří na kartu, ne až do hlášky po kliknutí.
       // Podílník se jinak dívá na pokladnu plnou peněz, zmáčkne tlačítko a
