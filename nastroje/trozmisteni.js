@@ -99,10 +99,13 @@ const misto = (id, score, pozemek, stav) => ({ sp: { id, score, name: id, pozeme
   // Tlačítko se neukáže, když není co stavět nebo kam.
   ok('tlačítko jen když je co a kam',
     /skladKusu\(\) > 0 && mistaKRozmisteni\(\)\.length\s*\n?\s*\?/.test(hra));
-  // A patří nad seznam: pod ním bylo po třech stech řádcích prakticky
-  // nedostupné.
-  ok('tlačítka jsou nad seznamem, ne pod ním',
-    /\+ tlacitka\s*\n\s*\+ \(list\.length \? videt\.map\(mistoRadek\)/.test(hra));
+  // Rozmístění patří NAD seznam: pod třemi sty řádky bylo nedostupné.
+  // Zobrazení dalších míst naopak pod něj — mačká se, až když hráč dojede
+  // na konec, a nahoře by přidávalo řádky tam, kam nevidí.
+  ok('rozmístění skladu je nad seznamem',
+    /\+ tlacitkoNahore\s*\n\s*\+ \(list\.length \? videt\.map\(mistoRadek\)/.test(hra));
+  ok('a zobrazit další je pod ním',
+    /'<\/div>'\)\s*\n\s*\+ tlacitkoDole;/.test(hra));
   ['mista.rozmistit_nadpis', 'mista.rozmistit_popis', 'mista.rozmistit_potvrdit',
     'mista.rozmistit_dosly_penize', 'veta.rozmistit_tlacitko', 'veta.rozmistit_hotovo',
     'veta.rozmistit_zem_preskocena'].forEach((k) => ok('katalog má ' + k, !!KAT[k]));

@@ -9120,24 +9120,26 @@ function paintMista() {
   }
   var kolik = MISTA_STRANKA + MISTA_VIC;
   var videt = list.slice(0, kolik);
-  // Tlačítka patří nad seznam. Pod ním byla po třech stech řádcích prakticky
-  // nedostupná: než se k nim hráč doroloval, prošel celý výpis.
-  // Hromadné rozmístění: jen když je co stavět a kam. Tlačítko, které po
-  // stisku jen řekne „nemáš nic skladem", je k ničemu.
-  var tlacitka = (list.length > videt.length
-      ? tx('hra.button_class_btn_sec_id_mista', { p1: Math.min(MISTA_STRANKA, list.length - videt.length) })
-      : '')
-    + (skladKusu() > 0 && mistaKRozmisteni().length
-      ? '<button class="btn sec" id="mista-rozmistit" style="width:100%;margin-top:10px">'
-        + tx('veta.rozmistit_tlacitko', { p1: Math.min(skladKusu(), mistaKRozmisteni().length) })
-        + '</button>'
-      : '');
+  // Rozmístění skladu patří NAD seznam: pod třemi sty řádky bylo prakticky
+  // nedostupné. Zobrazení dalších míst naopak pod něj — to se mačká, až když
+  // hráč dojede na konec, a nahoře by přidávalo řádky tam, kam nevidí.
+  // Tlačítko, které po stisku jen řekne „nemáš nic skladem", je k ničemu:
+  // rozmístění se ukáže, jen když je co stavět a kam.
+  var tlacitkoNahore = (skladKusu() > 0 && mistaKRozmisteni().length
+    ? '<button class="btn sec" id="mista-rozmistit" style="width:100%;margin:10px 0">'
+      + tx('veta.rozmistit_tlacitko', { p1: Math.min(skladKusu(), mistaKRozmisteni().length) })
+      + '</button>'
+    : '');
+  var tlacitkoDole = (list.length > videt.length
+    ? tx('hra.button_class_btn_sec_id_mista', { p1: Math.min(MISTA_STRANKA, list.length - videt.length) })
+    : '');
   // Hlavička se skládá z katalogu, zbytek si poskládáme sami — jinak by
   // pořadí řádků a tlačítek určoval tvar klíče v osmi řečech.
   box.innerHTML = tx('veta.h3_style_margin_14px_0_2px', { p1: tx('veta.span_class_muted_small_style_font', { p1: esc(tx('hra.nejlepsi_nahore')), p2: esc(tx('hra.proverena_mista_ze_vsech_tvych')), p3: pocty.moje, p4: pocty.volna, p5: pocty.cizi }), p2: '', p3: '' })
-    + tlacitka
+    + tlacitkoNahore
     + (list.length ? videt.map(mistoRadek).join('')
-        : '<div class="empty">' + esc(tx('hra.v_tehle_skupine_nic_nemas')) + '</div>');
+        : '<div class="empty">' + esc(tx('hra.v_tehle_skupine_nic_nemas')) + '</div>')
+    + tlacitkoDole;
   var rz = $('mista-rozmistit');
   if (rz) rz.onclick = rozmistiSkladSheet;
   var vic = $('mista-vic');
