@@ -13263,19 +13263,69 @@ function zaKolik(ms) {
 }
 // Doplacení půjčky dřív, než doběhne. Platí se současná hodnota zbývajících
 // splátek — úrok tedy jen za dobu, kterou dlužník peníze opravdu měl.
+// Anuitní splátka — stejný vzorec, jakým ji počítá server. Hra ho potřebuje
+// jen na to, aby hráči ukázala, co mu ta částka udělá se splátkou, než ji
+// pošle. Rozhoduje server.
+function anuitaHry(castka, urokRocni, mesicu) {
+  var r = (Number(urokRocni) || 0) / 12;
+  if (!(mesicu > 0)) return castka;
+  if (r <= 0) return Math.ceil(castka / mesicu);
+  return Math.ceil(castka * r / (1 - Math.pow(1 + r, -mesicu)));
+}
+var SPLATKA_MIN_HRY = 1000;
+// Splatit dřív. Celé, nebo jen část: kdo má síť za miliardy a hotovost jen
+// na chvíli, než ji zase utratí, by na celý doplatek nedosáhl nikdy — a dluh
+// by mu běžel dál, i když za rok zaplatí víc, než kolik si půjčil.
 function splatitSheet(id, castka) {
-  var chybi = castka - S.cash;
-  sheet(tx('veta.h3_h3_p_class_muted_small_20', { p1: esc(tx('hra.doplatit_pujcku')), p2: kcFull(castka) }) + (chybi > 0 ? 'err' : 'ok') + '">'
-    + kcFull(S.cash) + '</b></div>'
-    + (chybi > 0
-        ? tx('hra.p_class_fine_err_chybi_ti', { p1: kcFull(chybi) })
-        : tx('veta.button_class_btn_big_id_spl', { p1: kcFull(castka) })));
+  var p = ((FINANCE && FINANCE.pujcky) || [])
+    .filter(function (x) { return String(x.id) === String(id); })[0];
+  var dluh = Math.max(0, Math.round(castka || (p && p.doplatek) || 0));
+  var mam = Math.max(0, Math.floor(S.cash));
+  var strop = Math.min(dluh, mam);
+  var zbyvaMesicu = p ? Math.max(1, (p.mesicu || 0) - (p.splaceno || 0)) : 1;
+  var prepocet = function () {
+    var vstup = $('spl-kolik');
+    var kolik = Math.max(0, Math.min(strop, Math.round(Number(vstup && vstup.value) || 0)));
+    var cele = kolik >= dluh;
+    var nova = cele ? 0 : anuitaHry(dluh - kolik, p ? p.urok : 0, zbyvaMesicu);
+    var pak = $('spl-pak');
+    if (pak) {
+      pak.innerHTML = cele
+        ? '<span class="ok">' + esc(tx('pujcka.konec')) + '</span>'
+        : kcFull(nova);
+    }
+    var b = $('spl-ok');
+    if (b) {
+      b.disabled = kolik < Math.min(SPLATKA_MIN_HRY, dluh);
+      b.textContent = cele ? tx('veta.pujcka_doplatit_tlacitko', { p1: kcFull(kolik) })
+        : tx('veta.pujcka_splatit_tlacitko', { p1: kcFull(kolik) });
+    }
+  };
+  sheet('<h3>' + esc(tx('pujcka.doplatit_nadpis')) + '</h3>'
+    + '<p class="muted small">' + esc(tx('pujcka.doplatit_popis')) + '</p>'
+    + '<div class="kv"><span>' + esc(tx('pujcka.zbyva_doplatit')) + '</span><b>'
+    + kcFull(dluh) + '</b></div>'
+    + '<div class="kv"><span>' + esc(tx('pujcka.hotovost')) + '</span><b class="'
+    + (mam >= dluh ? 'ok' : 'warn') + '">' + kcFull(mam) + '</b></div>'
+    + (p ? '<div class="kv"><span>' + esc(tx('pujcka.splatka_ted')) + '</span><b>'
+        + kcFull(p.splatka) + '</b></div>' : '')
+    + (strop >= Math.min(SPLATKA_MIN_HRY, dluh)
+      ? '<label class="fld"><span>' + esc(tx('pujcka.kolik_poslu')) + '</span>'
+        + '<input id="spl-kolik" class="inp" type="number" inputmode="numeric" min="0" max="'
+        + strop + '" step="1000" value="' + strop + '"></label>'
+        + '<div class="kv"><span>' + esc(tx('pujcka.splatka_pak')) + '</span><b id="spl-pak"></b></div>'
+        + '<button class="btn big" id="spl-ok" style="width:100%;margin-top:10px"></button>'
+      : '<p class="fine err">' + esc(tx('pujcka.nemas_nic')) + '</p>'));
+  var vstup = $('spl-kolik');
+  if (vstup) { vstup.oninput = prepocet; prepocet(); }
   if ($('spl-ok')) $('spl-ok').onclick = function () {
     var b = $('spl-ok'); b.disabled = true;
-    apiJson('/trade/pujcka/' + id + '/splatit', {}).then(function (r) {
+    var kolik = Math.max(0, Math.min(strop, Math.round(Number($('spl-kolik').value) || 0)));
+    apiJson('/trade/pujcka/' + id + '/splatit', { castka: kolik }).then(function (r) {
       if (!r.ok) { b.disabled = false; return toast((r.j && r.j.error) || esc(tx('hra.nepovedlo_se_20')), 'err'); }
       closeSheet(); vyzvedniNasledky(); FINANCE = null; financeZnovu();
-      toast(esc(tx('hra.pujcka_je_doplacena')), 'ok');
+      toast(r.j.doplaceno ? esc(tx('hra.pujcka_je_doplacena'))
+        : tx('veta.pujcka_castecne_hotovo', { p1: kcFull(r.j.castka), p2: kcFull(r.j.splatka) }), 'ok');
     }).catch(function () { b.disabled = false; toast(esc(tx('hra.server_neodpovida_22')), 'err'); });
   };
 }

@@ -1228,6 +1228,72 @@
     ]
   },
   {
+    "id": "kamery",
+    "rod": "m",
+    "kroky": [
+      {
+        "t": "Alguém levou minha roupa da máquina. Vocês têm câmeras aí?",
+        "o": [
+          {
+            "t": "Tem câmera, sim. Me diga o horário e eu vejo a gravação.",
+            "b": 2,
+            "r": "Foi por volta das cinco da tarde."
+          },
+          {
+            "t": "Temos. Já envio a gravação para você.",
+            "b": -2,
+            "r": "Você não deveria sair mandando isso por aí, né?"
+          },
+          {
+            "t": "Tem câmeras, mas não posso te dar a gravação. Ela vai para a polícia.",
+            "b": 1,
+            "r": "Já é alguma coisa."
+          }
+        ]
+      },
+      {
+        "t": "Foi por volta das cinco da tarde.",
+        "o": [
+          {
+            "t": "Vou dar uma olhada.",
+            "b": 1,
+            "r": "Certo."
+          },
+          {
+            "t": "Vou rever tudo e, se aparecer alguém, passo para a polícia. Você recebe um comprovante de que isso aconteceu.",
+            "b": 2,
+            "r": "Isso me ajuda."
+          },
+          {
+            "t": "Às cinco passa muita gente, não vou conseguir achar.",
+            "b": -2,
+            "r": "Você nem olhou."
+          }
+        ]
+      },
+      {
+        "t": "E vocês vão repor?",
+        "o": [
+          {
+            "t": "Infelizmente não, mas sua próxima lavagem é por minha conta.",
+            "b": 2,
+            "r": "Justo."
+          },
+          {
+            "t": "Não nos responsabilizamos por itens deixados na máquina, está escrito lá.",
+            "b": -1,
+            "r": "Tecnicamente você tem razão. Humanamente, não."
+          },
+          {
+            "t": "Você devia ter ficado de olho.",
+            "b": -2,
+            "r": "Obrigado pela compreensão."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "id": "prepln",
     "rod": "m",
     "kroky": [

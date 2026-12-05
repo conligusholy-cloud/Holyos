@@ -3909,33 +3909,65 @@ router.get('/trade/finance', hrac, api(async (req, res) => {
 }));
 
 // POST /trade/pujcka/:id/splatit → dlužník doplatí zbytek a je hotovo
+// POST /trade/pujcka/:id/splatit { castka } → mimořádná splátka
+//
+// Bez částky (nebo s částkou na celý doplatek) se půjčka doplatí a končí.
+// S menší částkou je to mimořádná splátka: o co se zmenší dluh, o to klesne
+// splátka za herní měsíc — doba splácení zůstává. Dlužník se stovkami
+// milionů měsíčně jinak nemá jak dluh umazat, protože hotovost mu leží jen
+// chvíli, než ji zase utratí za stroje.
+const SPLATKA_MIN = 1000;
 router.post('/trade/pujcka/:id/splatit', hrac, api(async (req, res) => {
   const id = parseInt(req.params.id, 10);
   const p = await prisma.gameLoan.findUnique({ where: { id } });
   if (!p || p.stav !== 'bezi') return res.status(404).json({ error: stx(req)('server.takova_pujcka_tu_nebezi') });
   if (p.borrower_id !== req.player.id) return res.status(403).json({ error: stx(req)('server.splatit_ji_muze_jen_dluznik') });
-  const castka = doplatek(p);
-  if (castka <= 0) {
+  const dluh = doplatek(p);
+  if (dluh <= 0) {
     await prisma.gameLoan.update({ where: { id }, data: { stav: 'splaceno' } });
-    return res.json({ ok: true, castka: 0 });
+    return res.json({ ok: true, castka: 0, doplaceno: true });
+  }
+  // Nic neposlal = chce doplatit celé, jako dřív.
+  const chce = (req.body || {}).castka == null
+    ? dluh : Math.round(Number((req.body || {}).castka) || 0);
+  const castka = Math.max(0, Math.min(dluh, chce));
+  if (castka < Math.min(SPLATKA_MIN, dluh)) {
+    return res.status(400).json({ error: stx(req)('server.splatka_je_mala', { p1: SPLATKA_MIN }) });
   }
   const hotovost = Math.round(stavu(req.player).cash || 0);
   if (castka > hotovost) {
     return res.status(409).json({ error: stx(req)('server.na_doplaceni_potrebujes') + castka.toLocaleString('cs-CZ')
       + ' L$, máš ' + hotovost.toLocaleString('cs-CZ') + ' L$.' });
   }
+  const cele = castka >= dluh;
+  // Zbytek dluhu rozpočítaný na tytéž měsíce, co zbývaly. Kratší dobu
+  // schválně nenabízíme: dlužník, který platí mimořádně, si chce ulevit
+  // od splátky, ne si ji nechat stejnou a jen dřív skončit.
+  const zbyvaMesicu = Math.max(1, (p.mesicu || 0) - (p.splaceno || 0));
+  const novaSplatka = cele ? p.splatka
+    : Math.max(1, anuita(dluh - castka, p.urok, zbyvaMesicu));
   await prisma.$transaction(async (tx) => {
     await tx.gameDelivery.createMany({ data: [
       { player_id: p.borrower_id, kind: 'cash', amount: -castka,
-        popis: 'Doplatil jsi půjčku — ' + p.lender_nick , text_kod: 'dor.doplatil_jsi_pujcku', text_data: { p1: p.lender_nick }},
+        popis: cele ? 'Doplatil jsi půjčku — ' + p.lender_nick
+          : 'Mimořádná splátka půjčky — ' + p.lender_nick,
+        text_kod: cele ? 'dor.doplatil_jsi_pujcku' : 'dor.mimoradna_splatka_jsi',
+        text_data: { p1: p.lender_nick }},
       { player_id: p.lender_id, kind: 'cash', amount: castka,
-        popis: p.borrower_nick + ' doplatil půjčku předčasně' , text_kod: 'dor.doplatil_pujcku_predcasne', text_data: { p1: p.borrower_nick }},
+        popis: cele ? p.borrower_nick + ' doplatil půjčku předčasně'
+          : p.borrower_nick + ' poslal mimořádnou splátku',
+        text_kod: cele ? 'dor.doplatil_pujcku_predcasne' : 'dor.mimoradna_splatka_prisla',
+        text_data: { p1: p.borrower_nick }},
     ] });
     await tx.gameLoan.update({ where: { id },
-      data: { stav: 'splaceno', splaceno: p.mesicu, zmeskano: 0 } });
+      data: cele
+        ? { stav: 'splaceno', splaceno: p.mesicu, zmeskano: 0 }
+        : { splatka: novaSplatka } });
   });
-  console.log('[game] půjčka #' + id + ' doplacena předčasně: ' + castka + ' L$');
-  res.json({ ok: true, castka });
+  console.log('[game] půjčka #' + id + (cele ? ' doplacena předčasně: ' : ' mimořádná splátka: ')
+    + castka + ' L$' + (cele ? '' : ', splátka ' + p.splatka + ' → ' + novaSplatka));
+  res.json({ ok: true, castka, doplaceno: cele, splatka: novaSplatka,
+    zbyva: Math.max(0, dluh - castka) });
 }));
 
 // ─── Vlastnická struktura ────────────────────────────────────────────────────

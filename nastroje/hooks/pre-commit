@@ -949,6 +949,16 @@ if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|rou
   fi
 fi
 
+# Mimořádná splátka půjčky od hráče. Po ní musí zbývající dluh sedět na
+# korunu — jinak si tím hráč vyrobí peníze, nebo o ně přijde.
+if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|public/compounder/game/game\.js|services/game/dluh-mista\.js'; then
+  if ! node nastroje/tsplatka.js; then
+    echo ""
+    echo "STOP: mimořádná splátka půjčky nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Půjčky mezi hráči v Bance. Tlačítko u půjčky a u bankovního úvěru nesou
 # stejné data-splatit a jsou teď v jednom kontejneru — vazby se musí rozlišit.
 if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js'; then
