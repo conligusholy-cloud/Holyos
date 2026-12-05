@@ -149,5 +149,27 @@ ok('a odpovídá přesně na to, na co se ptáme',
   /where: \{ spot_id: \{ in: ids \} \}/.test(ucty) && !/take: 2000[\s\S]{0,200}spot_id: \{ in: ids \}/.test(ucty));
 ok('dotaz má rozumný strop', /\.slice\(0, 1200\)/.test(ucty));
 
+// Hromadná obnova běží nejvýš jednou za patnáct vteřin a hráč klikne dřív.
+// Pak si otevře stavbu na místě, které už někdo vzal, vyplní ji — a teprve
+// pak se dozví, že to nejde. Jeden dotaz na jedno id je levnější.
+const ot = hra.slice(hra.indexOf('function otevriMisto(id) {'),
+  hra.indexOf('function paintStroje('));
+ok('volné místo se před otevřením ověří',
+  /apiJson\('\/spots\/stav', \{ ids: \[r\.sp\.id\] \}\)/.test(ot));
+ok('a jen volné — na vlastní ani cizí se server neptá zbytečně',
+  /if \(r\.stav !== 'volna'\) return spotSheet\(r\.sp, r\.areaId\);/.test(ot));
+ok('obsazené se zapíše a seznam se překreslí',
+  /zapisZabor\(r\.sp\.id, c\);[\s\S]{0,80}mistaPrekresli\(\);/.test(ot));
+// Mezi hláškou „obsadil ho někdo jiný" a koncem obsluhy nesmí zbýt otevření
+// stavby — jinak by se hráči panel otevřel i tak a hláška by byla k ničemu.
+const poHlasce = ot.slice(ot.indexOf("toast(tx('veta.misto_obsadil'"), ot.indexOf('}).catch'));
+ok('stavba se v tom případě vůbec neotevře',
+  poHlasce.length > 0 && poHlasce.indexOf('spotSheet') < 0, '— ' + poHlasce.trim().slice(0, 70));
+// Výpadek serveru nesmí hráči zavřít stavbu: když se nedovoláme, otevře se.
+ok('když se server neozve, hra nebrání ve stavbě',
+  /\}\)\.catch\(function \(\) \{ spotSheet\(r\.sp, r\.areaId\); \}\);/.test(ot));
+ok('vlastní zábor se otevře normálně', /if \(c\.mine\) return spotSheet/.test(ot));
+ok('katalog má hlášku o obsazení', !!KAT['veta.misto_obsadil']);
+
 console.log(chyb ? '\n' + chyb + ' nesedí' : '\nSedí.');
 process.exit(chyb ? 1 : 0);

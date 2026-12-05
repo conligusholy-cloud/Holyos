@@ -3909,6 +3909,7 @@
   "veta.misto_je_tvoje_ale_na_pripojky": "Místo {p1} je tvoje, ale na přípojky ti chybí hotovost.",
   "veta.misto_je_tvoje_ale_nemas_volny": "Místo {p1} je tvoje, ale nemáš volný ",
   "veta.misto_je_tvoje_si_stroj_odvazi": "Místo je tvoje — {p1} si stroj odváží.",
+  "veta.misto_obsadil": "Tohle místo už drží {p1}. Ze seznamu volných zmizelo.",
   "veta.moje_pobocka": "moje pobočka {p1}",
   "veta.muj": "můj {p1}",
   "veta.muj_stroj": "můj stroj {p1}",

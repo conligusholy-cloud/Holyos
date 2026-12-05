@@ -9247,7 +9247,23 @@ function otevriMisto(id) {
   var r = vsechnaMista().filter(function (x) { return x.sp.id === id; })[0];
   if (!r) return;
   if (r.u) return unitSheet(r.u);
-  spotSheet(r.sp, r.areaId);
+  // U volného místa se server zeptáme na tohle JEDNO místo těsně před
+  // otevřením. Hromadná obnova seznamu běží nejvýš jednou za patnáct vteřin
+  // a hráč klikne dřív — pak si otevře stavbu na místě, které už někdo vzal,
+  // vyplní ji a teprve pak se dozví „tohle místo mezitím obsadil…".
+  // Jeden dotaz na jedno id je levnější než zbytečně vyplněná stavba.
+  if (r.stav !== 'volna') return spotSheet(r.sp, r.areaId);
+  apiJson('/spots/stav', { ids: [r.sp.id] }).then(function (o) {
+    var c = o.ok && (o.j.spots || [])[0];
+    if (!c) return spotSheet(r.sp, r.areaId);
+    // Někdo tam je. Zapíšeme si to, seznam se překreslí a hráč se to dozví
+    // dřív, než začne něco vyplňovat.
+    zapisZabor(r.sp.id, c);
+    mistaPrekresli();
+    drawMap();
+    if (c.mine) return spotSheet(r.sp, r.areaId);
+    toast(tx('veta.misto_obsadil', { p1: esc(c.firma || c.nick || '') }), 'err');
+  }).catch(function () { spotSheet(r.sp, r.areaId); });
 }
 function paintStroje() {
   var box = $('stroje-body');
