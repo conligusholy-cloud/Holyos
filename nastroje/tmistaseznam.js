@@ -98,8 +98,16 @@ ok('stará hádanka „nájem žádný — pozemek" je pryč',
 // kdo kde stojí, jen jednou za pětačtyřicet vteřin.
 ok('otevření seznamu si vyžádá čerstvé zábory',
   /else if \(kam === 'mista'\) \{ mistaObnov\(\); paintMista\(\); \}/.test(hra));
-ok('a ví, jak staré je má', /CLAIMS_AT = Date\.now\(\);/.test(hra));
-ok('zbytečně se neptá dokola', /if \(Date\.now\(\) - CLAIMS_AT < 15000\) return false;/.test(hra));
+ok('a ví, jak staré je má', /MISTA_AT = Date\.now\(\);/.test(hra));
+ok('zbytečně se neptá dokola', /if \(Date\.now\(\) - MISTA_AT < 15000\) return false;/.test(hra));
+// Tahle past stála dva pokusy o opravu: velký dotaz na mapu je zkrácený na
+// dva tisíce záborů, ale značil si data jako čerstvá — a tím umlčel adresný
+// dotaz, který jediný říká pravdu. Po každém načtení hry ukazoval seznam
+// zase ten zkrácený obrázek.
+ok('adresný dotaz má vlastní hodiny',
+  /var MISTA_AT = 0;/.test(hra) && !/Date\.now\(\) - CLAIMS_AT/.test(hra));
+ok('a velký dotaz je nestaví, naopak si o něj řekne',
+  /CLAIMS_AT = Date\.now\(\);[\s\S]{0,400}MISTA_AT = 0;/.test(hra));
 // Otevřít záložku nestačí: hráč se na seznam dívá minuty a za tu dobu mu
 // místo sebere někdo jiný. Dokud se seznam sám neobnovoval, dozvěděl se to
 // až po kliknutí — „hned první zase obsazené".

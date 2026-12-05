@@ -6917,11 +6917,16 @@ function zapisZabor(spotId, c) {
 //
 // Seznam míst se proto ptá na konkrétní místa, která hráč zná. Je jich
 // stovky, odpověď je úplná a co se nevrátí, opravdu nikdo nedrží.
+// Vlastní hodiny, oddělené od velkého dotazu na mapu. Společné byly past:
+// velký dotaz je zkrácený na dva tisíce záborů, ale značil si data jako
+// čerstvá — a tím umlčel adresný dotaz, který jediný říká pravdu. Po každém
+// načtení hry tak seznam ukazoval zase ten zkrácený obrázek.
+var MISTA_AT = 0;
 function mistaObnov() {
-  if (Date.now() - CLAIMS_AT < 15000) return false;
+  if (Date.now() - MISTA_AT < 15000) return false;
   // Čas se značí hned: odpověď chvíli letí a do té doby nemá smysl ptát se
   // znovu při každém překreslení.
-  CLAIMS_AT = Date.now();
+  MISTA_AT = Date.now();
   var ids = vsechnaMista().map(function (r) { return r.sp.id; });
   if (!ids.length) return false;
   apiJson('/spots/stav', { ids: ids }).then(function (r) {
@@ -6958,6 +6963,10 @@ function loadClaims(then) {
     // zmizely a místa by zase vypadala volně.
     Object.keys(CLAIMS_NAVIC).forEach(function (k) { CLAIMS[k] = CLAIMS_NAVIC[k]; });
     CLAIMS_AT = Date.now();
+    // Velký dotaz právě přepsal seznam zkráceným obrázkem. Adresný dotaz
+    // proto nesmí čekat na svoje okno — jinak by těch pár vteřin ukazoval
+    // seznam místa, o kterých hra před chvílí věděla, že volná nejsou.
+    MISTA_AT = 0;
     var zas = {};
     (r.j.zasitovana || []).forEach(function (id) { zas[id] = 1; });
     ZASITOVANE = zas;
