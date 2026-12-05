@@ -1,0 +1,122 @@
+// Balíčky obhlídek: koupený kredit na odkrývání míst.
+//
+// Obhlídka ve hře stojí herní peníze a klikne se po jedné. Kdo chce projít
+// celé město, prokliká se k tomu dlouho — a hráč na začátku, který má
+// hotovosti málo, se k němu neprokliká vůbec.
+//
+// Koupená obhlídka proto platí místo CELÉ: herní peníze se nestrhávají.
+// Tohle je ta věc, která se dá nejsnáz pokazit v obou směrech — strhnout
+// obojí, nebo neodečíst kredit — a obojí si hráč zaplatil.
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const KOREN = path.join(__dirname, '..');
+let chyb = 0;
+function ok(co, podminka, detail) {
+  console.log((podminka ? 'OK    ' : 'CHYBA ') + co + (detail ? '  ' + detail : ''));
+  if (!podminka) chyb++;
+}
+function telo(zdroj, jmeno) {
+  const i = zdroj.indexOf('function ' + jmeno + '(');
+  if (i < 0) throw new Error('funkce ' + jmeno + ' v souboru není');
+  let h = 0;
+  for (let j = zdroj.indexOf('{', i); j < zdroj.length; j++) {
+    if (zdroj[j] === '{') h++;
+    else if (zdroj[j] === '}') { h--; if (!h) return zdroj.slice(i, j + 1); }
+  }
+  throw new Error('konec se nenašel');
+}
+const hra = fs.readFileSync(path.join(KOREN, 'public/compounder/game/game.js'), 'utf8');
+const uct = fs.readFileSync(path.join(KOREN, 'routes/game-account.routes.js'), 'utf8');
+const KAT = JSON.parse(fs.readFileSync(path.join(KOREN, 'services/game/texty/cs.json'), 'utf8'));
+
+function ctx(obhlidky, revealed) {
+  const c = { Math, Number, String, Object,
+    S: { obhlidky: obhlidky, revealed: revealed || {},
+      areas: { brno: { spots: [
+        { id: 'a', score: 90 }, { id: 'b', score: 70 }, { id: 'c', score: 80 }] } } },
+    toast: function () {}, esc: (x) => x, tx: (k) => k,
+    save: function () {}, paint: function () {}, drawMap: function () {},
+    closeSheet: function () {}, syncState: function () {}, mistaPrekresli: function () {} };
+  vm.createContext(c);
+  ['obhlidekMam', 'neprovereneVeMeste', 'obhlidniZBalicku', 'obhlidniMesto']
+    .forEach((f) => vm.runInContext(telo(hra, f), c));
+  return c;
+}
+
+(async () => {
+  // ─── Ceník ────────────────────────────────────────────────────────────────
+  const blok = uct.slice(uct.indexOf('const OBHLIDKY = {'), uct.indexOf('};', uct.indexOf('const OBHLIDKY = {')));
+  const radky = [...blok.matchAll(/price:\s*(\d+),\s*mist:\s*(\d+)/g)]
+    .map((m) => ({ hal: Number(m[1]), mist: Number(m[2]) }));
+  ok('balíčky jsou čtyři', radky.length === 4, '— ' + JSON.stringify(radky));
+  // Čím větší balík, tím nižší cena za místo. Jinak nemá smysl ho kupovat.
+  let klesa = true;
+  for (let i = 1; i < radky.length; i++) {
+    if (radky[i].mist <= radky[i - 1].mist) klesa = false;
+    if (radky[i].hal / radky[i].mist >= radky[i - 1].hal / radky[i - 1].mist) klesa = false;
+  }
+  ok('větší balík má nižší cenu za místo', klesa,
+    '— ' + radky.map((r) => (r.hal / r.mist / 100).toFixed(2) + ' Kč').join(', '));
+  ok('nejmenší balíček je za 49 Kč za 50 míst',
+    radky[0].hal === 4900 && radky[0].mist === 50);
+  ok('balíčky se neprodávají po kusech', /bezBalicku: true/.test(blok),
+    '— jinak by k nim naskočily slevové balíčky karet a cena by se počítala dvakrát');
+  ok('jsou v nabídce k prodeji', /ALL = Object\.assign\(\{\}, CARDS, CASH, SUBS, LINKA, KAMPAN, RAMEC, OBHLIDKY\)/.test(uct));
+  ok('a server při použití vrací počet',
+    /OBHLIDKY\[kind\][\s\S]{0,260}effect: 'obhlidka', pocet/.test(uct));
+
+  // ─── Utrácení kreditu ─────────────────────────────────────────────────────
+  let c = ctx(3, {});
+  ok('kredit se čte z herního stavu', c.obhlidekMam() === 3);
+  ok('neprověřená se řadí od nejlepšího',
+    c.neprovereneVeMeste('brno').map((x) => x.id).join('') === 'acb');
+
+  c = ctx(2, {});
+  ok('obhlídka z balíčku odkryje místo a ubere kredit',
+    c.obhlidniZBalicku({ id: 'a' }) === true && c.S.revealed.a === true
+      && c.obhlidekMam() === 1);
+  // Tohle je ta past: bez kreditu se nesmí odkrýt nic, jinak by balíček
+  // nebylo třeba kupovat.
+  c = ctx(0, {});
+  ok('bez kreditu se neodkryje nic',
+    c.obhlidniZBalicku({ id: 'a' }) === false && !c.S.revealed.a);
+  // A druhá: už odkryté místo nesmí kredit spotřebovat podruhé.
+  c = ctx(2, { a: true });
+  ok('už prověřené místo kredit nebere',
+    c.obhlidniZBalicku({ id: 'a' }) === false && c.obhlidekMam() === 2);
+
+  // ─── Celé město ───────────────────────────────────────────────────────────
+  c = ctx(2, {});
+  c.obhlidniMesto('brno');
+  ok('celé město spotřebuje kredit, dokud vystačí',
+    c.obhlidekMam() === 0 && c.S.revealed.a && c.S.revealed.c && !c.S.revealed.b,
+    '— ' + JSON.stringify(c.S.revealed));
+  c = ctx(10, {});
+  c.obhlidniMesto('brno');
+  ok('a když vystačí na všechno, odkryje se všechno',
+    c.obhlidekMam() === 7 && Object.keys(c.S.revealed).length === 3);
+  c = ctx(0, {});
+  c.obhlidniMesto('brno');
+  ok('bez kreditu se celé město neodkryje', Object.keys(c.S.revealed).length === 0);
+
+  // ─── Herní peníze se nestrhávají ──────────────────────────────────────────
+  // Hráč zaplatil korunami. Kdyby mu hra vzala i L$, zaplatil by dvakrát —
+  // a nováček, kterému balíček má pomoct, by na obhlídku stejně neměl.
+  const z = telo(hra, 'obhlidniZBalicku');
+  ok('koupená obhlídka nestrhává herní peníze',
+    z.indexOf('S.cash') < 0 && z.indexOf('obhlidkaCena') < 0, '— ' + z.replace(/\s+/g, ' ').slice(0, 110));
+  // A tlačítko se nenabízí tomu, kdo žádné obhlídky nemá.
+  ok('tlačítko jen pro toho, kdo kredit má',
+    /obhlidekMam\(\) > 0\s*\n?\s*\? '<button class="btn sec" id="do-reveal-balicek"/.test(hra));
+  ok('celé město se nabízí, až když je co odkrývat',
+    /neprovereneVeMeste\(areaId\)\.length > 1/.test(hra));
+
+  ['obchod.obhlidky_nadpis', 'obchod.obhlidka50.name', 'obchod.obhlidka1200.name',
+    'karta.obhlidky_pribyly', 'hra.obhlidka_z_balicku', 'hra.proverit_cele_mesto',
+    'veta.proverilo_se_mist'].forEach((k) => ok('katalog má ' + k, !!KAT[k]));
+
+  console.log(chyb ? '\n' + chyb + ' nesedí' : '\nvšechno sedí');
+  process.exit(chyb ? 1 : 0);
+})();

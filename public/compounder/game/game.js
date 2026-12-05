@@ -4859,7 +4859,19 @@ function spotSheet(sp, areaId) {
       + '<div class="kv"><span>' + esc(tx('hra.cena_obhlidky')) + '</span><b' + (obhlidkaCena() ? '' : ' class="ok"') + '>'
       + (obhlidkaCena() ? kcFull(obhlidkaCena()) : esc(tx('hra.prvni_zdarma'))) + '</b></div>'
       + '<button class="btn big" id="do-reveal"' + (S.cash < obhlidkaCena() ? ' disabled' : '') + '>' + esc(tx('hra.proverit_misto')) + '</button>'
-      + (S.cash < obhlidkaCena() ? '<p class="fine">' + esc(tx('hra.na_obhlidku_nemas_dost_hotovosti')) + '</p>' : ''));
+      + (S.cash < obhlidkaCena() ? '<p class="fine">' + esc(tx('hra.na_obhlidku_nemas_dost_hotovosti')) + '</p>' : '')
+      // Koupené obhlídky. Nabízejí se jen tomu, kdo nějaké má — tlačítko,
+      // které po stisku jen řekne „žádné nemáš", je k ničemu.
+      + (obhlidekMam() > 0
+          ? '<button class="btn sec" id="do-reveal-balicek" style="width:100%;margin-top:8px">'
+            + esc(tx('hra.obhlidka_z_balicku')) + '</button>'
+            + (neprovereneVeMeste(areaId).length > 1
+                ? '<button class="btn sec" id="do-reveal-mesto" style="width:100%;margin-top:8px">'
+                  + esc(tx('hra.proverit_cele_mesto')) + '</button>'
+                  + '<p class="fine">' + tx('veta.proverit_cele_mesto_kolik',
+                      { p1: neprovereneVeMeste(areaId).length, p2: obhlidekMam() }) + '</p>'
+                : '<p class="fine">' + tx('veta.obhlidek_zbyva', { p1: obhlidekMam() }) + '</p>')
+          : ''));
     var b = $('do-reveal');
     if (b) b.onclick = function () {
       var cena = obhlidkaCena();
@@ -4867,6 +4879,13 @@ function spotSheet(sp, areaId) {
       if (cena) zapis('pruzkum', tx('veta.provereni_mista', { p1: (sp.name || '') }), -cena);
       S.revealed[sp.id] = true; save(); paint(); drawMap(); syncState(true); spotSheet(sp, areaId);
     };
+    var bb = $('do-reveal-balicek');
+    if (bb) bb.onclick = function () {
+      if (!obhlidniZBalicku(sp)) return toast(esc(tx('hra.obhlidky_nemas')), 'err');
+      save(); paint(); drawMap(); syncState(true); mistaPrekresli(); spotSheet(sp, areaId);
+    };
+    var bm = $('do-reveal-mesto');
+    if (bm) bm.onclick = function () { obhlidniMesto(areaId); };
     return;
   }
 
@@ -17666,6 +17685,7 @@ function loadCards() {
     SUBS_CAT = r.j.subs || null; PREDPLATNE = r.j.predplatne || [];
     LINKA_CAT = r.j.linka || null;
     KAMPAN_CAT = r.j.kampan || null;
+    OBHLIDKY_CAT = r.j.obhlidky || null;
     if (typeof r.j.onboarding_rychly === 'boolean') ONBOARDING_RYCHLY = r.j.onboarding_rychly;
     if (typeof r.j.nick_pauza_ms === 'number') NICK_PAUZA_MS = r.j.nick_pauza_ms;
     if (r.j.ramec) { RAMEC = r.j.ramec; RAMEC_ZDARMA = r.j.ramec.zdarma || RAMEC_ZDARMA; }
@@ -17697,7 +17717,7 @@ function prevoditelnychKaret(kind) {
 // Jestli běží, rozhoduje server — klient si to nesmí odkývat sám. Dispečer
 // nechává hráči čtvrt hodiny: kdo u hry sedí, zareaguje stejně rychleji sám,
 // a předplatné tak šetří pozornost, ne že by kupovalo výhodu.
-var SUBS_CAT = null, PREDPLATNE = [], LINKA_CAT = null, KAMPAN_CAT = null;
+var SUBS_CAT = null, PREDPLATNE = [], LINKA_CAT = null, KAMPAN_CAT = null, OBHLIDKY_CAT = null;
 // ─── Zrychlený start ────────────────────────────────────────────────────────
 // Cesta od založení firmy k prvnímu prádlomatu vedla přes osm úkonů, dva z nich
 // stály peníze a jeden se čekal. Tohle ji zkracuje na tři: město, místo, postav.
@@ -17706,6 +17726,38 @@ var ONBOARDING_RYCHLY = true;
 // Platí jen do postavení prvního prádlomatu — pak už hra běží normálně.
 function zacatecnik() {
   return ONBOARDING_RYCHLY && !!S && !(S.units || []).length;
+}
+// ─── Obhlídky z koupeného balíčku ────────────────────────────────────────────
+// Koupená obhlídka platí místo CELÁ: herní peníze se nestrhávají. Hráč na
+// začátku, který má hotovosti málo, by jinak zaplatil korunami a stejně
+// narazil na to, že na obhlídku nemá.
+function obhlidekMam() { return Math.max(0, Math.round(Number(S.obhlidky) || 0)); }
+// Co ve městě ještě není prověřené. Řadí se od nejlepšího skóre dolů — když
+// kredit nestačí na všechno, má hráč dostat to lepší.
+function neprovereneVeMeste(areaId) {
+  var a = S.areas && S.areas[areaId];
+  if (!a || !a.spots) return [];
+  return a.spots.filter(function (sp) { return !(S.revealed || {})[sp.id]; })
+    .sort(function (x, y) { return (y.score || 0) - (x.score || 0); });
+}
+// Jedno místo z balíčku. Vrací, jestli se to povedlo — ať volající ví, jestli
+// má překreslovat.
+function obhlidniZBalicku(sp) {
+  if (obhlidekMam() <= 0 || (S.revealed || {})[sp.id]) return false;
+  S.obhlidky = obhlidekMam() - 1;
+  S.revealed[sp.id] = true;
+  return true;
+}
+function obhlidniMesto(areaId) {
+  var l = neprovereneVeMeste(areaId);
+  if (!l.length) return toast(esc(tx('hra.mesto_je_cele_provereno')), 'err');
+  if (obhlidekMam() <= 0) return toast(esc(tx('hra.obhlidky_nemas')), 'err');
+  var hotovo = 0;
+  for (var i = 0; i < l.length; i++) { if (!obhlidniZBalicku(l[i])) break; hotovo++; }
+  if (!hotovo) return toast(esc(tx('hra.obhlidky_nemas')), 'err');
+  save(); paint(); drawMap(); closeSheet(); syncState(true);
+  mistaPrekresli();
+  toast(tx('veta.proverilo_se_mist', { p1: hotovo, p2: obhlidekMam() }), 'ok');
 }
 function obhlidkaCena() {
   // První obhlídka je zdarma. Nováček stejně neumí posoudit, jestli se mu
@@ -17820,8 +17872,12 @@ function paintCards() {
           : '<span class="fine">' + esc(tx('hra.prodej_se_teprve_spousti_4')) + '</span>')
         + '</div></div>';
     }).join('');
-  box.innerHTML += ramecPacksHtml() + predplatneHtml() + kampanPacksHtml() + linkaPacksHtml();
+  box.innerHTML += ramecPacksHtml() + predplatneHtml() + obhlidkyPacksHtml()
+    + kampanPacksHtml() + linkaPacksHtml();
   bindPredplatne();
+  [].forEach.call(box.querySelectorAll('[data-obhlidky]'), function (el) {
+    el.onclick = function () { buyCash(el.getAttribute('data-obhlidky')); };
+  });
   [].forEach.call(box.querySelectorAll('[data-kampan]'), function (el) {
     el.onclick = function () {
       var kind = el.getAttribute('data-kampan');
@@ -18053,6 +18109,27 @@ function kampanPacksHtml() {
             }).join('')
           + '<p class="fine">' + esc(tx('hra.kampan_naskoci_po_zaplaceni')) + '</p>'
         : PAYMENTS_ON ? '' : '<p class="fine">' + esc(tx('hra.prodej_se_teprve_spousti_2')) + '</p>')
+    + '</div>';
+}
+// ─── Balíčky obhlídek ────────────────────────────────────────────────────────
+// Obhlídka odkrývá, co na místě je. Ve hře stojí herní peníze a klikne se po
+// jedné; kdo chce prohlédnout celé město, prokliká se k tomu dlouho. Koupená
+// obhlídka platí místo celá — herní peníze se nestrhávají.
+function obhlidkyPacksHtml() {
+  if (!OBHLIDKY_CAT || !OBHLIDKY_CAT.length) return '';
+  return '<div class="card"><h3>\uD83D\uDD0D ' + esc(tx('obchod.obhlidky_nadpis')) + '</h3>'
+    + '<p class="muted small" style="margin:2px 0 10px">' + esc(tx('obchod.obhlidky_popis')) + '</p>'
+    + '<div class="kv"><span>' + esc(tx('hra.obhlidka_z_balicku')) + '</span><b class="'
+    + (obhlidekMam() > 0 ? 'ok' : '') + '">' + obhlidekMam() + '</b></div>'
+    + (PAYMENTS_ON
+        ? OBHLIDKY_CAT.map(function (c) {
+            return '<div class="pack" data-obhlidky="' + esc(c.kind) + '">'
+              + '<div class="pack-l"><b>' + esc(polNazev(c)) + '</b><span class="fine">'
+              + tx('veta.obhlidky_za_misto', { p1: c.mist, p2: cenaReal(c.za_misto) })
+              + '</span></div>'
+              + '<button class="btn sm">' + cenaReal(c.price_czk) + '</button></div>';
+          }).join('')
+        : '<p class="fine">' + esc(tx('hra.prodej_se_teprve_spousti_2')) + '</p>')
     + '</div>';
 }
 function linkaPacksHtml() {
@@ -18505,6 +18582,7 @@ function bindCashPacks() {
 }
 function buyCash(kind) {
   var c = (CASH_CAT || []).concat(LINKA_CAT || []).concat(KAMPAN_CAT || [])
+    .concat(OBHLIDKY_CAT || [])
     .concat((RAMEC && RAMEC.balicky) || [])
     .filter(function (x) { return x.kind === kind; })[0];
   if (!c) return;
@@ -18608,6 +18686,13 @@ function claimCash(then) {
       toast(v.msg, 'ok');
       if (v.effect === 'ramec') agentNavrat();
       return claimCash(then);   // může jich čekat víc
+    }
+    if (v && v.effect === 'obhlidka') {
+      S.obhlidky = obhlidekMam() + (v.pocet || 0);
+      ME.cards = r.j.owned;
+      save(); paint(); syncState(true);
+      toast(v.msg, 'ok');
+      return claimCash(then);
     }
     if (v && v.effect === 'kampan') {
       spustKampan(v.add, v.dnu);

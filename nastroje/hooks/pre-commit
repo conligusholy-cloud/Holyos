@@ -919,6 +919,16 @@ if git diff --cached --name-only | grep -qE 'services/game/(dividenda|finance)';
   fi
 fi
 
+# Balíčky obhlídek. Hráč je platí korunami, takže se tu dá pokazit obojí:
+# strhnout mu i herní peníze, nebo neodečíst kredit.
+if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|routes/game-account\.routes\.js'; then
+  if ! node nastroje/tobhlidky.js; then
+    echo ""
+    echo "STOP: balíčky obhlídek nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Hromadné rozmístění skladu. Jedno tlačítko je nejrychlejší cesta, jak utratit
 # peníze za něco, co si hráč nevybral — meze jsou tu to podstatné.
 if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js'; then

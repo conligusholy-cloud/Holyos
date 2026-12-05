@@ -141,6 +141,26 @@ const CASH = {
 };
 const CASH_KINDS = Object.keys(CASH);
 
+// ─── Balíčky obhlídek ────────────────────────────────────────────────────────
+// Obhlídka odkrývá, co na místě je: kolik tam chodí lidí, jaká je konkurence
+// a jestli se tam prádlomat vyplatí. Ve hře stojí 5 000 L$ a klikne se po
+// jedné — kdo chce prohlédnout celé město, prokliká se k tomu dlouho.
+//
+// Balíček je kredit na obhlídky: koupený kus odemkne daný počet míst a
+// PLATÍ JE CELÉ — herní peníze se už nestrhávají. Hráč na začátku, který má
+// hotovosti málo, by jinak zaplatil korunami a stejně narazil na to, že na
+// obhlídku nemá.
+//
+// Čím větší balík, tím nižší cena za místo: od zhruba koruny za místo
+// u padesátky po pětapadesát haléřů u tisícovky.
+const OBHLIDKY = {
+  obhlidka50:   { kind: 'obhlidka50',   price: 4900,  mist: 50,   bezBalicku: true },
+  obhlidka150:  { kind: 'obhlidka150',  price: 11900, mist: 150,  bezBalicku: true },
+  obhlidka400:  { kind: 'obhlidka400',  price: 26900, mist: 400,  bezBalicku: true },
+  obhlidka1200: { kind: 'obhlidka1200', price: 64900, mist: 1200, bezBalicku: true },
+};
+const OBHLIDKY_KINDS = Object.keys(OBHLIDKY);
+
 // ─── Balíčky rámcového úvěru ─────────────────────────────────────────────────
 // Rámec je úvěrová linka proti zástavě — a jak velký objem si z ní hráč může
 // vzít, odemykají tyhle balíčky. Nejsou spotřební: koupí se jednou a platí
@@ -257,7 +277,7 @@ const SUB_KINDS = Object.keys(SUBS);
 // Ručně přidaná hotovost z administrace. Není v nabídce, nedá se koupit —
 // vzniká jen tím, že ji někdo hráči přidá, a nese vlastní částku.
 const CASH_CUSTOM = 'cash_dar';
-const ALL = Object.assign({}, CARDS, CASH, SUBS, LINKA, KAMPAN, RAMEC);
+const ALL = Object.assign({}, CARDS, CASH, SUBS, LINKA, KAMPAN, RAMEC, OBHLIDKY);
 // Co se hráči počítá mezi nevyzvednuté kusy. Je to všechno, co se dá koupit
 // jako kus, tedy ALL bez předplatného — to se nekupuje po kusech a bydlí
 // v GameSubscription. Rodina, která tu chybí, znamená zaplacenou kartu, o
@@ -385,6 +405,20 @@ async function ramecPublic(playerId, prev) {
   }
   const uroven = playerId ? await ramecUroven(playerId) : 0;
   return { zdarma: RAMEC_ZDARMA, uroven, strop: ramecPodleUrovne(uroven), balicky };
+}
+
+// Balíčky obhlídek do ceníku. Posílá se počet míst i cena za jedno — hráč má
+// na první pohled vidět, že větší balík vyjde líp, a nemusí dělit sám.
+async function obhlidkyPublic(prev) {
+  const out = [];
+  for (const k of OBHLIDKY_KINDS) {
+    const c = await item(k); if (!c) continue;
+    const cena = prev.zobraz(c.price);
+    out.push({ kind: c.kind, name: c.name, short: c.short, price_czk: cena,
+      mist: OBHLIDKY[k].mist,
+      za_misto: Math.round(cena / OBHLIDKY[k].mist * 100) / 100 });
+  }
+  return out;
 }
 
 // Kolik korun za hovor — ať je vidět, že větší balíček vyjde líp.
@@ -1918,6 +1952,7 @@ router.get('/cards', async (req, res, next) => {
       catalog: await catalogPublic(prev), cash: await cashPublic(prev),
       linka: await linkaPublic(prev),
       kampan: await kampanPublic(prev),
+      obhlidky: await obhlidkyPublic(prev),
       onboarding_rychly: await rychlyOnboarding(),
       ramec: await ramecPublic(p ? p.id : null, prev),
       nick_pauza_ms: await nickPauzaMs(),
@@ -1996,6 +2031,12 @@ router.post('/cards/use', requirePlayer, async (req, res, next) => {
         msg: LINKA[kind].stary
           ? t('karta.linka_prevedena_na_tyden')
           : t('karta.linka_bezi', { p1: doba }) };
+    } else if (OBHLIDKY[kind]) {
+      // Kredit na obhlídky si drží hra ve svém stavu, stejně jako hotovost
+      // a sklad. Server jen řekne, kolik jich přibylo.
+      const pocet = OBHLIDKY[kind].mist;
+      result = { effect: 'obhlidka', pocet,
+        msg: stx(req)('karta.obhlidky_pribyly', { p1: pocet }) };
     } else if (KAMPAN[kind]) {
       const k = KAMPAN[kind];
       result = { effect: 'kampan', add: k.add, dnu: k.dnu,
