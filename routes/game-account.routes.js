@@ -177,6 +177,16 @@ const PREPAD = {
 };
 const PREPAD_KINDS = Object.keys(PREPAD);
 
+// ─── Dodat všechno z cesty ───────────────────────────────────────────────────
+// Expresní dovoz zrychlí JEDNU zásilku. Kdo si koupí deset strojů naráz,
+// kupoval by deset karet — a stejně by to proklikával po jedné. Tohle je
+// jeden kus za jednu cenu, ať je na cestě kolik strojů chce: hráč s jednou
+// zásilkou si ho nekoupí (má levnější kartu), hráč s dvaceti ano.
+const DOVOZ = {
+  dovoz: { kind: 'dovoz', price: 49900, bezBalicku: true },
+};
+const DOVOZ_KINDS = Object.keys(DOVOZ);
+
 // ─── Balíčky rámcového úvěru ─────────────────────────────────────────────────
 // Rámec je úvěrová linka proti zástavě — a jak velký objem si z ní hráč může
 // vzít, odemykají tyhle balíčky. Nejsou spotřební: koupí se jednou a platí
@@ -293,7 +303,7 @@ const SUB_KINDS = Object.keys(SUBS);
 // Ručně přidaná hotovost z administrace. Není v nabídce, nedá se koupit —
 // vzniká jen tím, že ji někdo hráči přidá, a nese vlastní částku.
 const CASH_CUSTOM = 'cash_dar';
-const ALL = Object.assign({}, CARDS, CASH, SUBS, LINKA, KAMPAN, RAMEC, OBHLIDKY, PREPAD);
+const ALL = Object.assign({}, CARDS, CASH, SUBS, LINKA, KAMPAN, RAMEC, OBHLIDKY, PREPAD, DOVOZ);
 // Co se hráči počítá mezi nevyzvednuté kusy. Je to všechno, co se dá koupit
 // jako kus, tedy ALL bez předplatného — to se nekupuje po kusech a bydlí
 // v GameSubscription. Rodina, která tu chybí, znamená zaplacenou kartu, o
@@ -447,6 +457,16 @@ async function obhlidkyPublic(prev) {
 async function prepadPublic(prev) {
   const out = [];
   for (const k of PREPAD_KINDS) {
+    const c = await item(k); if (!c) continue;
+    out.push({ kind: c.kind, name: c.name, short: c.short, price_czk: prev.zobraz(c.price) });
+  }
+  return out;
+}
+
+// Dodání všeho z cesty do ceníku. Jeden kus = jedna zásilková vlna.
+async function dovozPublic(prev) {
+  const out = [];
+  for (const k of DOVOZ_KINDS) {
     const c = await item(k); if (!c) continue;
     out.push({ kind: c.kind, name: c.name, short: c.short, price_czk: prev.zobraz(c.price) });
   }
@@ -1986,6 +2006,7 @@ router.get('/cards', async (req, res, next) => {
       kampan: await kampanPublic(prev),
       obhlidky: await obhlidkyPublic(prev),
       prepad: await prepadPublic(prev),
+      dovoz: await dovozPublic(prev),
       onboarding_rychly: await rychlyOnboarding(),
       ramec: await ramecPublic(p ? p.id : null, prev),
       nick_pauza_ms: await nickPauzaMs(),
@@ -2073,6 +2094,17 @@ router.post('/cards/use', requirePlayer, async (req, res, next) => {
       const pocet = OBHLIDKY[kind].mist;
       result = { effect: 'obhlidka', pocet,
         msg: stx(req)('karta.obhlidky_pribyly', { p1: pocet }) };
+    } else if (DOVOZ[kind]) {
+      // Evidence skladu se musí srovnat se hrou: co hráč od téhle chvíle
+      // vidí skladem, nesmí serveru pořád viset „na cestě". Jinak by v dosié
+      // hráče stály stroje na cestě, které už dávno někde stojí.
+      const ted = new Date();
+      const dorazi = await prisma.gameOrder.updateMany({
+        where: { player_id: req.player.id, postaveno_at: null, zruseno_at: null,
+          dorazi_at: { gt: ted } },
+        data: { dorazi_at: ted } });
+      result = { effect: 'dovoz', pocet: dorazi.count,
+        msg: stx(req)('karta.dovoz_hotovo') };
     } else if (KAMPAN[kind]) {
       const k = KAMPAN[kind];
       result = { effect: 'kampan', add: k.add, dnu: k.dnu,

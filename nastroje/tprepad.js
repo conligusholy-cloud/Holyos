@@ -83,7 +83,7 @@ const routa = uct.slice(uct.indexOf("router.post('/spots/prepad'"),
     /claimPub\(c, req\.player\.id, firmy\)/.test(seznam),
     '— claimPub schová vázanost i výpovědní dobu před cizím');
 
-  ok('balíček je v nabídce', /ALL = Object\.assign\([\s\S]{0,120}PREPAD\)/.test(uct));
+  ok('balíček je v nabídce', /ALL = Object\.assign\([^)]*\bPREPAD\b[^)]*\)/.test(uct));
   ok('a stojí 499 Kč', /prepad: \{ kind: 'prepad', price: 49900/.test(uct));
   ['obchod.prepad.name', 'dor.prepad_obet', 'server.prepad_nemas',
     'server.prepad_malo_procent', 'server.prepad_neni_co_vzit']

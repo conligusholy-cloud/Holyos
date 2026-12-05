@@ -5492,6 +5492,37 @@ function financeRows(f) {
           : ''), p4: esc(tx('hra.volny_ramec_v_bance')), p5: kcFull(S.bank), p6: esc(tx('hra.urok_z_teto_pujcky')), p7: ((rateOf() + prirazkaZa(f.need)) * 100).toFixed(1).replace('.', desZnak()), p8: (prirazkaZa(f.need) ? tx('veta.span_class_warn_za_riziko_span', { p1: (prirazkaZa(f.need) * 100).toFixed(1).replace('.', desZnak()) }) : '') }) : '');
 }
 
+// ─── Dodat všechno z cesty ───────────────────────────────────────────────────
+// Expresní dovoz je na JEDNU zásilku. Kdo si koupil dvacet strojů naráz, by
+// proklikal dvacet karet — a hlavně by o té možnosti musel vědět. Tahle
+// nabídka proto visí rovnou nad seznamem zásilek, kde se hráč na ty hodiny
+// dívá, a ukazuje jeho vlastní číslo: kolik strojů to dodá.
+//
+// Pod dvě zásilky se nenabízí. Na jednu má hráč levnější kartu a nabídnout
+// mu za 499 Kč něco, co má za 49, je okrádání.
+var DOVOZ_OD = 2;
+function dovozNaCeste() { return (S.orders || []).length; }
+function dovozNabidnoutLze() {
+  return !!(ME && PAYMENTS_ON && DOVOZ_CAT && dovozNaCeste() >= DOVOZ_OD);
+}
+function dovozNabidkaHtml() {
+  if (!dovozNabidnoutLze()) return '';
+  return '<div class="card agent" style="margin:10px 0 0">'
+    + '<h3 style="margin:0 0 4px">\uD83D\uDE9A ' + esc(polNazev(DOVOZ_CAT)) + '</h3>'
+    + '<p class="muted small" style="margin:0 0 8px">'
+    + tx('veta.dovoz_nabidka', { p1: dovozNaCeste() }) + '</p>'
+    + '<button class="btn big" id="shop-dovoz" style="width:100%">'
+    + esc(tx('obchod.dovoz.name')) + ' \u00B7 ' + cenaReal(DOVOZ_CAT.price_czk)
+    + '</button></div>';
+}
+function dovozKoupit(btn) {
+  if (!dovozNaCeste()) return toast(esc(tx('hra.dovoz_nic_na_ceste')), 'err');
+  if (!DOVOZ_CAT) return;
+  if (btn) btn.disabled = true;
+  buyCash(DOVOZ_CAT.kind);
+  if (btn) setTimeout(function () { btn.disabled = false; }, 2000);
+}
+
 // ─── Obchod ──────────────────────────────────────────────────────────────────
 function paintShop() {
   var st = '';
@@ -5505,10 +5536,13 @@ function paintShop() {
       + (mamRush ? '<button class="btn sm rush" data-rush="' + o.orderedAt + '">' + esc(tx('mapa.dorucit_hned')) + '</button>' : '')
       + '</b>';
   });
-  $('shop-stock').innerHTML = st ? '<div class="stock">' + st + '</div>' : '';
+  $('shop-stock').innerHTML = (st ? '<div class="stock">' + st + '</div>' : '')
+    + dovozNabidkaHtml();
   [].forEach.call($('shop-stock').querySelectorAll('[data-rush]'), function (b) {
     b.onclick = function () { rushOrder(Number(b.getAttribute('data-rush')), b); };
   });
+  var dv = $('shop-dovoz');
+  if (dv) dv.onclick = function () { dovozKoupit(dv); };
   $('shop-list').innerHTML = MODEL_ORDER.map(function (k) {
     var m = MODELS[k], price = machinePrice(m), f = canFinance(price, null, zamerStrop(k, price));
     var im = MODEL_IMG[k];
@@ -18034,6 +18068,7 @@ function loadCards() {
     // Ceník posílá bleskové převzetí jako seznam (kdyby jich časem bylo víc);
     // hra zatím zná jediný kus, tak si ho rovnou vybere.
     PREPAD_CAT = (r.j.prepad || [])[0] || null;
+    DOVOZ_CAT = (r.j.dovoz || [])[0] || null;
     if (typeof r.j.onboarding_rychly === 'boolean') ONBOARDING_RYCHLY = r.j.onboarding_rychly;
     if (typeof r.j.nick_pauza_ms === 'number') NICK_PAUZA_MS = r.j.nick_pauza_ms;
     if (r.j.ramec) { RAMEC = r.j.ramec; RAMEC_ZDARMA = r.j.ramec.zdarma || RAMEC_ZDARMA; }
@@ -18066,7 +18101,7 @@ function prevoditelnychKaret(kind) {
 // nechává hráči čtvrt hodiny: kdo u hry sedí, zareaguje stejně rychleji sám,
 // a předplatné tak šetří pozornost, ne že by kupovalo výhodu.
 var SUBS_CAT = null, PREDPLATNE = [], LINKA_CAT = null, KAMPAN_CAT = null, OBHLIDKY_CAT = null;
-var PREPAD_CAT = null;
+var PREPAD_CAT = null, DOVOZ_CAT = null;
 // ─── Zrychlený start ────────────────────────────────────────────────────────
 // Cesta od založení firmy k prvnímu prádlomatu vedla přes osm úkonů, dva z nich
 // stály peníze a jeden se čekal. Tohle ji zkracuje na tři: město, místo, postav.
@@ -18847,7 +18882,12 @@ function pouzijKartu(kind) {
 }
 function applyCard(e) {
   if (!e) return;
-  if (e.effect === 'rush') {
+  // Dodat všechno hned: ne nejbližší zásilka jako u expresního dovozu, ale
+  // celá cesta naráz. Proto se nechodí přes orderedAt — bere se, co je tam.
+  if (e.effect === 'dovoz') {
+    (S.orders || []).forEach(function (o) { o.arrivesAt = Date.now() - 1; });
+    deliverOrders();
+  } else if (e.effect === 'rush') {
     var next = (S.orders || []).slice().sort(function (a, b) { return a.arrivesAt - b.arrivesAt; })[0];
     if (next) next.arrivesAt = Date.now() - 1;
     deliverOrders();
@@ -19059,6 +19099,7 @@ function buyCash(kind) {
   var c = (CASH_CAT || []).concat(LINKA_CAT || []).concat(KAMPAN_CAT || [])
     .concat(OBHLIDKY_CAT || [])
     .concat(PREPAD_CAT ? [PREPAD_CAT] : [])
+    .concat(DOVOZ_CAT ? [DOVOZ_CAT] : [])
     .concat((RAMEC && RAMEC.balicky) || [])
     .filter(function (x) { return x.kind === kind; })[0];
   if (!c) return;
@@ -19140,7 +19181,11 @@ function claimCash(then) {
     // Balíčky obhlídek tu chyběly a koupený kus zůstal ležet nevyzvednutý:
     // hráč zaplatil 269 Kč a ve hře se nestalo vůbec nic. Nová rodina
     // v ceníku musí být i tady, jinak se o ní vyzvedávání nedozví.
+    // Dodat všechno hned je koupě a akce v jednom — kdo zaplatil, chce
+    // stroje teď, ne po dalším kliknutí v Kartách. Bleskové převzetí tu
+    // naopak být nesmí: to se spotřebuje až tou hromadnou akcí.
     var fond = (CASH_CAT || []).concat(LINKA_CAT || []).concat(OBHLIDKY_CAT || [])
+      .concat(DOVOZ_CAT ? [DOVOZ_CAT] : [])
       .concat((KAMPAN_CAT || []).filter(function (c) { return c.add >= kampanAdd(); }));
     var dluzne = fond.filter(function (c) { return (ME.cards[c.kind] || 0) > 0; });
     if (dluzne.length) k = dluzne[0].kind;
@@ -19171,6 +19216,16 @@ function claimCash(then) {
       ME.cards = r.j.owned;
       save(); paint(); syncState(true);
       toast(v.msg, 'ok');
+      return claimCash(then);
+    }
+    if (v && v.effect === 'dovoz') {
+      // Kolik jich dorazilo, ví hra, ne server: sklad i zásilky si drží
+      // prohlížeč. Serverové číslo je jen srovnání evidence.
+      var vezli = dovozNaCeste();
+      applyCard(v);
+      ME.cards = r.j.owned;
+      save(); paint(); paintShop(); syncState(true);
+      toast(tx('veta.dovoz_hotovo', { p1: vezli }), 'ok', true);
       return claimCash(then);
     }
     if (v && v.effect === 'kampan') {

@@ -949,6 +949,16 @@ if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|rou
   fi
 fi
 
+# Dodat všechno hned. Balíček za 499 Kč, který musí dodat opravdu VŠECHNO —
+# a nesmí se nabízet tomu, komu stačí karta za 49.
+if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|routes/game-account\.routes\.js'; then
+  if ! node nastroje/tdovoz.js; then
+    echo ""
+    echo "STOP: dodání všeho z cesty nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Bleskový přepad. Placená věc, která bere cizí majetek hned a přes výpovědní
 # lhůty — jediná mez je cizí pozemek. Tady se dá pokazit úplně všechno.
 if git diff --cached --name-only | grep -qE 'routes/game-account\.routes\.js'; then
