@@ -5536,8 +5536,11 @@ function paintShop() {
       + (mamRush ? '<button class="btn sm rush" data-rush="' + o.orderedAt + '">' + esc(tx('mapa.dorucit_hned')) + '</button>' : '')
       + '</b>';
   });
-  $('shop-stock').innerHTML = (st ? '<div class="stock">' + st + '</div>' : '')
-    + dovozNabidkaHtml();
+  // Nabídka patří NAD seznam zásilek, ne pod něj. U hráče s třemi sty stroji
+  // na cestě je ten seznam na několik obrazovek a pod ním nabídku nikdo
+  // nenajde — přitom je to přesně ten hráč, pro kterého má smysl.
+  $('shop-stock').innerHTML = dovozNabidkaHtml()
+    + (st ? '<div class="stock">' + st + '</div>' : '');
   [].forEach.call($('shop-stock').querySelectorAll('[data-rush]'), function (b) {
     b.onclick = function () { rushOrder(Number(b.getAttribute('data-rush')), b); };
   });

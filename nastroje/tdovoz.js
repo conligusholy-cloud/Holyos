@@ -80,9 +80,9 @@ const za = (model, hodin) => ({ model, orderedAt: 1, arrivesAt: Date.now() + hod
   ok('hranice je dvě zásilky', /var DOVOZ_OD = 2;/.test(hra));
 
   // ── Kde to visí ───────────────────────────────────────────────────────────
-  ok('nabídka visí nad seznamem zásilek v obchodě',
-    /\$\('shop-stock'\)\.innerHTML = \(st \? '<div class="stock">' \+ st \+ '<\/div>' : ''\)\s*\n\s*\+ dovozNabidkaHtml\(\);/.test(hra),
-    '— tam, kde se hráč dívá na ty hodiny');
+  ok('nabídka visí NAD seznamem zásilek, ne pod ním',
+    /\$\('shop-stock'\)\.innerHTML = dovozNabidkaHtml\(\)\s*\n\s*\+ \(st \? '<div class="stock">' \+ st \+ '<\/div>' : ''\);/.test(hra),
+    '— u tří set zásilek je seznam na několik obrazovek a pod ním ji nikdo nenajde');
   ok('a ukazuje jeho vlastní číslo',
     /tx\('veta\.dovoz_nabidka', \{ p1: dovozNaCeste\(\) \}\)/.test(hra));
 
