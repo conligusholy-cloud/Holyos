@@ -63,7 +63,7 @@ function ctx(obhlidky, revealed) {
     radky[0].hal === 4900 && radky[0].mist === 50);
   ok('balíčky se neprodávají po kusech', /bezBalicku: true/.test(blok),
     '— jinak by k nim naskočily slevové balíčky karet a cena by se počítala dvakrát');
-  ok('jsou v nabídce k prodeji', /ALL = Object\.assign\(\{\}, CARDS, CASH, SUBS, LINKA, KAMPAN, RAMEC, OBHLIDKY\)/.test(uct));
+  ok('jsou v nabídce k prodeji', /ALL = Object\.assign\([^)]*\bOBHLIDKY\b[^)]*\)/.test(uct));
   ok('a server při použití vrací počet',
     /OBHLIDKY\[kind\][\s\S]{0,260}effect: 'obhlidka', pocet/.test(uct));
 

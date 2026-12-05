@@ -939,6 +939,16 @@ if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|rou
   fi
 fi
 
+# Bleskový přepad. Placená věc, která bere cizí majetek hned a přes výpovědní
+# lhůty — jediná mez je cizí pozemek. Tady se dá pokazit úplně všechno.
+if git diff --cached --name-only | grep -qE 'routes/game-account\.routes\.js'; then
+  if ! node nastroje/tprepad.js; then
+    echo ""
+    echo "STOP: bleskový přepad nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Hromadné rozmístění skladu. Jedno tlačítko je nejrychlejší cesta, jak utratit
 # peníze za něco, co si hráč nevybral — meze jsou tu to podstatné.
 if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js'; then

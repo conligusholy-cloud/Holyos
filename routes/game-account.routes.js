@@ -161,6 +161,22 @@ const OBHLIDKY = {
 };
 const OBHLIDKY_KINDS = Object.keys(OBHLIDKY);
 
+// ─── Bleskové převzetí ───────────────────────────────────────────────────────
+// Přeplatit cizí místo jde i bez něj: nabídneš o pětinu vyšší nájem a čekáš,
+// než doběhne výpovědní doba. Tenhle balíček tu lhůtu ruší — místa přejdou
+// hned, včetně těch se smlouvou na dobu určitou.
+//
+// Jediná hranice, která platí dál, je VLASTNÍ POZEMEK. Kdo si zem koupil,
+// nemá komu platit nájem, takže není co přeplácet — to není ochrana, kterou
+// by šlo vypnout, ale fakt: cizí majetek se nepřebírá.
+//
+// Jeden kus = jedna hromadná akce, ať je na kolik míst chce. Spotřebuje se
+// v okamžiku, kdy se přepadení provede.
+const PREPAD = {
+  prepad: { kind: 'prepad', price: 49900, bezBalicku: true },
+};
+const PREPAD_KINDS = Object.keys(PREPAD);
+
 // ─── Balíčky rámcového úvěru ─────────────────────────────────────────────────
 // Rámec je úvěrová linka proti zástavě — a jak velký objem si z ní hráč může
 // vzít, odemykají tyhle balíčky. Nejsou spotřební: koupí se jednou a platí
@@ -277,7 +293,7 @@ const SUB_KINDS = Object.keys(SUBS);
 // Ručně přidaná hotovost z administrace. Není v nabídce, nedá se koupit —
 // vzniká jen tím, že ji někdo hráči přidá, a nese vlastní částku.
 const CASH_CUSTOM = 'cash_dar';
-const ALL = Object.assign({}, CARDS, CASH, SUBS, LINKA, KAMPAN, RAMEC, OBHLIDKY);
+const ALL = Object.assign({}, CARDS, CASH, SUBS, LINKA, KAMPAN, RAMEC, OBHLIDKY, PREPAD);
 // Co se hráči počítá mezi nevyzvednuté kusy. Je to všechno, co se dá koupit
 // jako kus, tedy ALL bez předplatného — to se nekupuje po kusech a bydlí
 // v GameSubscription. Rodina, která tu chybí, znamená zaplacenou kartu, o
@@ -425,6 +441,16 @@ async function obhlidkyPublic(prev) {
   const zaklad = out.length ? out[0].za_misto : 0;
   return out.map((x) => Object.assign(x, {
     sleva: zaklad > 0 ? Math.max(0, Math.round((1 - x.za_misto / zaklad) * 100)) : 0 }));
+}
+
+// Bleskové převzetí do ceníku. Jeden kus = jedna hromadná akce.
+async function prepadPublic(prev) {
+  const out = [];
+  for (const k of PREPAD_KINDS) {
+    const c = await item(k); if (!c) continue;
+    out.push({ kind: c.kind, name: c.name, short: c.short, price_czk: prev.zobraz(c.price) });
+  }
+  return out;
 }
 
 // Kolik korun za hovor — ať je vidět, že větší balíček vyjde líp.
@@ -1959,6 +1985,7 @@ router.get('/cards', async (req, res, next) => {
       linka: await linkaPublic(prev),
       kampan: await kampanPublic(prev),
       obhlidky: await obhlidkyPublic(prev),
+      prepad: await prepadPublic(prev),
       onboarding_rychly: await rychlyOnboarding(),
       ramec: await ramecPublic(p ? p.id : null, prev),
       nick_pauza_ms: await nickPauzaMs(),
@@ -1991,6 +2018,9 @@ router.post('/cards/use', requirePlayer, async (req, res, next) => {
     if (!ALL[kind] && kind !== CASH_CUSTOM) return res.status(400).json({ error: stx(req)('server.takova_karta_neni') });
     // Balíček rámce není spotřební karta — je to trvalé odemčení, nespaluje se.
     if (RAMEC[kind]) return res.status(409).json({ error: stx(req)('server.balicek_ramce_se_nepouziva_plati_trvale') });
+    // Bleskové převzetí se tudy nespaluje: spotřebuje ho až ta hromadná akce.
+    // Kdyby se dalo „použít" tady, hráč by o zaplacený kus přišel klikem.
+    if (PREPAD[kind]) return res.status(409).json({ error: stx(req)('server.prepad_se_pouzije_pri_prepadu') });
     const card = await prisma.gameCard.findFirst({
       where: { player_id: req.player.id, kind, used_at: null }, orderBy: { id: 'asc' }, select: { id: true, amount: true }
     });
@@ -2692,6 +2722,113 @@ router.get('/spots/mine', requirePlayer, async (req, res, next) => {
     const rows = await prisma.gameSpotClaim.findMany({ where: { player_id: req.player.id } });
     const firmy = await firmyMapa();
     res.json({ ok: true, spots: rows.map((c) => claimPub(c, req.player.id, firmy)) });
+  } catch (e) { next(e); }
+});
+
+// GET /spots/hrac/:id → co ten hráč drží. Kdo kde stojí, je veřejné (vidí to
+// každý na mapě), tahle cesta to jen setřídí na jedno místo, aby se dala
+// konkurence přebírat jinak než po jednom kliknutí přes celou mapu.
+//
+// Co veřejné NENÍ a neposílá se: podmínky smlouvy. Vázanost a výpovědní dobu
+// vidí jen nájemce — jinak by si útočník spočítal, kde se mu vyplatí tlačit.
+router.get('/spots/hrac/:id', requirePlayer, async (req, res, next) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isFinite(id)) return res.status(400).json({ error: stx(req)('server.takovy_hrac_tu_neni') });
+    await dobehleVypovedi();
+    const rows = await prisma.gameSpotClaim.findMany({
+      where: { player_id: id }, take: 2000, orderBy: { rent: 'desc' } });
+    const firmy = await firmyMapa();
+    res.json({ ok: true, min_bid: TAKEOVER_MIN, fee: BID_FEE,
+      spots: rows.map((c) => claimPub(c, req.player.id, firmy)) });
+  } catch (e) { next(e); }
+});
+
+// POST /spots/prepad { cil_id, pct, spoty } → hromadné převzetí bez lhůt
+//
+// Spotřebuje jeden koupený kus bleskového převzetí a místa přejdou HNED —
+// bez výpovědní doby a bez ohledu na dobu určitou. Vlastní pozemek je jediná
+// hranice, která drží: kdo si zem koupil, nemá komu platit nájem, takže
+// není co přeplácet.
+//
+// Kolik míst se smí vzít, říká klient (kolik má volných strojů skladem) —
+// sklad žije v prohlížeči stejně jako hotovost. Server hlídá to, co ví sám:
+// že útočník opravdu zaplatil, že nabízí dost a že nebere vlastní pozemky.
+router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const cil = parseInt(b.cil_id, 10);
+    const pct = Math.max(0, Math.min(500, Math.round(Number(b.pct) || 0)));
+    const spoty = (Array.isArray(b.spoty) ? b.spoty : [])
+      .map((x) => String(x || '').slice(0, 120)).filter(Boolean).slice(0, 500);
+    if (!Number.isFinite(cil) || cil === req.player.id) {
+      return res.status(400).json({ error: stx(req)('server.takovy_hrac_tu_neni') });
+    }
+    if (!spoty.length) return res.status(400).json({ error: stx(req)('server.chybi_misto') });
+    // Nabídka musí být aspoň o pětinu vyšší, stejně jako u přeplacení po jednom.
+    if (1 + pct / 100 < TAKEOVER_MIN - 1e-9) {
+      return res.status(409).json({ error: stx(req)('server.prepad_malo_procent',
+        { p1: Math.round((TAKEOVER_MIN - 1) * 100) }) });
+    }
+    // Zaplaceno? Kus se spotřebuje až po úspěchu, ale kontroluje se napřed —
+    // ať hráč nedostane seznam toho, co by se stalo, kdyby zaplatil.
+    const kus = await prisma.gameCard.findFirst({
+      where: { player_id: req.player.id, kind: 'prepad', used_at: null },
+      orderBy: { id: 'asc' } });
+    if (!kus) return res.status(409).json({ error: stx(req)('server.prepad_nemas') });
+    await dobehleVypovedi();
+    const rows = await prisma.gameSpotClaim.findMany({
+      where: { spot_id: { in: spoty }, player_id: cil } });
+    // Vlastní pozemek se nepřebírá. Není to lhůta, kterou balíček ruší —
+    // je to cizí majetek.
+    const lze = rows.filter((c) => !c.pozemek);
+    if (!lze.length) {
+      return res.status(409).json({ error: stx(req)('server.prepad_neni_co_vzit') });
+    }
+    // Kus se spotřebuje jednou, i kdyby hráč poslal dvě žádosti naráz.
+    const vzal = await prisma.gameCard.updateMany({
+      where: { id: kus.id, used_at: null },
+      data: { used_at: new Date(), used_on: 'prepad:' + cil } });
+    if (!vzal.count) return res.status(409).json({ error: stx(req)('server.prepad_nemas') });
+    const vzata = [];
+    for (const c of lze) {
+      try {
+        const novyRent = Math.max(1, Math.ceil(c.rent * (1 + pct / 100)));
+        const sklad = await najdiStroj(req.player.id, c.model, c.spot_id);
+        // Stroj původního nájemce se vrací na sklad — stejně jako když
+        // doběhne výpovědní doba. Bez toho mu server eviduje stroj, který
+        // už nikde nestojí.
+        if (c.model) {
+          await prisma.gameOrder.updateMany({
+            where: { player_id: c.player_id, spot_id: c.spot_id,
+              postaveno_at: { not: null }, zruseno_at: null },
+            data: { postaveno_at: null, spot_id: null } }).catch(() => null);
+        }
+        const zmena = await prisma.gameSpotClaim.updateMany({
+          where: { spot_id: c.spot_id, player_id: cil },
+          data: { player_id: req.player.id, nick: req.player.nick,
+            rent: novyRent, takeovers: { increment: 1 },
+            vazano_do: null, vypoved_mesicu: 1,
+            vypoved_do: null, vyzyvatel_id: null, vyzyvatel_nick: null,
+            vyzyvatel_rent: null, vyzyvatel_model: null } });
+        if (!zmena.count) continue;
+        if (sklad && sklad.ok) await oznacPostaveny(sklad.id, c.spot_id);
+        vzata.push({ spot_id: c.spot_id, rent: novyRent, model: c.model });
+      } catch (e) { console.warn('[game] přepad ' + c.spot_id + ':', e.message); }
+    }
+    // Přepadený se to musí dozvědět hned a jmenovitě — bere se mu majetek,
+    // na který se v téhle hře dá spoléhat jen do chvíle, než někdo zaplatí.
+    if (vzata.length) {
+      await prisma.gameDelivery.create({ data: { player_id: cil, kind: 'zprava',
+        popis: 'Bleskové převzetí: ' + req.player.nick + ' ti vzal ' + vzata.length + ' míst.',
+        text_kod: 'dor.prepad_obet',
+        text_data: { p1: req.player.company || req.player.nick, p2: vzata.length } } })
+        .catch(() => null);
+    }
+    console.log('[game] přepad: ' + req.player.nick + ' vzal ' + vzata.length
+      + ' míst hráči #' + cil + ' (+' + pct + ' %)');
+    res.json({ ok: true, vzato: vzata.length, spoty: vzata,
+      preskoceno: rows.length - lze.length });
   } catch (e) { next(e); }
 });
 
