@@ -2744,6 +2744,100 @@ router.get('/spots/hrac/:id', requirePlayer, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// POST /spots/vyzva { cil_id, pct, spoty } → hromadná výpověď jednomu hráči
+//
+// Totéž co přeplatit místo po jednom, jen naráz a procentem: nájem cizího
+// místa je tajný, takže ho útočník nemůže zadat číslem. Server si ho dopočítá
+// sám z toho, co nájemce platí.
+//
+// Co tady DRŽÍ a u placeného přepadu ne: smlouva na dobu určitou, běžící
+// výpověď s vyšší nabídkou a vlastní pozemek. Nájemce dostane výpovědní dobu
+// a může nabídku dorovnat — to je ten rozdíl, za který se u přepadu platí.
+//
+// Poplatek za vyjednávání se platí za každé odmítnuté místo, stejně jako
+// u jednotlivého přihození. Kolik jich bylo, si hra odečte z hotovosti sama.
+router.post('/spots/vyzva', requirePlayer, async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const cil = parseInt(b.cil_id, 10);
+    const pct = Math.max(0, Math.min(500, Math.round(Number(b.pct) || 0)));
+    const spoty = (Array.isArray(b.spoty) ? b.spoty : [])
+      .map((x) => String(x || '').slice(0, 120)).filter(Boolean).slice(0, 500);
+    if (!Number.isFinite(cil) || cil === req.player.id) {
+      return res.status(400).json({ error: stx(req)('server.takovy_hrac_tu_neni') });
+    }
+    if (!spoty.length) return res.status(400).json({ error: stx(req)('server.chybi_misto') });
+    if (1 + pct / 100 < TAKEOVER_MIN - 1e-9) {
+      return res.status(409).json({ error: stx(req)('server.prepad_malo_procent',
+        { p1: Math.round((TAKEOVER_MIN - 1) * 100) }) });
+    }
+    await dobehleVypovedi();
+    const rows = await prisma.gameSpotClaim.findMany({
+      where: { spot_id: { in: spoty }, player_id: cil } });
+    const ted = Date.now();
+    const vyzvano = [];
+    let odmitnuto = 0;
+    for (const c of rows) {
+      const nabidka = Math.max(1, Math.ceil(c.rent * (1 + pct / 100)));
+      const kryty = c.vazano_do && new Date(c.vazano_do).getTime() > ted;
+      const nadNabidkou = c.vypoved_do
+        ? nabidka >= Math.ceil((c.vyzyvatel_rent || 0) * TAKEOVER_MIN) : true;
+      // Vlastní pozemek nemá nájem, který by šlo přeplatit. Platí se za to
+      // stejně jako u jednotlivého přihození — útočník se o tom dozví z mapy.
+      if (c.pozemek || kryty || !nadNabidkou) {
+        odmitnuto++;
+        await VYD.zapis(req.player.id, 'vyjednavani', VYD.BID_FEE, c.spot_id).catch(() => null);
+        continue;
+      }
+      try {
+        const doKdy = new Date(ted + Math.max(1, c.vypoved_mesicu || 1) * MESIC_MS);
+        const zmena = await prisma.gameSpotClaim.updateMany({
+          where: { spot_id: c.spot_id, player_id: cil },
+          data: { vypoved_do: doKdy, vyzyvatel_id: req.player.id,
+            vyzyvatel_nick: req.player.nick, vyzyvatel_rent: nabidka,
+            vyzyvatel_model: c.model } });
+        if (!zmena.count) { odmitnuto++; continue; }
+        vyzvano.push({ spot_id: c.spot_id, rent: nabidka, model: c.model });
+      } catch (e) { console.warn('[game] výzva ' + c.spot_id + ':', e.message); }
+    }
+    // Nájemce se musí dozvědět, že mu běží výpověď na víc místech naráz —
+    // jinak by o síť přišel, aniž by měl co dorovnávat.
+    if (vyzvano.length) {
+      await prisma.gameDelivery.create({ data: { player_id: cil, kind: 'zprava',
+        popis: 'Hromadná výpověď: ' + req.player.nick + ' přeplatil ' + vyzvano.length + ' míst.',
+        text_kod: 'dor.vyzva_obet',
+        text_data: { p1: req.player.company || req.player.nick, p2: vyzvano.length } } })
+        .catch(() => null);
+    }
+    console.log('[game] hromadná výzva: ' + req.player.nick + ' → #' + cil
+      + ', ' + vyzvano.length + ' míst (+' + pct + ' %)');
+    res.json({ ok: true, fee: BID_FEE, vyzvano: vyzvano.length, spoty: vyzvano,
+      odmitnuto });
+  } catch (e) { next(e); }
+});
+
+// POST /spots/skore { spoty } → skóre cizích míst, za obhlídku z balíčku
+//
+// Skóre cizího místa je jinak tajné: kdo přeplácí, přihazuje naslepo. Kdo si
+// ale koupil balíček obhlídek, platí za to, že se naslepo rozhodovat nemusí —
+// a obhlídka cizího místa je totéž co obhlídka volného, jen se dívá na to,
+// co už někdo postavil.
+//
+// Kolik obhlídek hráči zbývá, si vede prohlížeč — stejně jako hotovost a
+// sklad. Server by to neuhlídal líp: kredit vzniká spotřebou karty, která se
+// odepsala dávno předtím. Zneužít se tím dá jen vlastní zaplacený balíček.
+router.post('/spots/skore', requirePlayer, async (req, res, next) => {
+  try {
+    const spoty = (Array.isArray((req.body || {}).spoty) ? req.body.spoty : [])
+      .map((x) => String(x || '').slice(0, 120)).filter(Boolean).slice(0, 1200);
+    if (!spoty.length) return res.json({ ok: true, spots: [] });
+    const rows = await prisma.gameSpotClaim.findMany({
+      where: { spot_id: { in: spoty } },
+      select: { spot_id: true, score: true, name: true, area_key: true } });
+    res.json({ ok: true, spots: rows });
+  } catch (e) { next(e); }
+});
+
 // POST /spots/prepad { cil_id, pct, spoty } → hromadné převzetí bez lhůt
 //
 // Spotřebuje jeden koupený kus bleskového převzetí a místa přejdou HNED —

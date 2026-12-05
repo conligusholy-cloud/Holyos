@@ -102,8 +102,10 @@ const misto = (id, score, pozemek, stav) => ({ sp: { id, score, name: id, pozeme
   // Rozmístění patří NAD seznam: pod třemi sty řádky bylo nedostupné.
   // Zobrazení dalších míst naopak pod něj — mačká se, až když hráč dojede
   // na konec, a nahoře by přidávalo řádky tam, kam nevidí.
+  // Mezi ně smí přibýt další tlačítko (přebrání konkurence), ale seznam
+  // řádků musí zůstat až za nimi.
   ok('rozmístění skladu je nad seznamem',
-    /\+ tlacitkoNahore\s*\n\s*\+ \(list\.length \? videt\.map\(mistoRadek\)/.test(hra));
+    /\+ tlacitkoNahore\s*\n(\s*\+ \w+\s*\n)*\s*\+ \(list\.length \? videt\.map\(mistoRadek\)/.test(hra));
   ok('a zobrazit další je pod ním',
     /'<\/div>'\)\s*\n\s*\+ tlacitkoDole;/.test(hra));
   ['mista.rozmistit_nadpis', 'mista.rozmistit_popis', 'mista.rozmistit_potvrdit',

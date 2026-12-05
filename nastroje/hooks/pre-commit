@@ -939,6 +939,16 @@ if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|rou
   fi
 fi
 
+# Přebrání konkurence v panelu hry a hromadná výpověď. Jedno tlačítko tu bere
+# cizí majetek ve velkém — meze (sklad, procento, vlastní pozemek) musí držet.
+if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|routes/game-account\.routes\.js'; then
+  if ! node nastroje/tprepadklient.js; then
+    echo ""
+    echo "STOP: přebrání konkurence nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Bleskový přepad. Placená věc, která bere cizí majetek hned a přes výpovědní
 # lhůty — jediná mez je cizí pozemek. Tady se dá pokazit úplně všechno.
 if git diff --cached --name-only | grep -qE 'routes/game-account\.routes\.js'; then
