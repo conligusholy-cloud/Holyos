@@ -1084,9 +1084,19 @@ function serveGamePage(req, res) {
     if (err) return res.sendFile(path.join(dir, 'index.html'));
     // Náhled sdíleného odkazu (Facebook, WhatsApp…): personalizovaná pozvánka od hráče z ?ref=
     let og = '';
-    try { og = await require('./services/game/pozvanka').metaZnacky(req.query.ref, 'https://' + reqHostname(req)); } catch (e) { og = ''; }
+    // Jazyk z odkazu: pozvánku čte ten, komu se poslala. Když ho posílající
+    // vybral, musí být v téhle řeči náhled, obrázek i hra, která se otevře.
+    try { og = await require('./services/game/pozvanka').metaZnacky(req.query.ref, 'https://' + reqHostname(req), req.query.j); } catch (e) { og = ''; }
     let out = html.replace('/game/game.css', '/game/game.css?v=' + v).replace('/game/game.js', '/game/game.js?v=' + v)
       .replace('/game/texty.js"', '/game/texty.js?v=' + v + '"').replace('/game/texty-cs.js"', '/game/texty-cs.js?v=' + v + '"');
+    // Katalog se tahá zvlášť a o adrese stránky nic neví. Jazyk z odkazu mu
+    // proto podstrčíme do jeho vlastní adresy — jinak by pozvaný dostal
+    // anglickou pozvánku a českou hru.
+    const T0 = require('./services/game/texty');
+    const jOdkaz = T0.JAZYKY.indexOf(String(req.query.j || '')) >= 0 ? String(req.query.j) : null;
+    if (jOdkaz) {
+      out = out.replace('/game/texty-hrac.js', '/game/texty-hrac.js?j=' + encodeURIComponent(jOdkaz));
+    }
     if (og) out = out.replace(/<meta property="og:title"[^>]*>\s*/, '').replace('</head>', og + '\n</head>');
     res.type('html').send(out);
   });
@@ -1094,7 +1104,7 @@ function serveGamePage(req, res) {
 // Obrázek pozvánky 1200×630 pro náhled odkazu (/game/pozvanka.png?ref=…)
 async function serveGameInvite(req, res) {
   try {
-    const png = await require('./services/game/pozvanka').obrazek(req.query.ref);
+    const png = await require('./services/game/pozvanka').obrazek(req.query.ref, req.query.j);
     res.set('Cache-Control', 'public, max-age=21600').type('png').send(png);
   } catch (e) {
     console.warn('[game] pozvánka:', e.message);
@@ -1182,7 +1192,12 @@ app.use((req, res, next) => {
     };
     let pid = null;
     try { pid = ucty._pidZCookie(req); } catch (e) { /* bez cookie */ }
-    if (!pid) return posli('cs');
+    // Nepřihlášený návštěvník: rozhoduje jazyk z pozvánky. Bez něj čeština —
+    // ta tu byla vždycky a nikoho nepřekvapí.
+    if (!pid) {
+      const zOdkazu = T.JAZYKY.indexOf(String(req.query.j || '')) >= 0 ? String(req.query.j) : 'cs';
+      return posli(zOdkazu);
+    }
     return prisma.gamePlayer.findUnique({ where: { id: pid } })
       .then((p) => posli(T.jazykHrace(p)))
       .catch(() => posli('cs'));

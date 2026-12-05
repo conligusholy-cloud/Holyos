@@ -919,6 +919,16 @@ if git diff --cached --name-only | grep -qE 'services/game/(dividenda|finance)';
   fi
 fi
 
+# Pozvánka v řeči toho, komu se posílá. Řetěz má čtyři články — odkaz, náhled,
+# katalog stránky, registrace — a stačí jeden, aby pozvaný četl češtinu.
+if git diff --cached --name-only | grep -qE 'services/game/pozvanka\.js|app\.js|routes/game-account\.routes\.js|public/compounder/game/game\.js'; then
+  if ! node nastroje/tpozvankajazyk.js; then
+    echo ""
+    echo "STOP: jazyk pozvánky nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Co ve fondu čeká na druhou stranu: lhůta a stažení hlasováním. Klient,
 # server i úklid se musí shodnout, čeho se to týká — jinak zhasne i to, co
 # čeká jen na člena s tlačítkem.

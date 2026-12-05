@@ -1070,6 +1070,11 @@ router.post('/account/register', async (req, res, next) => {
         // Id první návštěvy — podle něj se k účtu najde záznam první minuty.
         sid: /^[a-z0-9-]{6,64}$/.test(String((req.body || {}).sid || ''))
           ? String((req.body || {}).sid) : null,
+        // V čem hru četl, než si založil účet. Pozvánka v angličtině otevře
+        // hru anglicky — a po registraci by se bez tohohle řádku překlopila
+        // zpátky do češtiny, protože účet žádný jazyk neměl.
+        jazyk: TEXTY.JAZYKY.indexOf(String((req.body || {}).jazyk || '')) >= 0
+          ? String((req.body || {}).jazyk) : undefined,
         ...puvod(req) }
     });
     { const mod = require('../services/game/moderace').zkontroluj; mod({ player: p, zdroj: 'nick', text: p.nick }); if (p.company && p.company !== p.nick + ' s.r.o.') mod({ player: p, zdroj: 'firma', text: p.company }); }
@@ -1501,6 +1506,20 @@ router.get('/texty/linka/:jazyk', (req, res) => {
   const j = String(req.params.jazyk || '').slice(0, 5);
   res.set('Cache-Control', 'no-cache');
   res.json({ ok: true, scenare: TEXTY.scenare(j) });
+});
+
+// GET /texty/pozvanka/:jazyk → věta, kterou hráč pošle s odkazem, v řeči
+// příjemce. Hra má v prohlížeči jen svůj vlastní katalog, takže kdyby si ten
+// text skládala sama, poslal by Čech českou pozvánku i tomu, komu zrovna
+// vybral angličtinu. Jedno krátké zavolání je levnější než tahat kvůli jedné
+// větě celý cizí katalog.
+router.get('/texty/pozvanka/:jazyk', (req, res) => {
+  const zadano = String(req.params.jazyk || '').slice(0, 5);
+  const j = TEXTY.JAZYKY.indexOf(zadano) >= 0 ? zadano : TEXTY.ZDROJ;
+  res.set('Cache-Control', 'public, max-age=300');
+  res.json({ ok: true, jazyk: j,
+    titul: TEXTY.t('hra.laundromat_tycoon_2', null, j),
+    text: TEXTY.t('hra.stavim_sit_pradlomatu_v_laundromat', null, j) });
 });
 
 // POST /account/jazyk { jazyk } → přepnutí jazyka u účtu

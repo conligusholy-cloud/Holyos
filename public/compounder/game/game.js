@@ -7643,7 +7643,14 @@ function vymenStroj(u, novy, btn) {
 // ─── Pozvánky ────────────────────────────────────────────────────────────────
 // Čím víc lidí otevře odkaz, který hráč pošle dál, tím víc zákazníků mu chodí.
 // Počítá se otevření odkazu někým jiným, ne samotné kliknutí na „sdílet".
-function shareUrl() { return location.origin + '/game?ref=' + encodeURIComponent(S.pid); }
+// Odkaz nese i jazyk. Bez něj dostal pozvaný náhled, obrázek i hru česky,
+// i když mu posílající vybral angličtinu — stránka totiž o adrese, ze které
+// se na ni kliklo, nic neví. Čeština se do adresy nepíše: je to výchozí stav
+// a odkaz má zůstat krátký.
+function shareUrl(jazyk) {
+  var u = location.origin + '/game?ref=' + encodeURIComponent(S.pid);
+  return (jazyk && jazyk !== 'cs') ? u + '&j=' + encodeURIComponent(jazyk) : u;
+}
 function prichoziRef() { try { return localStorage.getItem(REF_FROM_KEY) || ''; } catch (e) { return ''; } }
 // Sdílené id patří účtu, ne zařízení. Na novém telefonu si hra vezme to, které
 // má účet na serveru — jinak by hráč rozesílal dva různé odkazy.
@@ -7689,16 +7696,43 @@ function countIncomingRef() {
   try { if (localStorage.getItem('lm_ref_' + id)) return; localStorage.setItem('lm_ref_' + id, '1'); } catch (e) { /* nevadí */ }
   fetch('/api/game/ref/' + id, { method: 'POST' }).catch(function () {});
 }
+// Nejdřív se zeptáme, komu se to posílá. Jazyk rozhoduje o třech věcech
+// naráz: co bude v náhledu odkazu, co na obrázku a v jaké řeči se pozvanému
+// otevře hra. Jedna řeč = žádná otázka, hned se sdílí.
 function shareGame(btn) {
-  var url = shareUrl();
-  var txt = esc(tx('hra.stavim_sit_pradlomatu_v_laundromat'));
-  if (navigator.share) {
-    navigator.share({ title: esc(tx('hra.laundromat_tycoon_2')), text: txt, url: url }).catch(function () {});
-    return;
-  }
-  var done = function () { btn.textContent = esc(tx('hra.odkaz_zkopirovan')); setTimeout(function () { btn.textContent = esc(tx('hra.zkopirovat_odkaz_2')); }, 2000); };
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done).catch(function () { prompt(esc(tx('hra.zkopiruj_odkaz')), url); });
-  else prompt(esc(tx('hra.zkopiruj_odkaz_2')), url);
+  var reci = (JAZYKY_HOTOVE || ['cs']).slice(0);
+  if (reci.length < 2) return sdilejV(btn, JAZYK);
+  sheet('<h3>' + esc(tx('pozvanka.jazyk_nadpis')) + '</h3>'
+    + '<p class="muted small">' + esc(tx('pozvanka.jazyk_popis')) + '</p>'
+    + '<div class="gcard-act" style="flex-wrap:wrap">'
+    + reci.map(function (j) {
+        return '<button class="btn sm' + (JAZYK === j ? '' : ' sec') + '" data-poz-jazyk="'
+          + esc(j) + '">' + esc(tx('jazyk.' + j)) + '</button>';
+      }).join('') + '</div>');
+  [].forEach.call(document.querySelectorAll('[data-poz-jazyk]'), function (b) {
+    b.onclick = function () { closeSheet(); sdilejV(btn, b.getAttribute('data-poz-jazyk')); };
+  });
+}
+// Text pozvánky si bere server: hra má v prohlížeči jen svůj vlastní katalog,
+// takže sama cizí řeč napsat neumí. Když se nedovolá, pošle se aspoň odkaz —
+// ten je v té řeči i tak, protože jazyk je v něm.
+function sdilejV(btn, jazyk) {
+  var url = shareUrl(jazyk);
+  var posli = function (titul, txt) {
+    if (navigator.share) {
+      navigator.share({ title: titul, text: txt, url: url }).catch(function () {});
+      return;
+    }
+    var done = function () { btn.textContent = esc(tx('hra.odkaz_zkopirovan')); setTimeout(function () { btn.textContent = esc(tx('hra.zkopirovat_odkaz_2')); }, 2000); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done).catch(function () { prompt(esc(tx('hra.zkopiruj_odkaz')), url); });
+    else prompt(esc(tx('hra.zkopiruj_odkaz_2')), url);
+  };
+  api('/texty/pozvanka/' + encodeURIComponent(jazyk || 'cs')).then(function (r) {
+    if (r.ok && r.j && r.j.text) return posli(r.j.titul || esc(tx('hra.laundromat_tycoon_2')), r.j.text);
+    posli(esc(tx('hra.laundromat_tycoon_2')), esc(tx('hra.stavim_sit_pradlomatu_v_laundromat')));
+  }).catch(function () {
+    posli(esc(tx('hra.laundromat_tycoon_2')), esc(tx('hra.stavim_sit_pradlomatu_v_laundromat')));
+  });
 }
 
 // ─── Obrazovky hry ───────────────────────────────────────────────────────────
@@ -17368,7 +17402,10 @@ function doAcct(login) {
   if (!login && firma.length && firma.length < 2) return acctErr(esc(tx('hra.nazev_firmy_ma_aspon_2_2')));
   apiJson('/account/' + (login ? 'login' : 'register'),
     { nick: nick, password: pass, company: firma, ref: trvalePid(), odkud: prichoziRef(),
-      zdroj: zjistiZdroj(), sid: visitId() }).then(function (r) {
+      // V čem si hru četl, než si účet založil. Přišel-li přes pozvánku
+      // v angličtině, má mu anglicky zůstat — bez tohohle se po registraci
+      // překlopil zpátky do češtiny.
+      jazyk: JAZYK, zdroj: zjistiZdroj(), sid: visitId() }).then(function (r) {
     $('ac-go').disabled = false;
     if (!r.ok) return acctErr(r.j.error || esc(tx('hra.nepovedlo_se_37')));
     ME = r.j.player;
