@@ -919,6 +919,16 @@ if git diff --cached --name-only | grep -qE 'services/game/(dividenda|finance)';
   fi
 fi
 
+# Co za to hráč dostane, v jeho číslech. Pravidlo: co se spočítat nedá, se
+# nepíše — „ušetříš 0 L$" je horší než ticho.
+if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js'; then
+  if ! node nastroje/tprinos.js; then
+    echo ""
+    echo "STOP: přínos balíčků nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Balíčky obhlídek. Hráč je platí korunami, takže se tu dá pokazit obojí:
 # strhnout mu i herní peníze, nebo neodečíst kredit.
 if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|routes/game-account\.routes\.js'; then

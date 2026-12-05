@@ -17669,6 +17669,60 @@ function doAcct(login) {
 }
 
 // ─── Karty ───────────────────────────────────────────────────────────────────
+// ─── Co za to hráč dostane, v jeho vlastních číslech ─────────────────────────
+// „Expresní dovoz" nebo „Rámec 40 M" hráči po měsíci nic neříká — pamatuje si
+// název, ne k čemu to bylo. Obecný popis v ceníku s tím nepomůže: platí pro
+// každého stejně, takže pro nikoho konkrétně.
+//
+// Tohle spočítá dopad na JEHO síť, jeho sklad a jeho rámec. Co se spočítat
+// nedá (hráč nic nerozehrál, nemá stroj na cestě), vrátí prázdno a nic se
+// nepíše — výmluvnější je mlčet než napsat „ušetříš 0 L$".
+function prinosKarty(kind) {
+  if (!S) return '';
+  if (kind === 'rush') {
+    var ceka = (S.orders || [])[0];
+    if (!ceka || !ceka.at) return '';
+    var zbyva = Math.max(0, ceka.at - Date.now());
+    if (!zbyva) return '';
+    return tx('veta.prinos_rush', { p1: etaText(zbyva) });
+  }
+  if (kind === 'connect') {
+    // Přípojky stojí podle místa; bereme nejlepší volné, které hráč zná —
+    // tam je nejspíš postaví.
+    var l = typeof mistaKRozmisteni === 'function' ? mistaKRozmisteni() : [];
+    var sp = l.length ? l[0].sp : null;
+    if (!sp) return '';
+    return tx('veta.prinos_connect', { p1: kcFull(Math.round(connPrice(sp, 'flex'))),
+      p2: esc(sp.name || '') });
+  }
+  if (kind === 'credit') {
+    if (!(S.loan > 0)) return '';
+    return tx('veta.prinos_credit', { p1: kcFull(Math.round(urokMesicne())) });
+  }
+  return '';
+}
+// Totéž pro balíčky, které nejsou karty. Dostávají celou položku z ceníku,
+// protože počty (míst, laundrů, dnů) nosí ona.
+function prinosBalicku(c) {
+  if (!S || !c) return '';
+  if (c.mist) {
+    // Obhlídka ve hře stojí herní peníze. Balíček je platí za hráče, takže
+    // úspora je prostě počet krát cena obhlídky.
+    return tx('veta.prinos_obhlidky', { p1: c.mist, p2: kcFull(c.mist * REVEAL_COST) });
+  }
+  if (c.laundry) return tx('veta.prinos_laundry', { p1: kcFull(c.laundry) });
+  if (c.strop != null || c.uroven) {
+    var ted = Math.round((RAMEC && RAMEC.strop) || RAMEC_ZDARMA);
+    var po = c.strop == null ? null : Math.round(c.strop);
+    if (po != null && po <= ted) return '';
+    return po == null ? tx('veta.prinos_ramec_bez_stropu', { p1: kcFull(ted) })
+      : tx('veta.prinos_ramec', { p1: kcFull(ted), p2: kcFull(po) });
+  }
+  return '';
+}
+function prinosHtml(text) {
+  return text ? '<p class="fine ok">' + text + '</p>' : '';
+}
 var CARD_ART = {
   rush: { emoji: '🚚', tone: 'blue' }, traffic: { emoji: '📣', tone: 'violet' },
   connect: { emoji: '🔧', tone: 'green' }, credit: { emoji: '🏦', tone: 'gold' }
@@ -17861,6 +17915,7 @@ function paintCards() {
         + '<div><h3>' + esc(polNazev(c)) + '</h3><p class="gcard-short">' + esc(polKratce(c)) + '</p></div>'
         + (n ? '<b class="gcard-n">' + n + '×</b>' : '') + '</div>'
         + '<p class="muted small">' + esc(polPopis(c)) + '</p>'
+        + prinosHtml(prinosKarty(c.kind))
         + (c.kind === 'rush' && RUSH_ZA != null
             ? tx('veta.p_class_fine_ok_jedna_ti', { p1: etaText(RUSH_ZA) }) + (n >= RUSH_MAX ? tx('hra.dokud_mas_nevyuzitych_dalsi_zdarma_nechodi', { p1: RUSH_MAX }) : '.') + '</p>'
             : '')
@@ -18038,7 +18093,8 @@ function ramecPacksHtml() {
               + (mam ? '' : ' data-ramec="' + esc(b.kind) + '"') + '>'
               + '<div class="pack-l"><b>' + (b.strop === null ? esc(tx('hra.bez_stropu')) : kcFull(b.strop)) + '</b>'
               + '<span>' + (mam ? esc(tx('hra.mas_koupeno'))
-                  : muj && dop < b.price_czk ? esc(tx('hra.doplatek_z_tveho_stupne')) : esc(tx('hra.jednorazove_naporad'))) + '</span></div>'
+                  : muj && dop < b.price_czk ? esc(tx('hra.doplatek_z_tveho_stupne')) : esc(tx('hra.jednorazove_naporad'))) + '</span>'
+              + (mam ? '' : prinosHtml(prinosBalicku(b))) + '</div>'
               + '<button class="btn sm"' + (mam ? ' disabled' : '') + '>'
               + (mam ? '\u2713' : cenaReal(dop)) + '</button></div>';
           }).join('')
@@ -18126,7 +18182,7 @@ function obhlidkyPacksHtml() {
             return '<div class="pack" data-obhlidky="' + esc(c.kind) + '">'
               + '<div class="pack-l"><b>' + esc(polNazev(c)) + '</b><span class="fine">'
               + tx('veta.obhlidky_za_misto', { p1: c.mist, p2: cenaReal(c.za_misto) })
-              + '</span></div>'
+              + '</span>' + prinosHtml(prinosBalicku(c)) + '</div>'
               + '<button class="btn sm">' + cenaReal(c.price_czk) + '</button></div>';
           }).join('')
         : '<p class="fine">' + esc(tx('hra.prodej_se_teprve_spousti_2')) + '</p>')
@@ -18570,7 +18626,8 @@ function cashPacksHtml() {
     + CASH_CAT.map(function (c) {
       return '<div class="pack" data-pack="' + c.kind + '">'
         + '<div class="pack-l"><b>' + kcFull(c.laundry) + '</b>'
-        + '<span>' + esc(polNazev(c)) + (c.bonus > 0 ? tx('hra.o_vyhodnejsi', { p1: c.bonus }) : '') + '</span></div>'
+        + '<span>' + esc(polNazev(c)) + (c.bonus > 0 ? tx('hra.o_vyhodnejsi', { p1: c.bonus }) : '') + '</span>'
+        + prinosHtml(prinosBalicku(c)) + '</div>'
         + '<button class="btn sm">' + cenaReal(c.price_czk) + '</button></div>';
     }).join('')
     + '<p class="fine">' + esc(tx('banka.platbu_zpracovava_stripe_penize_se')) + '</p></div>';
