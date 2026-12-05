@@ -113,6 +113,22 @@ function ctx(obhlidky, revealed) {
   ok('celé město se nabízí, až když je co odkrývat',
     /neprovereneVeMeste\(areaId\)\.length > 1/.test(hra));
 
+  // ─── Nabídka tomu, kdo kredit NEMÁ ───────────────────────────────────────
+  // Tohle byla první verze špatně: tlačítka se ukazovala jen tomu, kdo už
+  // koupil. Kdo nikdy nekoupil, se o balíčcích nedozvěděl — a je to přesně
+  // ta chvíle, kdy jsou k něčemu: hráč stojí nad neprověřeným místem a ví,
+  // kolik jich ve městě zbývá.
+  ok('kdo kredit nemá, dostane nabídku',
+    /: obhlidkyNabidnoutLze\(\)\s*\n?\s*\? '<button class="btn sec" id="do-obhlidky-koupit"/.test(hra));
+  ok('a nabídka říká, co by ho stálo prokliknout to po jednom',
+    /veta\.obhlidky_nabidka[\s\S]{0,160}REVEAL_COST/.test(hra));
+  // Tlačítko nesmí vést do prázdna: bez brány, ceníku nebo účtu se nenabízí.
+  const lze = telo(hra, 'obhlidkyNabidnoutLze');
+  ok('bez brány, ceníku nebo účtu se nenabízí nic',
+    /ME/.test(lze) && /PAYMENTS_ON/.test(lze) && /OBHLIDKY_CAT/.test(lze), '— ' + lze.replace(/\s+/g, ' '));
+  ok('nabídka vede na skutečný nákup', /data-obh-koupit[\s\S]{0,400}buyCash\(/.test(hra));
+  ok('katalog má hra.obhlidky_koupit', !!KAT['hra.obhlidky_koupit']);
+
   ['obchod.obhlidky_nadpis', 'obchod.obhlidka50.name', 'obchod.obhlidka1200.name',
     'karta.obhlidky_pribyly', 'hra.obhlidka_z_balicku', 'hra.proverit_cele_mesto',
     'veta.proverilo_se_mist'].forEach((k) => ok('katalog má ' + k, !!KAT[k]));

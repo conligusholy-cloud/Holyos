@@ -4871,7 +4871,17 @@ function spotSheet(sp, areaId) {
                   + '<p class="fine">' + tx('veta.proverit_cele_mesto_kolik',
                       { p1: neprovereneVeMeste(areaId).length, p2: obhlidekMam() }) + '</p>'
                 : '<p class="fine">' + tx('veta.obhlidek_zbyva', { p1: obhlidekMam() }) + '</p>')
-          : ''));
+          // Kdo kredit nemá, se o balíčcích nedozvěděl vůbec — a je to přesně
+          // ta chvíle, kdy mu k něčemu jsou: stojí nad neprověřeným místem
+          // a ví, kolik jich ve městě zbývá. Nabídka proto patří sem, ne jen
+          // do Obchodu, kam se kvůli tomuhle nikdo nepodívá.
+          : obhlidkyNabidnoutLze()
+            ? '<button class="btn sec" id="do-obhlidky-koupit" style="width:100%;margin-top:8px">'
+              + esc(tx('hra.obhlidky_koupit')) + '</button>'
+              + '<p class="fine">' + tx('veta.obhlidky_nabidka',
+                  { p1: neprovereneVeMeste(areaId).length,
+                    p2: kcFull(neprovereneVeMeste(areaId).length * REVEAL_COST) }) + '</p>'
+            : ''));
     var b = $('do-reveal');
     if (b) b.onclick = function () {
       var cena = obhlidkaCena();
@@ -4886,6 +4896,8 @@ function spotSheet(sp, areaId) {
     };
     var bm = $('do-reveal-mesto');
     if (bm) bm.onclick = function () { obhlidniMesto(areaId); };
+    var bk = $('do-obhlidky-koupit');
+    if (bk) bk.onclick = function () { obhlidkyNabidkaSheet(areaId); };
     return;
   }
 
@@ -17812,6 +17824,31 @@ function obhlidniMesto(areaId) {
   save(); paint(); drawMap(); closeSheet(); syncState(true);
   mistaPrekresli();
   toast(tx('veta.proverilo_se_mist', { p1: hotovo, p2: obhlidekMam() }), 'ok');
+}
+// Dá se balíček obhlídek vůbec nabídnout? Brána musí běžet, ceník být
+// načtený a hráč mít účet — jinak by tlačítko vedlo do prázdna.
+function obhlidkyNabidnoutLze() {
+  return !!(ME && PAYMENTS_ON && OBHLIDKY_CAT && OBHLIDKY_CAT.length);
+}
+// Nabídka balíčků v místě, kde na ně hráč narazil. Ukazuje, co mu to udělá
+// v jeho městě — ne obecný popis z ceníku.
+function obhlidkyNabidkaSheet(areaId) {
+  if (!obhlidkyNabidnoutLze()) return;
+  var zbyva = areaId ? neprovereneVeMeste(areaId).length : 0;
+  sheet('<h3>\uD83D\uDD0D ' + esc(tx('obchod.obhlidky_nadpis')) + '</h3>'
+    + '<p class="muted small">' + esc(tx('obchod.obhlidky_popis')) + '</p>'
+    + (zbyva ? '<p class="fine">' + tx('veta.obhlidky_nabidka',
+        { p1: zbyva, p2: kcFull(zbyva * REVEAL_COST) }) + '</p>' : '')
+    + OBHLIDKY_CAT.map(function (c) {
+        return '<div class="pack" data-obh-koupit="' + esc(c.kind) + '">'
+          + '<div class="pack-l"><b>' + esc(polNazev(c)) + '</b><span class="fine">'
+          + tx('veta.obhlidky_za_misto', { p1: c.mist, p2: cenaReal(c.za_misto) })
+          + '</span>' + prinosHtml(prinosBalicku(c)) + '</div>'
+          + '<button class="btn sm">' + cenaReal(c.price_czk) + '</button></div>';
+      }).join(''));
+  [].forEach.call(document.querySelectorAll('[data-obh-koupit]'), function (el) {
+    el.onclick = function () { buyCash(el.getAttribute('data-obh-koupit')); };
+  });
 }
 function obhlidkaCena() {
   // První obhlídka je zdarma. Nováček stejně neumí posoudit, jestli se mu
