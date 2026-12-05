@@ -9357,12 +9357,12 @@ var PREPAD_SPOTY = [];        // co cíl drží, ze serveru
 var PREPAD_PCT = 20;          // o kolik procent přehodím nájem
 var PREPAD_ZEBRICEK = null;   // žebříček hráčů, načte se při prvním otevření
 
-// Skóre cizího místa, které si hráč prověřil z balíčku. Drží se ve stavu hry:
-// zaplacenou obhlídku nemá platit podruhé jen proto, že zavřel prohlížeč.
-function cizihoSkore(spotId) {
-  if (!S.cizi_skore || typeof S.cizi_skore !== 'object') S.cizi_skore = {};
-  return S.cizi_skore[spotId];
-}
+// Skóre cizího místa. Obhlídka hledá a identifikuje místo, které nikdo nezná —
+// jenže tady už stojí cizí prádlomat, takže to místo je dávno nalezené. Platit
+// za jeho prověření by bylo za nic. Skóre se proto k panelu načte rovnou a
+// zadarmo; tajná zůstává výše nájmu, ta se pořád přeplácí naslepo.
+var PREPAD_SKORE = {};
+function cizihoSkore(spotId) { return PREPAD_SKORE[spotId]; }
 // Koho hráč vidí na mapě. Nejvíc míst nahoru — to je ten, u koho se přebírání
 // vyplatí nejvíc.
 function prepadKonkurenti() {
@@ -9467,6 +9467,9 @@ function prepadHracSheet(h) {
     if (!r.ok) return toast(esc(tx('hra.server_neodpovida')), 'err');
     PREPAD_SPOTY = r.j.spots || [];
     prepadPanel();
+    // Skóre doběhne hned za seznamem. Panel se překreslí, až dorazí — do té
+    // doby se řadí podle toho, co server poslal.
+    prepadSkoreNacti();
   }).catch(function () { toast(esc(tx('hra.server_neodpovida')), 'err'); });
 }
 function prepadPanel() {
@@ -9475,7 +9478,6 @@ function prepadPanel() {
   var zem = PREPAD_SPOTY.length - kand.length;
   var pracky = skladKusu();
   var strop = Math.min(pracky, kand.length);
-  var neproverenych = kand.filter(function (c) { return cizihoSkore(c.spot_id) == null; }).length;
   var mam = ownedOf('prepad');
   if (!PREPAD_SPOTY.length) {
     return sheet('<h3>⚡ ' + esc(h.firma || h.nick || '') + '</h3>'
@@ -9496,16 +9498,6 @@ function prepadPanel() {
         + '<input id="prepad-pct" class="inp" type="number" inputmode="numeric" min="20" step="5" value="'
         + PREPAD_PCT + '"></label>'
       : '<p class="fine err">' + esc(tx('prepad.nemas_pracky')) + '</p>')
-    // Prověření z balíčku: skóre cizího místa jinak nikdo neřekne, takže by
-    // hráč vybíral naslepo i to, co má nejlepší nahoře.
-    + (neproverenych && obhlidekMam() > 0
-        ? '<div class="card agent" style="margin-top:10px">'
-          + '<div class="kv"><span>' + esc(tx('prepad.obhlidek_mam')) + '</span><b class="ok">'
-          + obhlidekMam() + '</b></div>'
-          + '<button class="btn sec" id="prepad-proverit" style="width:100%;margin-top:6px">'
-          + tx('prepad.proverit_vse', { p1: Math.min(neproverenych, obhlidekMam()) })
-          + '</button></div>'
-        : '')
     + (pracky
       ? '<div class="card agent" style="margin-top:12px">'
         + '<button class="btn big" id="prepad-vyzva" style="width:100%">'
@@ -9526,8 +9518,6 @@ function prepadPanel() {
       : '')
     + '<h4 style="margin:12px 0 4px">' + esc(tx('prepad.vyber_hrace')) + '</h4>'
     + kand.slice(0, Math.max(strop, 20)).map(prepadRadek).join(''));
-  var pr = $('prepad-proverit');
-  if (pr) pr.onclick = function () { prepadProver(pr); };
   var vz = $('prepad-vyzva');
   if (vz) vz.onclick = function () { prepadVyzva(vz); };
   var hn = $('prepad-hned');
@@ -9538,29 +9528,21 @@ function prepadPanel() {
 function prepadKoupitLze() {
   return !!(ME && PAYMENTS_ON && PREPAD_CAT && PREPAD_CAT.kind);
 }
-// Prověření cizích míst z balíčku obhlídek. Platí se stejnou obhlídkou jako
-// volné místo — a stejně jako tam se za ni neplatí herními penězi.
-function prepadProver(btn) {
-  var kand = prepadKandidati().filter(function (c) { return cizihoSkore(c.spot_id) == null; });
-  var kolik = Math.min(kand.length, obhlidekMam());
-  if (!kolik) return toast(esc(tx('hra.obhlidky_nemas')), 'err');
-  var chci = kand.slice(0, kolik).map(function (c) { return c.spot_id; });
-  btn.disabled = true;
+// Skóre všech jeho míst naráz. Nic to nestojí — místo, na kterém stojí cizí
+// prádlomat, není co hledat. Bez skóre by panel nabízel k převzetí první, co
+// přišlo, místo toho nejlepšího.
+function prepadSkoreNacti() {
+  var chci = PREPAD_SPOTY.map(function (c) { return c.spot_id; })
+    .filter(function (id) { return PREPAD_SKORE[id] == null; });
+  if (!chci.length) return;
   apiJson('/spots/skore', { spoty: chci }).then(function (r) {
-    btn.disabled = false;
-    if (!r.ok) return toast(esc(tx('hra.server_neodpovida')), 'err');
-    if (!S.cizi_skore || typeof S.cizi_skore !== 'object') S.cizi_skore = {};
-    var hotovo = 0;
+    if (!r.ok) return;
     (r.j.spots || []).forEach(function (x) {
-      if (obhlidekMam() <= 0 || S.cizi_skore[x.spot_id] != null) return;
-      S.obhlidky = obhlidekMam() - 1;
-      S.cizi_skore[x.spot_id] = Math.max(0, Math.round(Number(x.score) || 0));
-      hotovo++;
+      if (x.score == null) return;
+      PREPAD_SKORE[x.spot_id] = Math.max(0, Math.round(Number(x.score) || 0));
     });
-    save(); paint(); syncState(true);
     prepadPanel();
-    toast(tx('veta.prepad_provereno', { p1: hotovo, p2: obhlidekMam() }), hotovo ? 'ok' : 'err');
-  }).catch(function () { btn.disabled = false; toast(esc(tx('hra.server_neodpovida')), 'err'); });
+  }).catch(function () { /* bez skóre se panel obejde */ });
 }
 // Co si o přebraném místě pamatuje hra. Město, ve kterém stojí, hráč mít
 // prozkoumané nemusí — proto se s sebou nese i samotné místo, jinak by se

@@ -2848,16 +2848,15 @@ router.post('/spots/vyzva', requirePlayer, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// POST /spots/skore { spoty } → skóre cizích míst, za obhlídku z balíčku
+// POST /spots/skore { spoty } → skóre míst, na kterých už někdo stojí
 //
-// Skóre cizího místa je jinak tajné: kdo přeplácí, přihazuje naslepo. Kdo si
-// ale koupil balíček obhlídek, platí za to, že se naslepo rozhodovat nemusí —
-// a obhlídka cizího místa je totéž co obhlídka volného, jen se dívá na to,
-// co už někdo postavil.
+// Obhlídka ve hře hledá a identifikuje místo, o kterém nikdo neví. Tady ale
+// na každém z nich stojí cizí prádlomat — to místo je dávno nalezené a nikdo
+// ho hledat nemusí. Skóre se proto říká zadarmo.
 //
-// Kolik obhlídek hráči zbývá, si vede prohlížeč — stejně jako hotovost a
-// sklad. Server by to neuhlídal líp: kredit vzniká spotřebou karty, která se
-// odepsala dávno předtím. Zneužít se tím dá jen vlastní zaplacený balíček.
+// Co tajné ZŮSTÁVÁ, je výše nájmu: ta jde ven jen majiteli (viz claimPub),
+// takže se cizí místo pořád přeplácí naslepo. Skóre říká, jak dobré to místo
+// je; nájem, kolik za něj soused platí.
 router.post('/spots/skore', requirePlayer, async (req, res, next) => {
   try {
     const spoty = (Array.isArray((req.body || {}).spoty) ? req.body.spoty : [])

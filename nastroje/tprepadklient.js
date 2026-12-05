@@ -45,8 +45,9 @@ function ctx(spoty, skoreMap, stock) {
   const c = {
     Object, Math, String, Number,
     MODELS: { mini: { key: 'mini', kapacita: 7.1 }, flex: { key: 'flex', kapacita: 14.3 } },
-    S: { stock: stock || {}, cizi_skore: skoreMap || {} },
+    S: { stock: stock || {} },
     PREPAD_SPOTY: spoty,
+    PREPAD_SKORE: skoreMap || {},
     PREPAD_PCT: 20,
     $: () => null,                       // bez DOM: bere se výchozí hodnota
     inStock: (k) => (c.S.stock && c.S.stock[k]) || 0,
@@ -135,19 +136,27 @@ const sp = (id, model, pozemek) => ({ spot_id: id, name: id, model: model || 'fl
   ok('poplatek si hra strhne podle odmítnutých',
     /\(r\.j\.fee \|\| BID_FEE\) \* \(r\.j\.odmitnuto \|\| 0\)/.test(hra));
 
-  // ── Prověření cizího místa ─────────────────────────────────────────────────
+  // ── Skóre cizích míst ─────────────────────────────────────────────────────
+  // Obhlídka hledá místo, o kterém nikdo neví. Na těchhle ale stojí cizí
+  // prádlomat — hledat je nemusí nikdo, takže se za ně neplatí.
   ok('routa na skóre existuje', skore.length > 200);
   ok('a posílá jen to, co hra potřebuje',
     /select: \{ spot_id: true, score: true, name: true, area_key: true \}/.test(skore),
     '— nájem ani podmínky smlouvy odtud jít nesmí');
-  ok('nájem odtud nejde', !/rent/.test(skore));
-  const prover = telo(hra, 'prepadProver');
-  ok('za každé prověřené místo se spotřebuje jedna obhlídka',
-    /S\.obhlidky = obhlidekMam\(\) - 1;/.test(prover));
-  ok('a víc, než kolik jich hráč má, se jich neprověří',
-    /Math\.min\(kand\.length, obhlidekMam\(\)\)/.test(prover)
-      && /if \(obhlidekMam\(\) <= 0 \|\| S\.cizi_skore\[x\.spot_id\] != null\) return;/.test(prover),
-    '— strop se hlídá i při zápisu, ne jen při odeslání');
+  ok('nájem odtud nejde', !/rent/.test(skore),
+    '— skóre říká, jak dobré místo je; nájem, kolik za něj soused platí');
+  const nacti = telo(hra, 'prepadSkoreNacti');
+  ok('skóre se načte samo při otevření hráče',
+    /prepadSkoreNacti\(\);/.test(telo(hra, 'prepadHracSheet')));
+  ok('a nestojí ani jednu obhlídku',
+    !/obhlidekMam|S\.obhlidky/.test(nacti) && !/obhlidekMam|S\.obhlidky/.test(telo(hra, 'prepadPanel')),
+    '— platit za prověření místa, kde už stojí prádlomat, by bylo za nic');
+  ok('co už hra zná, se nenačítá podruhé',
+    /PREPAD_SKORE\[id\] == null/.test(nacti));
+  ok('a po doběhnutí se panel překreslí', /prepadPanel\(\);/.test(nacti));
+  ok('skóre se drží v paměti, ne ve stavu hry',
+    /var PREPAD_SKORE = \{\};/.test(hra) && !/S\.cizi_skore/.test(hra),
+    '— není to nic placeného, co by se mělo pamatovat napříč sezeními');
 
   // ── Panel a obchod ─────────────────────────────────────────────────────────
   ok('tlačítko je v záložce Konkurence',
@@ -159,8 +168,11 @@ const sp = (id, model, pozemek) => ({ spot_id: id, name: id, model: model || 'fl
     !/OBHLIDKY_CAT \|\| \[\]\)\s*\n?\s*\.concat\(PREPAD_CAT[\s\S]{0,200}dluzne/.test(hra),
     '— prepad se spotřebuje až tou hromadnou akcí');
   ['dor.vyzva_obet', 'prepad.nadpis', 'prepad.vyzva_tlacitko', 'prepad.hned_tlacitko',
-    'prepad.nemas_pracky', 'veta.prepad_tlacitko', 'veta.prepad_vyzvano', 'veta.prepad_vzato',
-    'veta.prepad_provereno'].forEach((k) => ok('katalog má ' + k, !!KAT[k]));
+    'prepad.nemas_pracky', 'veta.prepad_tlacitko', 'veta.prepad_vyzvano',
+    'veta.prepad_vzato'].forEach((k) => ok('katalog má ' + k, !!KAT[k]));
+  ['prepad.obhlidek_mam', 'prepad.proverit_vse', 'veta.prepad_provereno']
+    .forEach((k) => ok('katalog už nenese ' + k, !KAT[k],
+      '— obhlídky se u přebírání neplatí'));
 
   console.log(chyb ? '\n' + chyb + ' nesedí' : '\nvšechno sedí');
   process.exit(chyb ? 1 : 0);
