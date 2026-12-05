@@ -10683,6 +10683,12 @@ function prodlouzitSheet(id, vybrany) {
     toast(tx('veta.prepsano_na_splatka_mesicne', { p1: r.nazev, p2: kcFull(r.splatka) }), 'ok');
   };
 }
+// Leží tenhle prvek uvnitř bloku s daným id? Element.closest by stačil, ale
+// hra běží i na starších telefonech — procházka nahoru funguje všude.
+function vBloku(el, id) {
+  for (var x = el; x; x = x.parentNode) { if (x.id === id) return true; }
+  return false;
+}
 function paintBank() {
   var p = PROFILES[S.profile];
   // Do majetku patří i stroje skladem a na cestě — banka je bere jako zástavu stejně jako postavené.
@@ -10726,7 +10732,15 @@ function paintBank() {
     + (S.loan > 0 && S.cash < 1 ? '<p class="fine">' + esc(tx('banka.splacet_pozdeji')) + '</p>' : '')
     + '</div>'
     + ramecHtml()
-    + uveryHtml();
+    + uveryHtml()
+    // Půjčky mezi hráči patří tam, kde hráč hledá „co dlužím". Dosud stály
+    // jen na Burze a v panelu Já — a kdo žádnou neměl, neviděl ani, že něco
+    // takového ve hře je. Proto se karta ukáže vždycky, i prázdná.
+    + '<div id="bank-pujcky">' + (financeHtml()
+        || '<div class="card"><h3>' + esc(tx('hra.pujcky_a_podily')) + '</h3>'
+           + '<p class="fine">' + esc(tx('hra.pujcky_zadne')) + '</p></div>') + '</div>';
+  if (FINANCE == null) loadFinance(paintBank);
+  bindPujcky('bank-pujcky');
   bindCashPacks();
   var d = $('do-ask');
   if (d) d.onclick = function () { uverSheet(); };
@@ -10742,6 +10756,9 @@ function paintBank() {
     syncState(true);
   };
   [].forEach.call($('bank-body').querySelectorAll('[data-splatit]'), function (b) {
+    // Stejné data-splatit má i tlačítko u půjčky od hráče, která je teď taky
+    // v Bance. Ta se splácí jinudy — vazbu jí sem nesmíme přebít.
+    if (vBloku(b, 'bank-pujcky')) return;
     b.onclick = function () { splatitUverSheet(b.getAttribute('data-splatit')); };
   });
   [].forEach.call($('bank-body').querySelectorAll('[data-prodlouzit]'), function (b) {

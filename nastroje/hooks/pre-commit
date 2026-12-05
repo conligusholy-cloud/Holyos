@@ -949,6 +949,16 @@ if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|rou
   fi
 fi
 
+# Půjčky mezi hráči v Bance. Tlačítko u půjčky a u bankovního úvěru nesou
+# stejné data-splatit a jsou teď v jednom kontejneru — vazby se musí rozlišit.
+if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js'; then
+  if ! node nastroje/tpujckybanka.js; then
+    echo ""
+    echo "STOP: půjčky v Bance nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Jak velké tělo požadavku server od hry přijme. Když je limit malý, hráči se
 # stovkami prádlomatů se přestane ukládat hra — a s ní zamrzne i fronta
 # doručenek, takže se mu přestanou odečítat peníze.
