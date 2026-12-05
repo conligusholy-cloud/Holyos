@@ -101,5 +101,22 @@ ok('otevření seznamu si vyžádá čerstvé zábory',
 ok('a ví, jak staré je má', /CLAIMS_AT = Date\.now\(\);/.test(hra));
 ok('zbytečně se neptá dokola', /if \(Date\.now\(\) - CLAIMS_AT < 15000\) return false;/.test(hra));
 
+// A hlavně: když server stavbu odmítne slovy „tohle místo mezitím obsadil
+// někdo jiný", posílá s tím i to, kdo tam stojí. Zapsat si to a překreslit
+// mapu nestačilo — v seznamu míst to dál viselo mezi volnými, hráč to zkusil
+// znovu a dostal tutéž hlášku.
+const occ = hra.split('occupied');
+ok('o zabraném místě se hra dozví ze samotného odmítnutí',
+  hra.indexOf('r.j.occupied') > 0);
+ok('a seznam míst se po tom hned překreslí',
+  /occupied\) \{ CLAIMS\[spotId\] = r\.j\.occupied; mistaPrekresli\(\); \}/.test(hra)
+    && /occupied\) \{ CLAIMS\[sp\.id\] = r\.j\.occupied; mistaPrekresli\(\); \}/.test(hra),
+  '— míst s occupied: ' + (occ.length - 1));
+ok('překreslí se jen otevřený seznam, ne cokoli jiného',
+  /function mistaPrekresli\(\) \{[\s\S]{0,200}net-mista[\s\S]{0,120}paintMista\(\);/.test(hra));
+// Zábor pozemku bez stroje jde tou samou cestou a lhal stejně.
+ok('totéž platí pro zábor pozemku bez stroje',
+  /!r\.j\.occupied\.mine[\s\S]{0,200}mistaPrekresli\(\);/.test(hra));
+
 console.log(chyb ? '\n' + chyb + ' nesedí' : '\nSedí.');
 process.exit(chyb ? 1 : 0);

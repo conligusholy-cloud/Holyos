@@ -5723,7 +5723,11 @@ function installSheet(sp, areaId, modelKey, drz, pad) {
     volani.then(function (r) {
       b.disabled = false; b.textContent = esc(tx('hra.postavit'));
       if (!r.ok) {
-        if (r.j.occupied) CLAIMS[spotId] = r.j.occupied;
+        // Server s odmítnutím posílá, kdo tam teď stojí. Zapsat si to a
+        // překreslit mapu nestačilo: v seznamu míst to dál viselo mezi
+        // volnými, hráč to zkusil znovu a dostal tutéž hlášku. Místo, o
+        // kterém právě víme, že volné není, z volných zmizí hned.
+        if (r.j.occupied) { CLAIMS[spotId] = r.j.occupied; mistaPrekresli(); }
         drawMap(); closeSheet();
         return toast(r.j.error || esc(tx('mapa.misto_je_obsazene')), 'err');
       }
@@ -5998,6 +6002,7 @@ function obnovZaborPozemku(sp, areaId, then) {
         S.pozemky = pozemky().filter(function (z) { return z.spotId !== sp.id; });
         save();
       }
+      mistaPrekresli();
     }
     drawMap();
     if (then) then();
@@ -6038,7 +6043,7 @@ function koupitPozemek(sp, areaId, btn) {
     name: sp.name, lat: sp.lat, lon: sp.lon, pozemek: true, score: sp.score }).then(function (r) {
     if (btn) { btn.disabled = false; btn.textContent = esc(tx('hra.koupit_pozemek_bez_stroje')); }
     if (!r.ok) {
-      if (r.j.occupied) CLAIMS[sp.id] = r.j.occupied;
+      if (r.j.occupied) { CLAIMS[sp.id] = r.j.occupied; mistaPrekresli(); }
       drawMap(); closeSheet();
       return toast(r.j.error || esc(tx('hra.misto_je_obsazene')), 'err');
     }
@@ -6874,12 +6879,16 @@ function smlouvaHtml(u) {
 // vteřin, ale při otevření seznamu míst se vyplatí mít to čerstvé: hráč z něj
 // staví a nic ho neotráví tak jako „tohle místo už někdo obsadil přede mnou".
 var CLAIMS_AT = 0;
+// Seznam míst se sám od sebe nepřekresluje. Když se o místě dozvíme něco
+// nového — typicky že ho mezitím někdo zabral — musí to být vidět hned tam,
+// odkud si ho hráč vybral, ne až po přepnutí záložky.
+function mistaPrekresli() {
+  var box = $('net-mista');
+  if (box && !box.classList.contains('hidden')) paintMista();
+}
 function mistaObnov() {
   if (Date.now() - CLAIMS_AT < 15000) return false;
-  loadClaims(function () {
-    var box = $('net-mista');
-    if (box && !box.classList.contains('hidden')) paintMista();
-  });
+  loadClaims(mistaPrekresli);
   return true;
 }
 function loadClaims(then) {
