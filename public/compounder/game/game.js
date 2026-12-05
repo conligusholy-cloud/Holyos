@@ -11027,6 +11027,15 @@ function fondNavrhPopis(n) {
     return tx('veta.fond_nabidka_popis', { p1: esc(d.firma_nick || ''),
       p2: Math.round((na.podil || 0) * 100), p3: na.cena || 0 });
   }
+  // Zpětný odkup: majitel kupuje svůj podíl zpátky od fondu. Bez téhle větve
+  // spadl až na výplatu členům a na kartě svítilo „Vyplatit 0 L$ z fondu" —
+  // nula proto, že odkup žádnou castku nemá. Platí to, co je na stole:
+  // po protinávrhu už ne původní podmínky.
+  if (n.druh === 'odkup_zpet') {
+    var naZ = d.protinavrh || d;
+    return tx('veta.fond_odkup_zpet_popis', { p1: esc(d.firma_nick || ''),
+      p2: Math.round((naZ.podil || 0) * 100), p3: naZ.cena || 0 });
+  }
   return tx('veta.fond_vyplatit_popis', { p1: d.castka || 0 });
 }
 // Vnitřek fondu. Není to vlastní karta: aliance a fond jsou jedna věc —
@@ -11335,6 +11344,7 @@ function fondVnitrek() {
     } else {
       var popisky = { koupit: 'fond.vyhlasit', zrusit: 'fond.stahnout',
         dividenda: 'fond.navrh_dividenda', nabidka: 'fond.nabidka_provest',
+        odkup_zpet: 'fond.odkup_zpet_provest',
         akcie: 'fond.akcie_vydat', akcie_dividenda: 'fond.akcie_vyplatit' };
       var popisek = popisky[n.druh] || 'fond.vyplatit_provest';
       // Kolik na vyhlášení chybí, patří na kartu, ne až do hlášky po kliknutí.

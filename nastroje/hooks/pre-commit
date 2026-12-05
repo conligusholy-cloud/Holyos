@@ -919,6 +919,16 @@ if git diff --cached --name-only | grep -qE 'services/game/(dividenda|finance)';
   fi
 fi
 
+# Zpětný odkup ve fondu: na kartě svítilo „Vyplatit 0 L$ z fondu" a tlačítko
+# říkalo „Vyplatit členům" — člen hlasoval o něčem jiném, než co četl.
+if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|routes/game-trade\.routes\.js|services/game/texty/cs\.json'; then
+  if ! node nastroje/tfondodkupzpetstitek.js; then
+    echo ""
+    echo "STOP: popis zpětného odkupu ve fondu nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Zpráva od redakce v herních novinách. Leží tam dny a čte ji i hráč, co hraje
 # italsky — hotová česká věta by se do ní uložit nesměla.
 if git diff --cached --name-only | grep -qE 'services/game/(zlocin-texty\.js|texty/cs\.json)'; then

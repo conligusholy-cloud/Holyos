@@ -2355,7 +2355,13 @@ function nabidkaChyba(req, duvod, udaje) {
     return stx(req)('server.fond_drzi_jen_pct', { p1: Math.round((udaje.drzi || 0) * 100) });
   }
   if (duvod === 'majitel_nema') {
-    return stx(req)('server.na_odkup_nemas', { p1: Math.round(udaje.hotovost || 0) });
+    // Dvě místa, dvě různá „ty". Když odkup zakládá majitel, je to o jeho
+    // penězích. Když ho provádí člen fondu, peníze chybí MAJITELI — a hláška
+    // „Na tolik nemáš" pak člena posílala shánět je u sebe, nebo rovnou
+    // v pokladně fondu, kde jich byly stovky milionů.
+    return udaje.kdo
+      ? stx(req)('server.na_odkup_nema_firma', { p1: udaje.kdo, p2: Math.round(udaje.hotovost || 0) })
+      : stx(req)('server.na_odkup_nemas', { p1: Math.round(udaje.hotovost || 0) });
   }
   return stx(req)('server.nabidka_nejde');
 }
@@ -2768,7 +2774,8 @@ router.post('/trade/aliance/fond/navrh/:id/provest', hrac, api(async (req, res) 
     const drzi = await fondDrziVeFirme(moje.aliance_id, firmaId);
     const kontrola = FONDNAB.zkontrolujZpet(na.podil, na.cena, drzi, hotovost);
     if (!kontrola.ok) {
-      return res.status(409).json({ error: nabidkaChyba(req, kontrola.duvod, { drzi, hotovost }) });
+      return res.status(409).json({ error: nabidkaChyba(req, kontrola.duvod,
+        { drzi, hotovost, kdo: majitel.company || majitel.nick }) });
     }
     // Řádky fondu v té firmě. Ubírá se od největšího, ať jich zbyde co
     // nejmíň — podíl se může skládat z několika nákupů.
