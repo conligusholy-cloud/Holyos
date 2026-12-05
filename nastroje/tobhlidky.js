@@ -119,9 +119,21 @@ function ctx(obhlidky, revealed) {
   // ta chvíle, kdy jsou k něčemu: hráč stojí nad neprověřeným místem a ví,
   // kolik jich ve městě zbývá.
   ok('kdo kredit nemá, dostane nabídku',
-    /: obhlidkyNabidnoutLze\(\)\s*\n?\s*\? '<button class="btn sec" id="do-obhlidky-koupit"/.test(hra));
-  ok('a nabídka říká, co by ho stálo prokliknout to po jednom',
-    /veta\.obhlidky_nabidka[\s\S]{0,160}REVEAL_COST/.test(hra));
+    /: obhlidkyNabidnoutLze\(\) \? obhlidkyVyskokHtml\(areaId\) : ''/.test(hra));
+  // Nabídka má být vidět, ne být řádkem pod tlačítkem: vlastní karta,
+  // velké tlačítko a konkrétní cena nejmenšího balíčku jako návnada.
+  const vyskok = telo(hra, 'obhlidkyVyskokHtml');
+  ok('nabídka je vlastní karta, ne řádek', /class="card agent"/.test(vyskok));
+  ok('a tlačítko je velké', /class="btn big" id="do-obhlidky-koupit"/.test(vyskok));
+  ok('návnadou je cena nejmenšího balíčku',
+    /obhlidkyNejlevnejsi\(\)/.test(vyskok) && /obhlidky_vyskok_cena/.test(vyskok));
+  ok('a nadpis slibuje počet míst', /obhlidky_vyskok_nadpis[\s\S]{0,40}c\.mist/.test(vyskok));
+  ok('nabídka říká, co by ho stálo prokliknout to po jednom',
+    /obhlidky_vyskok_mesto[\s\S]{0,120}REVEAL_COST/.test(vyskok));
+  // Nejlevnější se bere podle ceny, ne podle pořadí v ceníku — jinak by
+  // stačilo přehodit řádky a na tlačítku by svítila nejvyšší částka.
+  const nej = telo(hra, 'obhlidkyNejlevnejsi');
+  ok('nejlevnější se hledá podle ceny', /sort\(/.test(nej) && /price_czk/.test(nej));
   // Tlačítko nesmí vést do prázdna: bez brány, ceníku nebo účtu se nenabízí.
   const lze = telo(hra, 'obhlidkyNabidnoutLze');
   ok('bez brány, ceníku nebo účtu se nenabízí nic',

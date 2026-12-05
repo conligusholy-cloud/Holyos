@@ -4875,13 +4875,7 @@ function spotSheet(sp, areaId) {
           // ta chvíle, kdy mu k něčemu jsou: stojí nad neprověřeným místem
           // a ví, kolik jich ve městě zbývá. Nabídka proto patří sem, ne jen
           // do Obchodu, kam se kvůli tomuhle nikdo nepodívá.
-          : obhlidkyNabidnoutLze()
-            ? '<button class="btn sec" id="do-obhlidky-koupit" style="width:100%;margin-top:8px">'
-              + esc(tx('hra.obhlidky_koupit')) + '</button>'
-              + '<p class="fine">' + tx('veta.obhlidky_nabidka',
-                  { p1: neprovereneVeMeste(areaId).length,
-                    p2: kcFull(neprovereneVeMeste(areaId).length * REVEAL_COST) }) + '</p>'
-            : ''));
+          : obhlidkyNabidnoutLze() ? obhlidkyVyskokHtml(areaId) : ''));
     var b = $('do-reveal');
     if (b) b.onclick = function () {
       var cena = obhlidkaCena();
@@ -17829,6 +17823,34 @@ function obhlidniMesto(areaId) {
 // načtený a hráč mít účet — jinak by tlačítko vedlo do prázdna.
 function obhlidkyNabidnoutLze() {
   return !!(ME && PAYMENTS_ON && OBHLIDKY_CAT && OBHLIDKY_CAT.length);
+}
+// Nejlevnější balíček — ten je ta návnada. Čím menší číslo na tlačítku, tím
+// snáz se o něm přemýšlí; kdo chce víc, vybere si v nabídce.
+function obhlidkyNejlevnejsi() {
+  return (OBHLIDKY_CAT || []).slice().sort(function (a, b) {
+    return (a.price_czk || 0) - (b.price_czk || 0);
+  })[0] || null;
+}
+// Nabídka, která má být vidět. Ne řádek pod tlačítkem, ale vlastní karta:
+// hráč stojí nad neprověřeným místem, hra ví, kolik jich ve městě zbývá a co
+// by ho stálo prokliknout je po jednom — a rovnou ukáže cenu nejmenšího
+// balíčku. Teprve klik otevře výběr ze všech čtyř.
+function obhlidkyVyskokHtml(areaId) {
+  var c = obhlidkyNejlevnejsi();
+  if (!c) return '';
+  var zbyva = areaId ? neprovereneVeMeste(areaId).length : 0;
+  return '<div class="card agent" style="margin-top:12px">'
+    + '<h3 style="margin:0 0 4px">\uD83D\uDD0D '
+    + tx('veta.obhlidky_vyskok_nadpis', { p1: c.mist }) + '</h3>'
+    + (zbyva ? '<p class="muted small" style="margin:0 0 8px">'
+        + tx('veta.obhlidky_vyskok_mesto', { p1: zbyva, p2: kcFull(zbyva * REVEAL_COST) })
+        + '</p>' : '')
+    + '<div class="kv"><span>' + esc(polNazev(c)) + '</span><b class="ok">'
+    + tx('veta.obhlidky_vyskok_cena', { p1: cenaReal(c.price_czk), p2: c.mist }) + '</b></div>'
+    + '<button class="btn big" id="do-obhlidky-koupit" style="width:100%;margin-top:8px">'
+    + esc(tx('hra.obhlidky_koupit')) + '</button>'
+    + '<p class="fine">' + esc(tx('hra.obhlidky_vyskok_vic')) + '</p>'
+    + '</div>';
 }
 // Nabídka balíčků v místě, kde na ně hráč narazil. Ukazuje, co mu to udělá
 // v jeho městě — ne obecný popis z ceníku.
