@@ -147,6 +147,10 @@ function ctx(obhlidky, revealed) {
     z.indexOf('S.cash') < 0 && z.indexOf('obhlidkaCena') < 0, '— ' + z.replace(/\s+/g, ' ').slice(0, 110));
   // A panel s uplatněním se nenabízí tomu, kdo žádné obhlídky nemá — ten
   // dostane nabídku ke koupi.
+  // Tlačítko na jedno jediné místo bylo navíc: kdo má balíček, zadá v políčku
+  // jedničku a vyjde to nastejno.
+  ok('v panelu není druhé tlačítko na jedno místo',
+    hra.indexOf('do-reveal-balicek') < 0, '— dvě tlačítka na totéž hráče jen brzdí');
   ok('panel jen pro toho, kdo kredit má',
     /obhlidekMam\(\) > 0 \? obhlidkyPanelHtml\(areaId\)/.test(hra));
   ok('a prověření města se nabízí, až když je co odkrývat',

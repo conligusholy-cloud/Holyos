@@ -4875,11 +4875,6 @@ function spotSheet(sp, areaId) {
       if (cena) zapis('pruzkum', tx('veta.provereni_mista', { p1: (sp.name || '') }), -cena);
       S.revealed[sp.id] = true; save(); paint(); drawMap(); syncState(true); spotSheet(sp, areaId);
     };
-    var bb = $('do-reveal-balicek');
-    if (bb) bb.onclick = function () {
-      if (!obhlidniZBalicku(sp)) return toast(esc(tx('hra.obhlidky_nemas')), 'err');
-      save(); paint(); drawMap(); syncState(true); mistaPrekresli(); spotSheet(sp, areaId);
-    };
     var bm = $('do-reveal-mesto');
     if (bm) bm.onclick = function () {
       var pole = $('obh-kolik');
@@ -17840,8 +17835,9 @@ function obhlidkyPanelHtml(areaId) {
           + '<button class="btn big" id="do-reveal-mesto" style="width:100%;margin-top:8px">'
           + esc(tx('hra.proverit_cele_mesto')) + '</button>'
         : '<p class="fine">' + esc(tx('hra.mesto_je_cele_provereno')) + '</p>')
-    + '<button class="btn sec" id="do-reveal-balicek" style="width:100%;margin-top:8px">'
-    + esc(tx('hra.obhlidka_z_balicku')) + '</button>'
+    // Tlačítko na jedno jediné místo tu bylo navíc: kdo má balíček, zadá
+    // v políčku jedničku a vyjde to nastejno — a dvě tlačítka vedle sebe
+    // nutila hráče rozmýšlet se nad tím, co je stejné.
     + '</div>';
 }
 // Dá se balíček obhlídek vůbec nabídnout? Brána musí běžet, ceník být
