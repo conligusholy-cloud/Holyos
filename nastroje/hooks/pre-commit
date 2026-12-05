@@ -949,6 +949,17 @@ if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|rou
   fi
 fi
 
+# Jak velké tělo požadavku server od hry přijme. Když je limit malý, hráči se
+# stovkami prádlomatů se přestane ukládat hra — a s ní zamrzne i fronta
+# doručenek, takže se mu přestanou odečítat peníze.
+if git diff --cached --name-only | grep -qE '^app\.js$'; then
+  if ! node nastroje/thratelo.js; then
+    echo ""
+    echo "STOP: limit těla požadavku pro hru nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Dodat všechno hned. Balíček za 499 Kč, který musí dodat opravdu VŠECHNO —
 # a nesmí se nabízet tomu, komu stačí karta za 49.
 if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|routes/game-account\.routes\.js'; then

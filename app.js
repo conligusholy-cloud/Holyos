@@ -143,13 +143,25 @@ app.use(cors({
 }));
 
 // Parsování
-const _jsonParsers = { big: express.json({ limit: '50mb' }), mid: express.json({ limit: '25mb' }), small: express.json({ limit: '2mb' }) };
+const _jsonParsers = { big: express.json({ limit: '50mb' }), mid: express.json({ limit: '25mb' }),
+  // Hra (Laundromat Tycoon) posílá celý rozehraný stav v jednom těle: každý
+  // postavený prádlomat, každý stroj na cestě a všechna prozkoumaná města
+  // i s nalezenými místy. U hráče se stovkami prádlomatů to přeroste 2 MB —
+  // a pak se mu hra PŘESTANE UKLÁDAT. Není to drobnost: s uložením se ve
+  // stejné transakci potvrzují doručenky, takže hráči zamrzne i fronta
+  // doručenek a přestanou se mu odečítat peníze (vklad do fondu, akcie),
+  // zatímco v žebříčku svítí zisk z posledního povedeného uložení.
+  hra: express.json({ limit: '16mb' }),
+  small: express.json({ limit: '2mb' }) };
 function jsonParserFor(req) {
   const h = req.headers || {};
   const ck = String(h.cookie || '');
   if (h.authorization || h['x-api-key'] || /(?:^|;\s*)(token|hugo_token)=/.test(ck)) return _jsonParsers.big;
   const p = req.path || '';
   if (p.startsWith('/api/public/po/') || p.startsWith('/api/hr/applicants')) return _jsonParsers.mid;
+  // Hráč se prokazuje jen cookie lm_game, takže by jinak spadl do veřejných
+  // 2 MB. Strop zůstává — jen takový, do kterého se velká síť vejde.
+  if (p.startsWith('/api/game/') && /(?:^|;\s*)lm_game=/.test(ck)) return _jsonParsers.hra;
   return _jsonParsers.small;
 }
 app.use((req, res, next) => {
