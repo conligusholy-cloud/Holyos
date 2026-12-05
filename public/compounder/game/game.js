@@ -4862,15 +4862,7 @@ function spotSheet(sp, areaId) {
       + (S.cash < obhlidkaCena() ? '<p class="fine">' + esc(tx('hra.na_obhlidku_nemas_dost_hotovosti')) + '</p>' : '')
       // Koupené obhlídky. Nabízejí se jen tomu, kdo nějaké má — tlačítko,
       // které po stisku jen řekne „žádné nemáš", je k ničemu.
-      + (obhlidekMam() > 0
-          ? '<button class="btn sec" id="do-reveal-balicek" style="width:100%;margin-top:8px">'
-            + esc(tx('hra.obhlidka_z_balicku')) + '</button>'
-            + (neprovereneVeMeste(areaId).length > 1
-                ? '<button class="btn sec" id="do-reveal-mesto" style="width:100%;margin-top:8px">'
-                  + esc(tx('hra.proverit_cele_mesto')) + '</button>'
-                  + '<p class="fine">' + tx('veta.proverit_cele_mesto_kolik',
-                      { p1: neprovereneVeMeste(areaId).length, p2: obhlidekMam() }) + '</p>'
-                : '<p class="fine">' + tx('veta.obhlidek_zbyva', { p1: obhlidekMam() }) + '</p>')
+      + (obhlidekMam() > 0 ? obhlidkyPanelHtml(areaId)
           // Kdo kredit nemá, se o balíčcích nedozvěděl vůbec — a je to přesně
           // ta chvíle, kdy mu k něčemu jsou: stojí nad neprověřeným místem
           // a ví, kolik jich ve městě zbývá. Nabídka proto patří sem, ne jen
@@ -4889,7 +4881,10 @@ function spotSheet(sp, areaId) {
       save(); paint(); drawMap(); syncState(true); mistaPrekresli(); spotSheet(sp, areaId);
     };
     var bm = $('do-reveal-mesto');
-    if (bm) bm.onclick = function () { obhlidniMesto(areaId); };
+    if (bm) bm.onclick = function () {
+      var pole = $('obh-kolik');
+      obhlidniMesto(areaId, pole ? Number(pole.value) : 0);
+    };
     var bk = $('do-obhlidky-koupit');
     if (bk) bk.onclick = function () { obhlidkyNabidkaSheet(areaId); };
     return;
@@ -17808,16 +17803,46 @@ function obhlidniZBalicku(sp) {
   S.revealed[sp.id] = true;
   return true;
 }
-function obhlidniMesto(areaId) {
+// Kolik jich tu hráč chce uplatnit. Bez čísla se vezme, co vystačí — kdo
+// koupil tisícovku a stojí ve městě o čtyřiceti místech, nemá co rozhodovat.
+function obhlidniMesto(areaId, kolik) {
   var l = neprovereneVeMeste(areaId);
   if (!l.length) return toast(esc(tx('hra.mesto_je_cele_provereno')), 'err');
   if (obhlidekMam() <= 0) return toast(esc(tx('hra.obhlidky_nemas')), 'err');
+  // Strop je tu pro to, aby se zbytečně nepřecházel dlouhý seznam; o to,
+  // že se neutratí víc, než hráč má, se stará sama obhlidniZBalicku.
+  var strop = Math.max(1, Math.min(l.length, obhlidekMam(),
+    Math.round(Number(kolik)) || l.length));
+  l = l.slice(0, strop);
   var hotovo = 0;
   for (var i = 0; i < l.length; i++) { if (!obhlidniZBalicku(l[i])) break; hotovo++; }
   if (!hotovo) return toast(esc(tx('hra.obhlidky_nemas')), 'err');
   save(); paint(); drawMap(); closeSheet(); syncState(true);
   mistaPrekresli();
   toast(tx('veta.proverilo_se_mist', { p1: hotovo, p2: obhlidekMam() }), 'ok');
+}
+// Panel pro toho, kdo obhlídky koupené MÁ. Musí z něj být vidět trojí: kolik
+// jich má, kolik míst tu ještě není prověřených, a kolik jich tu chce utratit.
+// Bez toho třetího hráč buď spotřebuje celý balíček v jednom městě, nebo si
+// netroufne kliknout vůbec.
+function obhlidkyPanelHtml(areaId) {
+  var zbyva = neprovereneVeMeste(areaId).length;
+  var mam = obhlidekMam();
+  var vychozi = Math.max(1, Math.min(mam, zbyva));
+  return '<div class="card agent" style="margin-top:12px">'
+    + '<h3 style="margin:0 0 6px">\uD83D\uDD0D ' + esc(tx('obchod.obhlidky_nadpis')) + '</h3>'
+    + '<div class="kv"><span>' + esc(tx('hra.obhlidek_mam')) + '</span><b class="ok">' + mam + '</b></div>'
+    + '<div class="kv"><span>' + esc(tx('hra.neproverenych_tady')) + '</span><b>' + zbyva + '</b></div>'
+    + (zbyva
+        ? '<label class="fld" style="margin-top:8px"><span>' + esc(tx('hra.kolik_jich_tady_uplatnit')) + '</span>'
+          + '<input id="obh-kolik" class="inp" type="number" inputmode="numeric" min="1" max="'
+          + Math.min(mam, zbyva) + '" value="' + vychozi + '"></label>'
+          + '<button class="btn big" id="do-reveal-mesto" style="width:100%;margin-top:8px">'
+          + esc(tx('hra.proverit_cele_mesto')) + '</button>'
+        : '<p class="fine">' + esc(tx('hra.mesto_je_cele_provereno')) + '</p>')
+    + '<button class="btn sec" id="do-reveal-balicek" style="width:100%;margin-top:8px">'
+    + esc(tx('hra.obhlidka_z_balicku')) + '</button>'
+    + '</div>';
 }
 // Dá se balíček obhlídek vůbec nabídnout? Brána musí běžet, ceník být
 // načtený a hráč mít účet — jinak by tlačítko vedlo do prázdna.
@@ -18786,7 +18811,10 @@ function claimCash(then) {
     // Kampaň se spustí sama, ale jen když tím hráč nepřijde o silnější,
     // která mu zrovna běží. Slabší počká v Kartách, až ta běžící doběhne —
     // jinak by si zaplacenou kampaň sám přebil tou levnější.
-    var fond = (CASH_CAT || []).concat(LINKA_CAT || [])
+    // Balíčky obhlídek tu chyběly a koupený kus zůstal ležet nevyzvednutý:
+    // hráč zaplatil 269 Kč a ve hře se nestalo vůbec nic. Nová rodina
+    // v ceníku musí být i tady, jinak se o ní vyzvedávání nedozví.
+    var fond = (CASH_CAT || []).concat(LINKA_CAT || []).concat(OBHLIDKY_CAT || [])
       .concat((KAMPAN_CAT || []).filter(function (c) { return c.add >= kampanAdd(); }));
     var dluzne = fond.filter(function (c) { return (ME.cards[c.kind] || 0) > 0; });
     if (dluzne.length) k = dluzne[0].kind;

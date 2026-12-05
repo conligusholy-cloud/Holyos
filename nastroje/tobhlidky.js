@@ -87,6 +87,12 @@ function ctx(obhlidky, revealed) {
   ok('už prověřené místo kredit nebere',
     c.obhlidniZBalicku({ id: 'a' }) === false && c.obhlidekMam() === 2);
 
+  // ─── Vyzvednutí koupeného balíčku ────────────────────────────────────────
+  // Tohle hráče stálo 269 Kč a ve hře se nestalo nic: vyzvedávání znalo jen
+  // staré rodiny z ceníku, takže koupený balíček obhlídek zůstal ležet.
+  ok('koupený balíček se opravdu vyzvedne',
+    /var fond = \(CASH_CAT \|\| \[\]\)[\s\S]{0,160}OBHLIDKY_CAT/.test(hra));
+
   // ─── Celé město ───────────────────────────────────────────────────────────
   c = ctx(2, {});
   c.obhlidniMesto('brno');
@@ -101,17 +107,50 @@ function ctx(obhlidky, revealed) {
   c.obhlidniMesto('brno');
   ok('bez kreditu se celé město neodkryje', Object.keys(c.S.revealed).length === 0);
 
+  // Kolik jich tu hráč chce utratit. Bez toho spotřebuje celý balíček
+  // v jednom městě, nebo si netroufne kliknout vůbec.
+  c = ctx(10, {});
+  c.obhlidniMesto('brno', 2);
+  ok('uplatní se jen tolik, kolik hráč zadal',
+    c.obhlidekMam() === 8 && Object.keys(c.S.revealed).length === 2,
+    '— ' + JSON.stringify(c.S.revealed));
+  c = ctx(10, {});
+  c.obhlidniMesto('brno', 99);
+  ok('víc, než je ve městě míst, se neutratí',
+    c.obhlidekMam() === 7 && Object.keys(c.S.revealed).length === 3);
+  c = ctx(2, {});
+  c.obhlidniMesto('brno', 99);
+  ok('ani víc, než má hráč kreditu', c.obhlidekMam() === 0);
+  c = ctx(10, {});
+  c.obhlidniMesto('brno', 0);
+  ok('bez zadaného čísla se vezme, co vystačí', Object.keys(c.S.revealed).length === 3);
+  c = ctx(10, {});
+  c.obhlidniMesto('brno', -5);
+  ok('záporné číslo neudělá nic divného',
+    Object.keys(c.S.revealed).length === 1, '— ' + JSON.stringify(c.S.revealed));
+
+  // Panel musí ukázat trojí: kolik mám, kolik jich tu je, kolik utratit.
+  const panel = telo(hra, 'obhlidkyPanelHtml');
+  ok('panel ukáže, kolik obhlídek hráč má', /hra\.obhlidek_mam/.test(panel));
+  ok('a kolik míst tu zbývá', /hra\.neproverenych_tady/.test(panel));
+  ok('a má políčko na počet', /id="obh-kolik"/.test(panel) && /hra\.kolik_jich_tady_uplatnit/.test(panel));
+  ok('políčko nepustí víc, než je možné',
+    /max="'\s*\n?\s*\+ Math\.min\(mam, zbyva\)/.test(panel));
+  ok('a hodnota z políčka se opravdu použije',
+    /var pole = \$\('obh-kolik'\);[\s\S]{0,120}obhlidniMesto\(areaId, pole \? Number\(pole\.value\) : 0\)/.test(hra));
+
   // ─── Herní peníze se nestrhávají ──────────────────────────────────────────
   // Hráč zaplatil korunami. Kdyby mu hra vzala i L$, zaplatil by dvakrát —
   // a nováček, kterému balíček má pomoct, by na obhlídku stejně neměl.
   const z = telo(hra, 'obhlidniZBalicku');
   ok('koupená obhlídka nestrhává herní peníze',
     z.indexOf('S.cash') < 0 && z.indexOf('obhlidkaCena') < 0, '— ' + z.replace(/\s+/g, ' ').slice(0, 110));
-  // A tlačítko se nenabízí tomu, kdo žádné obhlídky nemá.
-  ok('tlačítko jen pro toho, kdo kredit má',
-    /obhlidekMam\(\) > 0\s*\n?\s*\? '<button class="btn sec" id="do-reveal-balicek"/.test(hra));
-  ok('celé město se nabízí, až když je co odkrývat',
-    /neprovereneVeMeste\(areaId\)\.length > 1/.test(hra));
+  // A panel s uplatněním se nenabízí tomu, kdo žádné obhlídky nemá — ten
+  // dostane nabídku ke koupi.
+  ok('panel jen pro toho, kdo kredit má',
+    /obhlidekMam\(\) > 0 \? obhlidkyPanelHtml\(areaId\)/.test(hra));
+  ok('a prověření města se nabízí, až když je co odkrývat',
+    /zbyva\s*\n?\s*\? '<label class="fld"/.test(telo(hra, 'obhlidkyPanelHtml')));
 
   // ─── Nabídka tomu, kdo kredit NEMÁ ───────────────────────────────────────
   // Tohle byla první verze špatně: tlačítka se ukazovala jen tomu, kdo už
