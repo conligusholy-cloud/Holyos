@@ -100,6 +100,11 @@ ok('otevření seznamu si vyžádá čerstvé zábory',
   /else if \(kam === 'mista'\) \{ mistaObnov\(\); paintMista\(\); \}/.test(hra));
 ok('a ví, jak staré je má', /CLAIMS_AT = Date\.now\(\);/.test(hra));
 ok('zbytečně se neptá dokola', /if \(Date\.now\(\) - CLAIMS_AT < 15000\) return false;/.test(hra));
+// Otevřít záložku nestačí: hráč se na seznam dívá minuty a za tu dobu mu
+// místo sebere někdo jiný. Dokud se seznam sám neobnovoval, dozvěděl se to
+// až po kliknutí — „hned první zase obsazené".
+ok('otevřený seznam se obnovuje sám',
+  /net-mista'\)\.classList\.contains\('hidden'\)\) \{ mistaObnov\(\); paintMista\(\); \}/.test(hra));
 
 // A hlavně: když server stavbu odmítne slovy „tohle místo mezitím obsadil
 // někdo jiný", posílá s tím i to, kdo tam stojí. Zapsat si to a překreslit

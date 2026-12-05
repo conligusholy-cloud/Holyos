@@ -11,6 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const LH = require('../services/game/fond-lhuta');
+const KAT = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'services/game/texty/cs.json'), 'utf8'));
 
 const KOREN = path.join(__dirname, '..');
 let chyb = 0;
@@ -71,6 +72,32 @@ const n = (id, druh, stav, doZa) => ({ id, druh, stav, do: new Date(TED + doZa *
     /n\.druh === 'stahnout'[\s\S]{0,500}!CEKA_NA_DRUHOU_STRANU\(cil\)/.test(rt));
   ok('stažení má vlastní práh',
     require('../services/game/fond').prahDruhu('stahnout') != null);
+
+  // ─── Tlačítko musí říkat, co udělá ───────────────────────────────────────
+  // Záložní popisek „Vyplatit členům" byl past: druh, na který se zapomnělo,
+  // se pod ní schoval a člen četl na tlačítku něco úplně jiného, než co se
+  // po stisku stane. Stalo se to zpětnému odkupu i stažení.
+  const rt2 = fs.readFileSync(path.join(KOREN, 'routes/game-trade.routes.js'), 'utf8');
+  const blok = rt2.slice(rt2.indexOf('const DRUHY = {'), rt2.indexOf('\n};', rt2.indexOf('const DRUHY = {')));
+  const druhy = (blok.match(/^\s{2}([a-z_]+): \{ prah:/gm) || [])
+    .map((x) => x.trim().split(':')[0]);
+  const mapa = hra.slice(hra.indexOf('var popisky = {'), hra.indexOf('};', hra.indexOf('var popisky = {')));
+  ok('druhů návrhů je víc než hrstka', druhy.length >= 8, '— ' + druhy.join(', '));
+  druhy.forEach((d) => ok('tlačítko zná druh ' + d,
+    new RegExp('\\b' + d + ': \'fond\\.').test(mapa)));
+  // A popisek nesmí být zase ten o výplatě členům — to je přesně ta chyba.
+  ok('stažení neříká „Vyplatit členům"',
+    /stahnout: 'fond\.stahnout_provest'/.test(mapa)
+      && !!KAT['fond.stahnout_provest']
+      && KAT['fond.stahnout_provest'].indexOf('Vyplatit') < 0,
+    '— ' + KAT['fond.stahnout_provest']);
+
+  // Dvě stejná stažení na jednom návrhu nemají smysl: u většinového člena se
+  // překlopí na „přijato" hned prvním hlasem, takže druhé by jen zdvojilo
+  // kartu.
+  ok('druhé stažení téhož návrhu se nezaloží',
+    /stav: \{ in: \['bezi', 'prijat'\] \}/.test(rt2)
+      && /uzStahuje\.some\(\(x\) => \(x\.detail \|\| \{\}\)\.navrh_id === detail\.navrh_id\)/.test(rt2));
 
   console.log(chyb ? '\n' + chyb + ' nesedí' : '\nvšechno sedí');
   process.exit(chyb ? 1 : 0);

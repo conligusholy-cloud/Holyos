@@ -2199,10 +2199,17 @@ router.post('/trade/aliance/fond/navrh', hrac, api(async (req, res) => {
   // stahovat každá zvlášť.
   const bezici = await prisma.gameFondNavrh.findMany({
     where: { aliance_id: moje.aliance_id, druh, stav: 'bezi' } });
+  // Stažení se u většinového člena překlopí na „přijato" hned prvním hlasem,
+  // takže by se dalo založit podruhé a na kartě by visela dvě stejná. Sráží
+  // se proto i s tím, co už je odhlasované a čeká jen na vyhlášení.
+  const uzStahuje = druh === 'stahnout'
+    ? await prisma.gameFondNavrh.findMany({
+      where: { aliance_id: moje.aliance_id, druh, stav: { in: ['bezi', 'prijat'] } } })
+    : [];
   const koliduje = druh === 'zrusit'
     ? bezici.some((x) => (x.detail || {}).tender_id === detail.tender_id)
     : druh === 'stahnout'
-      ? bezici.some((x) => (x.detail || {}).navrh_id === detail.navrh_id)
+      ? uzStahuje.some((x) => (x.detail || {}).navrh_id === detail.navrh_id)
       : bezici.length > 0;
   if (koliduje) return res.status(409).json({ error: stx(req)('server.navrh_uz_bezi') });
 

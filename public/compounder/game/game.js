@@ -8058,7 +8058,11 @@ function paint() {
     else if (!$('net-stroje').classList.contains('hidden')) paintStroje();
     // Agenda míst se musí překreslit taky — po výměně stroje nebo stavbě
     // v ní jinak svítí starý model, dokud hráč hru neobnoví.
-    else if (!$('net-mista').classList.contains('hidden')) paintMista();
+    // Seznam míst se překresluje, a při tom si vyžádá i čerstvé zábory —
+    // nejvýš jednou za patnáct vteřin, takže to není dotaz na server pokaždé.
+    // Bez toho hráč koukal na seznam minuty, mezitím mu někdo místo sebral
+    // a dozvěděl se to až po kliknutí.
+    else if (!$('net-mista').classList.contains('hidden')) { mistaObnov(); paintMista(); }
     // Panel Unie v téhle řadě dlouho nebyl, a tak po akci zůstával viset na
     // starých skupinách. Jde přes hlídku, ne natvrdo — je to dotaz na server.
     else if (!$('net-unie').classList.contains('hidden')) unieHlidej();
@@ -11523,10 +11527,17 @@ function fondVnitrek() {
           + n.id + '" data-volba="proti">' + esc(tx('fond.proti')) + '</button></div>';
       }
     } else {
+      // Každý druh má vlastní popisek na tlačítku. Záložní „Vyplatit členům"
+      // tu byla past: druh, na který se zapomnělo, se pod ní schoval a člen
+      // četl na tlačítku něco úplně jiného, než co se po stisku stane.
+      // Test hlídá, že na žádný druh zapomenuté není.
       var popisky = { koupit: 'fond.vyhlasit', zrusit: 'fond.stahnout',
         dividenda: 'fond.navrh_dividenda', nabidka: 'fond.nabidka_provest',
-        odkup_zpet: 'fond.odkup_zpet_provest',
-        akcie: 'fond.akcie_vydat', akcie_dividenda: 'fond.akcie_vyplatit' };
+        odkup_zpet: 'fond.odkup_zpet_provest', stahnout: 'fond.stahnout_provest',
+        vyplatit: 'fond.vyplatit_provest',
+        akcie: 'fond.akcie_vydat', akcie_dividenda: 'fond.akcie_vyplatit',
+        akcie_sazba: 'fond.akcie_sazba_provest', clen_sazba: 'fond.clen_sazba_provest',
+        odkup_podilu: 'fond.odkup_podilu_provest' };
       var popisek = popisky[n.druh] || 'fond.vyplatit_provest';
       // Kolik na vyhlášení chybí, patří na kartu, ne až do hlášky po kliknutí.
       // Podílník se jinak dívá na pokladnu plnou peněz, zmáčkne tlačítko a
