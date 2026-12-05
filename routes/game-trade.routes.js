@@ -1845,7 +1845,20 @@ const DRUHY = {
   odkup_zpet: { prah: FOND.prahDruhu('odkup_zpet'), kod: 'dor.fond_odkup_zpet_navrh',
     udaje: (d, kdo, al) => ({ p1: kdo, p2: al, p3: Math.round((d.podil || 0) * 100),
       p4: Math.round(d.cena || 0) }) },
+  // Stažení rozhodnutí, které čeká na druhou stranu. Vlastní návrh si smí
+  // stáhnout autor sám — jenže u nabídky zvenčí a u zpětného odkupu je autor
+  // někdo, kdo ve fondu není, a fond si tím pádem nemohl vzít zpátky ani
+  // vlastní protinávrh. Bere ho zpět většina, stejně jako ho většina poslala.
+  stahnout: { prah: FOND.prahDruhu('stahnout'), kod: 'dor.fond_navrh_stahnout',
+    udaje: (d, kdo, al) => ({ p1: kdo, p2: al, p3: d.popis || '' }) },
 };
+
+// Rozhodnutí, která čekají na druhou stranu: protinávrh u nabídky i u odkupu
+// a schválený obchod, který musí potvrdit někdo mimo fond. Tyhle fond sám
+// nedotáhne, a proto jsou to jediné, které jde stáhnout hlasováním a které
+// po lhůtě zhasnou samy.
+const CEKA_NA_DRUHOU_STRANU = (n) => !!n && (n.stav === 'protinavrh'
+  || (n.stav === 'prijat' && (n.druh === 'nabidka' || n.druh === 'odkup_zpet')));
 
 // Co fond za podíl zaplatí. Není to číslo od prodávajícího — kdyby si cenu
 // říkal sám a ještě pro ni hlasoval, prodal by fondu cokoli za cokoli.
@@ -2150,6 +2163,19 @@ router.post('/trade/aliance/fond/navrh', hrac, api(async (req, res) => {
     // tak se dividenda členům vypíná.
     const pct = Math.max(0, Math.min(AKCIE.SAZBA_MAX * 100, Number(b.sazba_pct) || 0));
     detail = { sazba: pct / 100 };
+  } else if (druh === 'stahnout') {
+    const cil = await prisma.gameFondNavrh.findUnique({
+      where: { id: parseInt(b.navrh_id, 10) || 0 } });
+    if (!cil || cil.aliance_id !== moje.aliance_id) {
+      return res.status(404).json({ error: stx(req)('server.navrh_neni') });
+    }
+    // Stahovat jde jen to, co opravdu čeká na druhou stranu. Vlastní vnitřní
+    // návrh si autor stáhne sám a hlasovat o tom znovu by bylo kolečko navíc.
+    if (!CEKA_NA_DRUHOU_STRANU(cil)) {
+      return res.status(409).json({ error: stx(req)('server.navrh_stahnout_nejde') });
+    }
+    detail = { navrh_id: cil.id, druh_cile: cil.druh,
+      popis: (cil.detail || {}).firma_nick || '' };
   } else if (druh === 'zrusit') {
     const t = await prisma.gameTender.findUnique({
       where: { id: parseInt(b.tender_id, 10) || 0 } });
@@ -2175,7 +2201,9 @@ router.post('/trade/aliance/fond/navrh', hrac, api(async (req, res) => {
     where: { aliance_id: moje.aliance_id, druh, stav: 'bezi' } });
   const koliduje = druh === 'zrusit'
     ? bezici.some((x) => (x.detail || {}).tender_id === detail.tender_id)
-    : bezici.length > 0;
+    : druh === 'stahnout'
+      ? bezici.some((x) => (x.detail || {}).navrh_id === detail.navrh_id)
+      : bezici.length > 0;
   if (koliduje) return res.status(409).json({ error: stx(req)('server.navrh_uz_bezi') });
 
   const n = await prisma.gameFondNavrh.create({ data: {
@@ -2560,6 +2588,25 @@ router.post('/trade/aliance/fond/navrh/:id/provest', hrac, api(async (req, res) 
     await prisma.gameDelivery.createMany({ data: lide.map((pid) => ({
       player_id: pid, kind: 'zprava', text_kod: kod, text_data: udaje })) });
   };
+
+  // ── Stažení rozhodnutí, které čeká na druhou stranu ───────────────────────
+  // Fond ho poslal většinou a většinou ho bere zpátky. Co se mezitím stihlo
+  // provést nebo zhaslo samo, se nestahuje — návrh ale nemá důvod viset dál.
+  if (n.druh === 'stahnout') {
+    const cil = await prisma.gameFondNavrh.findUnique({ where: { id: d.navrh_id || 0 } });
+    const uzavri = () => prisma.gameFondNavrh.update({ where: { id: n.id },
+      data: { stav: 'proveden' } });
+    if (!cil || cil.aliance_id !== moje.aliance_id || !CEKA_NA_DRUHOU_STRANU(cil)) {
+      await uzavri();
+      return res.json({ ok: true, uz_nebezi: true });
+    }
+    await prisma.gameFondNavrh.update({ where: { id: cil.id }, data: { stav: 'zrusen' } });
+    await uzavri();
+    await zprava('dor.fond_stazen_navrh',
+      { p1: (al && al.nazev) || '', p2: d.popis || '' });
+    console.log('[game] fond #' + moje.aliance_id + ': stáhl návrh #' + cil.id);
+    return res.json({ ok: true });
+  }
 
   // ── Stažení vyvěšené nabídky ───────────────────────────────────────────────
   // Dokud tohle nebylo, neměl fond jak nabídku vzít zpět: stáhnout ji smí jen

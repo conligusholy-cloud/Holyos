@@ -919,6 +919,17 @@ if git diff --cached --name-only | grep -qE 'services/game/(dividenda|finance)';
   fi
 fi
 
+# Co ve fondu čeká na druhou stranu: lhůta a stažení hlasováním. Klient,
+# server i úklid se musí shodnout, čeho se to týká — jinak zhasne i to, co
+# čeká jen na člena s tlačítkem.
+if git diff --cached --name-only | grep -qE 'services/game/(fond-lhuta|fond)\.js|public/compounder/game/game\.js|routes/game-trade\.routes\.js'; then
+  if ! node nastroje/tfondlhuta.js; then
+    echo ""
+    echo "STOP: lhůta a stažení návrhů ve fondu nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Zpětný odkup ve fondu: na kartě svítilo „Vyplatit 0 L$ z fondu" a tlačítko
 # říkalo „Vyplatit členům" — člen hlasoval o něčem jiném, než co četl.
 if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|routes/game-trade\.routes\.js|services/game/texty/cs\.json'; then

@@ -318,6 +318,10 @@ async function tik() {
     // Podíl ve firmě, kterou už nikdo nehraje, by se jinak vyplácel donekonečna
     // a vyplácel nulu. Uzavře se a investorovi se vrátí, co z firmy zbylo.
     await require('./konec').uklidMrtvePodily();
+    // Rozhodnutí fondu, které čeká na druhou stranu, po lhůtě zhasne. Vlastní
+    // záchyt: je to úklid, ne výplata, a nesmí shodit zbytek tiku.
+    await require('./fond-lhuta').uklid(ted)
+      .catch((e) => console.warn('[game-fond] lhůta návrhů:', e && e.message));
     // Hodnota fondu se nikam jinam neukládá — bez vzorků by graf neměl
     // z čeho vzniknout. Zapisuje se nejvýš jednou za hodinu, tik běží po
     // pěti minutách, takže se tu většinou jen podívá a odeše.

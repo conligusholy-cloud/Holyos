@@ -190,7 +190,13 @@ const PRAHY = { koupit: BEZNE, vyplatit: ZASADNI, zrusit: BEZNE, dividenda: BEZN
   // rozhodnutí: fond za něj dostane peníze a nikdo z členů si tím nic
   // nepřihrává — kupující ve fondu není a hlasovat v něm nesmí. Stejná
   // váha jako u nákupu, jen obráceně.
-  odkup_zpet: BEZNE };
+  odkup_zpet: BEZNE,
+  // Stažení rozhodnutí, které čeká na druhou stranu. Vzniklo proto, že
+  // protinávrh fondu a odkup, na který firma nemá, visely v panelu napořád:
+  // stáhnout je směl jen autor, a ten je u obou někdo zvenčí fondu. Běžný
+  // práh schválně — vzít zpátky vlastní čekající krok nemá být těžší než
+  // ho udělat.
+  stahnout: BEZNE };
 const prahDruhu = (druh) => (PRAHY[druh] == null ? null : PRAHY[druh]);
 
 // ─── Žebríček fondů ──────────────────────────────────────────────

@@ -10996,6 +10996,14 @@ function hlasovaniSheet(n) {
   var z = $('hl-pozdeji');
   if (z) z.onclick = function () { closeSheet(); };
 }
+// Čeká to na druhou stranu? Stejné pravidlo jako na serveru (fond-lhuta.js):
+// protinávrh, a schválená nabídka nebo odkup, které musí potvrdit někdo mimo
+// fond. Jen tyhle jde stáhnout hlasováním a jen tyhle po lhůtě zhasnou samy.
+function cekaNaDruhouStranu(n) {
+  if (!n) return false;
+  if (n.stav === 'protinavrh') return true;
+  return n.stav === 'prijat' && (n.druh === 'nabidka' || n.druh === 'odkup_zpet');
+}
 function fondNavrhPopis(n) {
   var d = n.detail || {};
   if (n.druh === 'koupit') {
@@ -11031,6 +11039,9 @@ function fondNavrhPopis(n) {
   // spadl až na výplatu členům a na kartě svítilo „Vyplatit 0 L$ z fondu" —
   // nula proto, že odkup žádnou castku nemá. Platí to, co je na stole:
   // po protinávrhu už ne původní podmínky.
+  if (n.druh === 'stahnout') {
+    return tx('veta.fond_stahnout_popis', { p1: esc(d.popis || '') });
+  }
   if (n.druh === 'odkup_zpet') {
     var naZ = d.protinavrh || d;
     return tx('veta.fond_odkup_zpet_popis', { p1: esc(d.firma_nick || ''),
@@ -11366,6 +11377,13 @@ function fondVnitrek() {
     if (n.muj && n.stav !== 'proveden') {
       h += '<div class="gcard-act"><button class="btn sec sm" data-fond-zrusit="' + n.id + '">'
         + esc(tx('fond.zrusit')) + '</button></div>';
+    }
+    // Co čeká na druhou stranu, nemá ve fondu autora, který by to stáhl —
+    // protinávrh poslal fond jako celek a odkup založil majitel firmy. Bere
+    // to zpátky většina, stejně jako to většina poslala.
+    if (ja && cekaNaDruhouStranu(n)) {
+      h += '<div class="gcard-act"><button class="btn sec sm" data-fond-stahnout-navrh="'
+        + n.id + '">' + esc(tx('fond.dat_stahnout')) + '</button></div>';
     }
   });
 
@@ -11714,6 +11732,17 @@ function bindFond(kde) {
           if (!r.ok) { b.disabled = false; return toast((r.j && r.j.error) || esc(tx('hra.nepovedlo_se_32')), 'err'); }
           fondZnovu();
         }).catch(function () { b.disabled = false; toast(esc(tx('hra.server_neodpovida')), 'err'); });
+    };
+  });
+  [].forEach.call(box.querySelectorAll('[data-fond-stahnout-navrh]'), function (b) {
+    b.onclick = function () {
+      b.disabled = true;
+      apiJson('/trade/aliance/fond/navrh',
+        { druh: 'stahnout', navrh_id: Number(b.getAttribute('data-fond-stahnout-navrh')) })
+        .then(function (r) {
+          if (!r.ok) { b.disabled = false; return toast((r.j && r.j.error) || esc(tx('hra.nepovedlo_se_32')), 'err'); }
+          fondZnovu();
+        });
     };
   });
   [].forEach.call(box.querySelectorAll('[data-fond-provest]'), function (b) {
