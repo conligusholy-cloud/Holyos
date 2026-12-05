@@ -74,6 +74,15 @@ const ODKUP = { druh: 'odkup_zpet', stav: 'prijat', detail: {
     !!KAT['fond.odkup_zpet_provest'] && KAT['fond.odkup_zpet_provest'].indexOf('Vyplatit') < 0,
     '— ' + KAT['fond.odkup_zpet_provest']);
 
+  // Smlouvat jde u obou druhů, které přicházejí zvenčí. Server to uměl od
+  // začátku; tlačítko viselo jen u nabídky, takže na odkup se dalo odpovědět
+  // jen ano, nebo ne.
+  ok('protinávrh jde dát i na zpětný odkup',
+    /n\.druh === 'nabidka' \|\| n\.druh === 'odkup_zpet'\)\s*\n?\s*&& !\(n\.detail \|\| \{\}\)\.protinavrh/.test(hra));
+  const rt0 = fs.readFileSync(path.join(KOREN, 'routes/game-trade.routes.js'), 'utf8');
+  ok('a server ho u odkupu přijímá',
+    /protinavrh[\s\S]{0,400}n\.druh !== 'nabidka' && n\.druh !== 'odkup_zpet'/.test(rt0));
+
   // Hláška o penězích. Když odkup provádí člen fondu, peníze chybí MAJITELI.
   // „Na tolik nemáš" ho posílalo shánět je u sebe — nebo v pokladně fondu,
   // kde jich byly stovky milionů.

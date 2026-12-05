@@ -11350,7 +11350,11 @@ function fondVnitrek() {
         { p1: Math.ceil((n.chybi || 0) * 100), p2: Math.round((n.prah || 0) * 100) })) + '</p>';
       // Protinávrh jde podat jednou. Podruhé už tlačítko není — jinak by se
       // nabídka dala blokovat donekonečna, protože každé kolo je nové hlasování.
-      if (ja && n.druh === 'nabidka' && !(n.detail || {}).protinavrh) {
+      // Smlouvá se u obou druhů, které přicházejí zvenčí — u nabídky i u
+      // zpětného odkupu. Server to tak uměl od začátku, tlačítko ale viselo
+      // jen u nabídky, takže na odkup šlo odpovědět jen ano, nebo ne.
+      if (ja && (n.druh === 'nabidka' || n.druh === 'odkup_zpet')
+          && !(n.detail || {}).protinavrh) {
         h += '<div class="gcard-act"><button class="btn sec sm" data-fond-protinavrh="'
           + n.id + '">' + esc(tx('fond.protinavrh_dat')) + '</button></div>';
       }
