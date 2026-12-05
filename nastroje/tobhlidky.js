@@ -34,15 +34,30 @@ const KAT = JSON.parse(fs.readFileSync(path.join(KOREN, 'services/game/texty/cs.
 function ctx(obhlidky, revealed) {
   const c = { Math, Number, String, Object,
     S: { obhlidky: obhlidky, revealed: revealed || {},
-      areas: { brno: { spots: [
-        { id: 'a', score: 90 }, { id: 'b', score: 70 }, { id: 'c', score: 80 }] } } },
+      areas: { brno: { name: 'Brno', spots: [
+        { id: 'a', score: 90, name: 'A' }, { id: 'b', score: 70, name: 'B' },
+        { id: 'c', score: 80, name: 'C' }] } } },
     toast: function () {}, esc: (x) => x, tx: (k) => k,
     save: function () {}, paint: function () {}, drawMap: function () {},
-    closeSheet: function () {}, syncState: function () {}, mistaPrekresli: function () {} };
+    closeSheet: function () {}, syncState: function () {}, mistaPrekresli: function () {},
+    // Výsledek obhlídky je okno. Zachytíme, co by se do něj vykreslilo —
+    // pořadí řádků je přesně to, za co hráč zaplatil.
+    OKNO: '', CLAIMS: {}, KIND_LABEL: {},
+    sheet: function (html) { c.OKNO = html; },
+    document: { querySelectorAll: () => [] },
+    jePozemek: () => false, pozemekCena: () => 0, rentOf: () => 1000,
+    nejlepsiZeSkladu: () => null, economics: () => ({ profit: 1 }),
+    kcFull: (x) => String(x), spotSheet: function () {} };
   vm.createContext(c);
-  ['obhlidekMam', 'neprovereneVeMeste', 'obhlidniZBalicku', 'obhlidniMesto']
+  ['obhlidekMam', 'neprovereneVeMeste', 'obhlidniZBalicku', 'obhlidniMesto',
+    'obhlidkyVysledekSheet', 'skoreTrida']
     .forEach((f) => vm.runInContext(telo(hra, f), c));
   return c;
+}
+// V jakém pořadí jsou místa ve vykresleném okně.
+function poradi(c) {
+  return (c.OKNO.match(/data-obh-misto="([^"]+)"/g) || [])
+    .map((x) => /"([^"]+)"/.exec(x)[1]).join('');
 }
 
 (async () => {
@@ -106,6 +121,26 @@ function ctx(obhlidky, revealed) {
   c = ctx(0, {});
   c.obhlidniMesto('brno');
   ok('bez kreditu se celé město neodkryje', Object.keys(c.S.revealed).length === 0);
+
+  // ─── Co obhlídka ukázala ──────────────────────────────────────────────────
+  // Hláška „prověřilo se 22 míst" neříká nic. Hráč platil za to, aby věděl,
+  // KTERÁ to jsou a jak jsou dobrá — a to nejlepší má být nahoře.
+  c = ctx(10, {});
+  c.obhlidniMesto('brno');
+  ok('po prověření se ukáže seznam míst', poradi(c).length === 3, '— ' + poradi(c));
+  // Okno si řadí samo. Město chodí seřazené už z neprovereneVeMeste, takže
+  // kdyby se spolehlo na pořadí, které dostalo, nikdo by si toho nevšiml —
+  // dokud by seznam nepřišel odjinud. Proto se mu tu podstrčí zpřeházený.
+  c.obhlidkyVysledekSheet('brno', [{ id: 'b', score: 70, name: 'B' },
+    { id: 'a', score: 90, name: 'A' }, { id: 'c', score: 80, name: 'C' }]);
+  ok('a řadí se od nejlepšího skóre dolů', poradi(c) === 'acb', '— ' + poradi(c));
+  ok('v okně je i to, kolik obhlídek zbývá',
+    /obhlidky\.zbyva_v_balicku/.test(c.OKNO));
+  ok('a z řádku se dá jít rovnou stavět',
+    /data-obh-misto=/.test(c.OKNO) && /spotSheet\(sp, areaId\)/.test(telo(hra, 'obhlidkyVysledekSheet')));
+  c = ctx(0, {});
+  c.obhlidniMesto('brno');
+  ok('bez kreditu se žádné okno neotevře', c.OKNO === '');
 
   // Kolik jich tu hráč chce utratit. Bez toho spotřebuje celý balíček
   // v jednom městě, nebo si netroufne kliknout vůbec.
@@ -202,7 +237,8 @@ function ctx(obhlidky, revealed) {
 
   ['obchod.obhlidky_nadpis', 'obchod.obhlidka50.name', 'obchod.obhlidka1200.name',
     'karta.obhlidky_pribyly', 'hra.obhlidka_z_balicku', 'hra.proverit_cele_mesto',
-    'veta.proverilo_se_mist'].forEach((k) => ok('katalog má ' + k, !!KAT[k]));
+    'obhlidky.vysledek_nadpis', 'obhlidky.vysledek_popis', 'obhlidky.zbyva_v_balicku',
+    'veta.obhlidky_vysledek_pocet'].forEach((k) => ok('katalog má ' + k, !!KAT[k]));
 
   console.log(chyb ? '\n' + chyb + ' nesedí' : '\nvšechno sedí');
   process.exit(chyb ? 1 : 0);

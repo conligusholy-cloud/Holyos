@@ -18145,12 +18145,51 @@ function obhlidniMesto(areaId, kolik) {
   var strop = Math.max(1, Math.min(l.length, obhlidekMam(),
     Math.round(Number(kolik)) || l.length));
   l = l.slice(0, strop);
-  var hotovo = 0;
-  for (var i = 0; i < l.length; i++) { if (!obhlidniZBalicku(l[i])) break; hotovo++; }
-  if (!hotovo) return toast(esc(tx('hra.obhlidky_nemas')), 'err');
-  save(); paint(); drawMap(); closeSheet(); syncState(true);
+  var hotove = [];
+  for (var i = 0; i < l.length; i++) { if (!obhlidniZBalicku(l[i])) break; hotove.push(l[i]); }
+  if (!hotove.length) return toast(esc(tx('hra.obhlidky_nemas')), 'err');
+  save(); paint(); drawMap(); syncState(true);
   mistaPrekresli();
-  toast(tx('veta.proverilo_se_mist', { p1: hotovo, p2: obhlidekMam() }), 'ok');
+  // Hláška „prověřilo se 22 míst" sama o sobě neříká nic: hráč zaplatil za
+  // to, aby věděl, KTERÁ to jsou a jak jsou dobrá. Proto rovnou seznam,
+  // od nejlepšího dolů, a z něj se dá jít stavět.
+  obhlidkyVysledekSheet(areaId, hotove);
+}
+// Co obhlídka ukázala. Řadí se podle skóre, ne podle pořadí ve městě —
+// hráč se rozhoduje, kam dát první stroj.
+function obhlidkyVysledekSheet(areaId, hotove) {
+  var a = S.areas && S.areas[areaId];
+  var list = hotove.slice().sort(function (x, y) { return (y.score || 0) - (x.score || 0); });
+  sheet('<h3>\uD83D\uDD0D ' + esc(tx('obhlidky.vysledek_nadpis')) + '</h3>'
+    + '<p class="muted small">' + tx('veta.obhlidky_vysledek_pocet',
+        { p1: list.length, p2: esc((a && a.name) || '') }) + ' '
+    + esc(tx('obhlidky.vysledek_popis')) + '</p>'
+    + '<div class="kv"><span>' + esc(tx('obhlidky.zbyva_v_balicku')) + '</span><b class="'
+    + (obhlidekMam() > 0 ? 'ok' : '') + '">' + obhlidekMam() + '</b></div>'
+    + list.map(function (sp) {
+        // Co tu vydělá nejlepší stroj ze skladu; bez skladu modelový flex,
+        // ať řádek vždycky něco říká.
+        var n = nejlepsiZeSkladu(sp);
+        var e = n ? n.e : economics(sp, 'flex', 1);
+        var c = CLAIMS[sp.id];
+        return '<div class="zeb-row misto" data-obh-misto="' + esc(sp.id) + '">'
+          + '<i class="misto-ico prazdna">' + (jePozemek(sp) ? '\uD83C\uDFE0' : '\u25CB') + '</i>'
+          + '<span class="nick">' + esc(sp.name || esc(tx('hra.misto_4')))
+          + '<i>' + [KIND_LABEL[sp.kind] || '', c && !c.mine
+              ? esc(tx('obhlidky.obsazeno')) : ''].filter(Boolean).map(esc).join(' \u00B7 ') + '</i>'
+          + '<i>' + (jePozemek(sp)
+              ? esc(tx('mista.ke_koupi')) + tx('veta.pozemek_za', { p1: kcFull(pozemekCena(sp)) })
+              : esc(tx('mista.k_pronajmu')) + tx('veta.najem', { p1: kcFull(rentOf(sp)) }))
+            + tx('veta.flex_by_vydelal', { p1: kcFull(e.profit) }) + '</i></span>'
+          + '<b class="' + skoreTrida(sp.score) + '">' + Math.round(sp.score) + '</b></div>';
+      }).join(''));
+  [].forEach.call(document.querySelectorAll('[data-obh-misto]'), function (el) {
+    el.onclick = function () {
+      var id = el.getAttribute('data-obh-misto');
+      var sp = ((a && a.spots) || []).filter(function (x) { return x.id === id; })[0];
+      if (sp) spotSheet(sp, areaId);
+    };
+  });
 }
 // Panel pro toho, kdo obhlídky koupené MÁ. Musí z něj být vidět trojí: kolik
 // jich má, kolik míst tu ještě není prověřených, a kolik jich tu chce utratit.
