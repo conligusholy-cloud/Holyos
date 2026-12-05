@@ -79,11 +79,16 @@ ok('na dosud nezabrané stání se zabírá nově',
 // Pomocník sám o sobě nestačí: musí se při dokončení stavby opravdu zavolat,
 // a dřív, než se stroj přidá do sítě. Tohle se nedá ověřit spuštěním, protože
 // dokončení stavby je obsluha tlačítka — hlídá se tedy v samotném zdroji.
-const dokonceni = hra.slice(hra.indexOf('var volani = dopsatStroj('));
-const iZrus = dokonceni.indexOf('zrusNahrobek(spotId);');
-const iPush = dokonceni.indexOf('S.units.push({ spotId: spotId');
+// Zápis po stavbě se přestěhoval do vlastní funkce (stavbaZapis), aby ho
+// hromadné rozmístění nemuselo opisovat. Hlídá se proto tam — a hlídá se
+// i to, že obsluha tlačítka opravdu vede do ní, ne vedle ní.
+const dokonceni = hra.slice(hra.indexOf('function stavbaZapis('));
+const iZrus = dokonceni.indexOf('zrusNahrobek(o.spotId);');
+const iPush = dokonceni.indexOf('S.units.push({ spotId: o.spotId');
 ok('dokončená stavba náhrobek ruší', iZrus > 0);
 ok('ruší ho dřív, než stroj přidá do sítě', iZrus > 0 && iPush > 0 && iZrus < iPush);
+ok('a obsluha tlačítka tím zápisem opravdu projde',
+  /var volani = dopsatStroj\([\s\S]{0,4000}stavbaZapis\(\{/.test(hra));
 
 // ─── Náhrobek po odebraném stroji ────────────────────────────────────────────
 // Tohle je ten případ, kdy hráč přišel o zaplacený stroj úplně: soud mu

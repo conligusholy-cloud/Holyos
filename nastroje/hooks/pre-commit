@@ -919,6 +919,16 @@ if git diff --cached --name-only | grep -qE 'services/game/(dividenda|finance)';
   fi
 fi
 
+# Hromadné rozmístění skladu. Jedno tlačítko je nejrychlejší cesta, jak utratit
+# peníze za něco, co si hráč nevybral — meze jsou tu to podstatné.
+if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js'; then
+  if ! node nastroje/trozmisteni.js; then
+    echo ""
+    echo "STOP: hromadné rozmístění skladu nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Pozvánka v řeči toho, komu se posílá. Řetěz má čtyři články — odkaz, náhled,
 # katalog stránky, registrace — a stačí jeden, aby pozvaný četl češtinu.
 if git diff --cached --name-only | grep -qE 'services/game/pozvanka\.js|app\.js|routes/game-account\.routes\.js|public/compounder/game/game\.js'; then

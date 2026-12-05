@@ -5650,6 +5650,33 @@ function pripravaSheet(sp, areaId, drz) {
     spotSheet(sp, areaId);
   };
 }
+// Co se zapíše po úspěšné stavbě. Viselo to jen uvnitř obsluhy tlačítka
+// v okně stavby — hromadné rozmístění by si celé účetnictví jedné stavby
+// muselo opsat, a dvě kopie téhož se po měsíci rozejdou.
+function stavbaZapis(o) {
+  CLAIMS[o.spotId] = o.spot;
+  // Zem je v majetku zvlášť — v investici stání je jen stroj a doprava.
+  if (o.mam) pozemky().forEach(function (z) { if (z.spotId === o.sp.id) z.zastaveno = 1; });
+  doFinance(o.f, { druh: 'misto', spotId: o.spotId, popis: o.popis });
+  pripojUverKeStroji(o.spotId, o.sp.name);
+  if (o.ceta) cetaPostavila(o.sp);
+  // První stavba zakládá sídlo — ale ve městě, ne na adrese prádlomatu.
+  // Firma má vlastní adresu; sdílet ji s provozovnou by nedávalo smysl.
+  if (!S.sidlo) {
+    var a = S.areas[o.areaId], str = stredOblasti(a);
+    S.sidlo = { name: (a && a.name) || o.sp.name, lat: str ? str.lat : o.sp.lat,
+      lon: str ? str.lon : o.sp.lon, od: Date.now() };
+    toast(tx('veta.sidlo_firmy_mas_v_zmenit_se', { p1: S.sidlo.name }), 'ok');
+  }
+  S.stock[o.modelKey] = inStock(o.modelKey) - 1;
+  zrusNahrobek(o.spotId);
+  S.units.push({ spotId: o.spotId, areaId: o.areaId, name: o.nazev, kind: o.sp.kind,
+    score: o.sp.score, lat: o.sp.lat + (o.dlat || 0), lon: o.sp.lon + (o.dlon || 0),
+    builtAt: Date.now(), eco: o.e });
+  ev('game_build');
+  // Kdo staví, když je ekonomika dole, má na to odznak.
+  if (krizeKoef() < 0.97) S.krizovka = true;
+}
 function installSheet(sp, areaId, modelKey, drz, pad) {
   if (!drz) FIN_OWN = null;
   var mam = mamPozemek(sp.id);
@@ -5731,28 +5758,10 @@ function installSheet(sp, areaId, modelKey, drz, pad) {
         drawMap(); closeSheet();
         return toast(r.j.error || esc(tx('mapa.misto_je_obsazene')), 'err');
       }
-      CLAIMS[spotId] = r.j.spot;
-      // Zem je v majetku zvlášť — v investici stání je jen stroj a doprava.
-      if (mam) pozemky().forEach(function (z) { if (z.spotId === sp.id) z.zastaveno = 1; });
-      doFinance(f, { druh: 'misto', spotId: spotId,
+      stavbaZapis({ sp: sp, areaId: areaId, spotId: spotId, modelKey: modelKey,
+        spot: r.j.spot, e: e, f: f, mam: mam, ceta: ceta, nazev: nazev,
+        dlat: dlat, dlon: dlon,
         popis: (mam ? (e.conn ? esc(tx('mapa.priprava_plochy')) + ' ' : esc(tx('hra.doprava_stroje')) + ' ') : esc(tx('mapa.pripojky_2')) + ' ') + sp.name });
-      pripojUverKeStroji(spotId, sp.name);
-      if (ceta) cetaPostavila(sp);
-      // První stavba zakládá sídlo — ale ve městě, ne na adrese prádlomatu.
-      // Firma má vlastní adresu; sdílet ji s provozovnou by nedávalo smysl.
-      if (!S.sidlo) {
-        var a = S.areas[areaId], str = stredOblasti(a);
-        S.sidlo = { name: (a && a.name) || sp.name, lat: str ? str.lat : sp.lat,
-          lon: str ? str.lon : sp.lon, od: Date.now() };
-        toast(tx('veta.sidlo_firmy_mas_v_zmenit_se', { p1: S.sidlo.name }), 'ok');
-      }
-      S.stock[modelKey] = inStock(modelKey) - 1;
-      zrusNahrobek(spotId);
-      S.units.push({ spotId: spotId, areaId: areaId, name: nazev, kind: sp.kind, score: sp.score,
-        lat: sp.lat + dlat, lon: sp.lon + dlon, builtAt: Date.now(), eco: e });
-      ev('game_build');
-      // Kdo staví, když je ekonomika dole, má na to odznak.
-      if (krizeKoef() < 0.97) S.krizovka = true;
       save(); paint(); drawMap(); closeSheet(); syncState(true);
       toast(tx('veta.pradlomat_stoji_vydelava_mesicne', { p1: kcFull(e.profit) }), 'ok');
     }).catch(function () { b.disabled = false; b.textContent = esc(tx('hra.postavit_2')); toast(esc(tx('mapa.server_neodpovida_6')), 'err'); });
@@ -9053,12 +9062,126 @@ function paintMista() {
   box.innerHTML = tx('veta.h3_style_margin_14px_0_2px', { p1: tx('veta.span_class_muted_small_style_font', { p1: esc(tx('hra.nejlepsi_nahore')), p2: esc(tx('hra.proverena_mista_ze_vsech_tvych')), p3: pocty.moje, p4: pocty.volna, p5: pocty.cizi }), p2: (list.length ? videt.map(mistoRadek).join('')
         : '<div class="empty">' + esc(tx('hra.v_tehle_skupine_nic_nemas')) + '</div>'), p3: (list.length > videt.length
         ? tx('hra.button_class_btn_sec_id_mista', { p1: Math.min(MISTA_STRANKA, list.length - videt.length) }) : '') });
+  // Hromadné rozmístění: jen když je co stavět a kam. Tlačítko, které po
+  // stisku jen řekne „nemáš nic skladem", je k ničemu.
+  if (skladKusu() > 0 && mistaKRozmisteni().length) {
+    box.innerHTML += '<button class="btn sec" id="mista-rozmistit" style="width:100%;margin-top:10px">'
+      + tx('veta.rozmistit_tlacitko', { p1: Math.min(skladKusu(), mistaKRozmisteni().length) })
+      + '</button>';
+  }
+  var rz = $('mista-rozmistit');
+  if (rz) rz.onclick = rozmistiSkladSheet;
   var vic = $('mista-vic');
   if (vic) vic.onclick = function () { MISTA_VIC += MISTA_STRANKA; paintMista(); };
   [].forEach.call(box.querySelectorAll('[data-misto-id]'), function (el) {
     el.onclick = function () { otevriMisto(el.getAttribute('data-misto-id')); };
   });
 }
+// ─── Hromadné rozmístění skladu ──────────────────────────────────────────────
+// Stroje čekají ve skladu a místa jsou prověřená — proklikat sto staveb po
+// jedné je práce, ne rozhodování. Tohle to udělá najednou, od nejlepšího
+// místa dolů.
+//
+// Staví jen tam, kde se platí NÁJEM. Zem se nekupuje: pozemek stojí
+// statisíce až miliony a jedním kliknutím by se odškrtly desítky milionů za
+// něco, co si hráč nevybral kus po kuse. Taková místa se jen spočítají, ať
+// je vidět, že se přeskočila.
+function skladKusu() {
+  return Object.keys(S.stock || {}).reduce(function (a, k) {
+    return a + (MODELS[k] ? Math.max(0, inStock(k)) : 0);
+  }, 0);
+}
+function mistaKRozmisteni() {
+  return vsechnaMista().filter(function (r) {
+    return r.stav === 'volna' && !jePozemek(r.sp) && !CLAIMS[r.sp.id];
+  });
+}
+// Který stroj ze skladu na tomhle místě vydělá nejvíc. Nejlepší stroj se tak
+// sám dostane na nejlepší místo, aniž by se modely řadily natvrdo.
+function nejlepsiZeSkladu(sp) {
+  var nej = null;
+  Object.keys(S.stock || {}).forEach(function (k) {
+    if (!MODELS[k] || inStock(k) <= 0) return;
+    var e = economics(sp, k, 1);
+    if (!nej || e.profit > nej.e.profit) nej = { model: k, e: e };
+  });
+  return nej;
+}
+function rozmistiSkladSheet() {
+  var kusu = skladKusu();
+  var mista = mistaKRozmisteni();
+  var zem = vsechnaMista().filter(function (r) {
+    return r.stav === 'volna' && jePozemek(r.sp);
+  }).length;
+  var kolik = Math.min(kusu, mista.length);
+  if (!kusu) return toast(esc(tx('mista.rozmistit_prazdny_sklad')), 'err');
+  if (!mista.length) return toast(esc(tx('mista.rozmistit_nemas_kam')), 'err');
+  // Odhad ceny: přípojky a doprava u těch míst, na která se opravdu dostane.
+  var odhad = 0, nese = 0;
+  mista.slice(0, kolik).forEach(function (r) {
+    var n = nejlepsiZeSkladu(r.sp);
+    if (!n) return;
+    odhad += n.e.conn + dopravaNa(r.sp, n.model);
+    nese += n.e.profit;
+  });
+  sheet('<h3>' + esc(tx('mista.rozmistit_nadpis')) + '</h3>'
+    + '<p class="muted small">' + esc(tx('mista.rozmistit_popis')) + '</p>'
+    + '<div class="kv"><span>' + esc(tx('mista.rozmistit_postavi')) + '</span><b>'
+    + kolik + '</b></div>'
+    + '<div class="kv"><span>' + esc(tx('mista.rozmistit_cena')) + '</span><b class="warn">'
+    + kcFull(Math.round(odhad)) + '</b></div>'
+    + '<div class="kv"><span>' + esc(tx('mista.rozmistit_nese')) + '</span><b class="ok">'
+    + kcFull(Math.round(nese)) + '</b></div>'
+    + (zem ? '<p class="fine">' + tx('veta.rozmistit_zem_preskocena', { p1: zem }) + '</p>' : '')
+    + (kusu > mista.length ? '<p class="fine warn">'
+        + tx('veta.rozmistit_zbyde_ve_skladu', { p1: kusu - mista.length }) + '</p>' : '')
+    + '<button class="btn big" id="rz-ok" style="width:100%;margin-top:10px">'
+    + esc(tx('mista.rozmistit_potvrdit')) + '</button>');
+  $('rz-ok').onclick = function () { $('rz-ok').disabled = true; rozmistiSklad($('rz-ok')); };
+}
+// Staví se po jednom a za sebou: každá stavba ubere hotovost i kus skladu,
+// takže paralelně by se hra rozhodovala podle čísel, která už neplatí.
+function rozmistiSklad(btn) {
+  var fronta = mistaKRozmisteni();
+  var hotovo = 0, obsazeno = 0, konec = null, i = 0;
+  var dojed = function () {
+    save(); paint(); drawMap(); closeSheet(); syncState(true);
+    mistaPrekresli();
+    if (!hotovo) return toast(esc(konec || tx('mista.rozmistit_nic')), 'err');
+    toast(tx('veta.rozmistit_hotovo', { p1: hotovo, p2: obsazeno }), 'ok');
+  };
+  var krok = function () {
+    if (i >= fronta.length || !skladKusu()) return dojed();
+    var r = fronta[i++];
+    var n = nejlepsiZeSkladu(r.sp);
+    if (!n) return dojed();
+    var doprava = dopravaNa(r.sp, n.model);
+    var celkem = n.e.conn + doprava;
+    // Platí se z hotovosti. Hromadná stavba není místo, kde se bere úvěr —
+    // o dluhu má hráč rozhodovat vědomě, ne jako vedlejší účinek tlačítka.
+    var f = canFinance(celkem, celkem, stropPodleZisku(n.e.profit, celkem));
+    if (!f.ok || f.need > 0) { konec = tx('mista.rozmistit_dosly_penize'); return dojed(); }
+    if (btn) btn.textContent = tx('veta.rozmistit_stavim', { p1: hotovo + 1, p2: fronta.length });
+    apiJson('/spots/claim', { spot_id: r.sp.id, area_key: r.areaId, model: n.model,
+      rent: n.e.rent, name: r.sp.name, lat: r.sp.lat, lon: r.sp.lon, pozemek: false,
+      doba_mesicu: 0, vypoved_mesicu: 1, pripojky: n.e.conn }).then(function (res) {
+      if (!res.ok) {
+        // Místo mezitím někdo zabral. Zapíšeme si to a jdeme na další —
+        // kvůli jednomu obsazenému místu nemá smysl zastavit celé kolo.
+        if (res.j && res.j.occupied) { CLAIMS[r.sp.id] = res.j.occupied; obsazeno++; }
+        else { konec = (res.j && res.j.error) || tx('mista.rozmistit_nic'); return dojed(); }
+        return krok();
+      }
+      stavbaZapis({ sp: r.sp, areaId: r.areaId, spotId: r.sp.id, modelKey: n.model,
+        spot: res.j.spot, e: n.e, f: f, nazev: r.sp.name,
+        popis: esc(tx('mapa.pripojky_2')) + ' ' + r.sp.name });
+      hotovo++;
+      krok();
+    }).catch(function () { konec = tx('hra.server_neodpovida'); dojed(); });
+  };
+  krok();
+}
+
 // Co se po klepnutí otevře, rozhoduje stav místa.
 function otevriMisto(id) {
   var r = vsechnaMista().filter(function (x) { return x.sp.id === id; })[0];
