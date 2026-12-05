@@ -21,6 +21,9 @@ const DIVIDENDA = require('../services/game/dividenda');
 const ALIANCE = require('../services/game/aliance');
 const AUDIT = require('../services/game/audit');
 const SOUBEH = require('../services/game/soubeh');
+// Dividenda z akcií, která nabíhá. Používá se i v provedení návrhů, tedy
+// dřív, než stála původní deklarace dole u burzovních cest.
+const DIV = require('../services/game/akcie-dividenda');
 
 router.use(express.json({ limit: '32kb' }));
 
@@ -28,7 +31,7 @@ const s = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 const MODELY = ['mini', 'flex', 'max'];
 const JMENI = require('../services/game/jmeni');
 const PODILY = require('../services/game/podily');
-const PREDMETY = ['stroj', 'pradlomat', 'pozemek', 'karta', 'pobocka', 'pujcka', 'podil', 'odkup', 'prevod', 'vstup', 'odklad'];
+const PREDMETY = ['stroj', 'pradlomat', 'pozemek', 'karta', 'pobocka', 'pujcka', 'podil', 'odkup', 'prevod', 'vstup', 'odklad', 'vyrovnani'];
 // Odklad splátky. Dlužník, který ví, že na příští splátku nemá, si může
 // říct o posunutí — a nabídnout za to poplatek. Věřitel na tom bývá líp
 // než na propadlé zástavě: z rozprodané firmy dostane zlomek toho, co by
@@ -359,7 +362,7 @@ async function zkontroluj(nab, prodavajici, t) {
     if (!pob.some((x) => x && x.name === nab.pobocka)) return t('server.prodavajici_nema_pobocku');
   } else if (nab.predmet === 'pujcka' || nab.predmet === 'podil'
     || nab.predmet === 'odkup' || nab.predmet === 'prevod' || nab.predmet === 'vstup'
-    || nab.predmet === 'odklad') {
+    || nab.predmet === 'odklad' || nab.predmet === 'vyrovnani') {
     return null;        // peníze a podíl se kontrolují zvlášť, nic se nepřevádí ze skladu
   } else return t('server.tohle_se_obchodovat_neda');
   return null;
@@ -600,6 +603,32 @@ router.post('/trade/offer', hrac, api(async (req, res) => {
     data = { loan_id: pujcka.id, odklad_mesicu: mesicu2,
       splatka: pujcka.splatka, zmeskano: pujcka.zmeskano,
       zbyva_splatek: Math.max(0, (pujcka.mesicu || 0) - (pujcka.splaceno || 0)) };
+  } else if (predmet === 'vyrovnani') {
+    // Předčasné vyrovnání nabízí VĚŘITEL dlužníkovi: „doplať mi teď tolik a
+    // jsme si kvit". Dlužník si o doplacení řekne sám, kdykoli chce; tohle je
+    // ta druhá strana, která dosud neměla jak hnout vůbec ničím — jen čekala,
+    // jestli splátky přijdou.
+    const pujckaId = parseInt(b.loan_id, 10) || 0;
+    const pujcka = await prisma.gameLoan.findUnique({ where: { id: pujckaId } });
+    if (!pujcka || pujcka.stav !== 'bezi') {
+      return res.status(409).json({ error: stx(req)('server.takova_pujcka_uz_nebezi') });
+    }
+    if (pujcka.lender_id !== req.player.id || pujcka.borrower_id !== druhy.id) {
+      return res.status(403).json({ error: stx(req)('server.vyrovnani_nabizi_veritel') });
+    }
+    // Platí dlužník, takže je to prodej: věřitel „prodává" ukončení půjčky.
+    if (smer !== 'prodam') {
+      return res.status(400).json({ error: stx(req)('server.vyrovnani_nabizi_veritel') });
+    }
+    // Víc než doplatek si říct nejde. Sleva ano — v tom je ta nabídka: dlužník
+    // zaplatí hned a věřitel za to slevu dá, nebo nedá a dlužník odmítne.
+    const plny = doplatek(pujcka);
+    if (cena > plny) {
+      return res.status(409).json({ error: stx(req)('server.vyrovnani_nad_doplatek', { p1: plny }) });
+    }
+    data = { loan_id: pujcka.id, doplatek: plny,
+      zbyva_splatek: Math.max(0, (pujcka.mesicu || 0) - (pujcka.splaceno || 0)),
+      splatka: pujcka.splatka };
   } else if (predmet === 'vstup') {
     // Peníze jdou do firmy, investor za ně dostane nově vydaný podíl a
     // všichni dosavadní se o stejný poměr zředí.
@@ -995,6 +1024,7 @@ router.post('/trade/:id/accept', hrac, api(async (req, res) => {
     : t.predmet === 'podil' ? tx('predmet.podil_pct', { p1: Math.round(((t.data || {}).podil || 0) * 100) })
     : t.predmet === 'vstup' ? tx('predmet.vstup_pct', { p1: Math.round(((t.data || {}).podil || 0) * 100) })
     : t.predmet === 'odklad' ? tx('predmet.odklad_mesicu', { p1: ((t.data || {}).odklad_mesicu || 1) })
+    : t.predmet === 'vyrovnani' ? tx('predmet.vyrovnani')
     // Karta je poslední známý předmět, ne odkladiště pro všechno ostatní:
     // dokud byla ve větvi „co zbyde", ukázal se každý nový druh obchodu
     // jako „karta" bez názvu — v nabídce i v doručence.
@@ -1120,6 +1150,28 @@ router.post('/trade/:id/accept', hrac, api(async (req, res) => {
         { player_id: prodavajici.id, trade_id: t.id, kind: 'zprava',
           popis: 'Odložil jsi splátku ' + kupujici.nick, text_kod: 'dor.odklad_tvuj',
           text_data: { p1: kupujici.nick, p2: mes } },
+      ] });
+    }
+    // 3b1b. předčasné vyrovnání: dlužník zaplatil dohodnutou částku a půjčka
+    // tím končí. Peníze projdou běžnou cestou níž — tady se jen zavírá.
+    // Ověřuje se znovu, komu půjčka patří a že pořád běží: od vystavení
+    // nabídky mohla být doplacena nebo propadnout.
+    if (t.predmet === 'vyrovnani') {
+      const pid = parseInt((t.data || {}).loan_id, 10) || 0;
+      const pujcka = await tx.gameLoan.findUnique({ where: { id: pid } });
+      if (!pujcka || pujcka.stav !== 'bezi'
+        || pujcka.lender_id !== prodavajici.id || pujcka.borrower_id !== kupujici.id) {
+        throw new Error('vyrovnani-neplatne');
+      }
+      await tx.gameLoan.update({ where: { id: pid },
+        data: { stav: 'splaceno', splaceno: pujcka.mesicu, zmeskano: 0 } });
+      await tx.gameDelivery.createMany({ data: [
+        { player_id: kupujici.id, trade_id: t.id, kind: 'zprava',
+          popis: 'Vyrovnal jsi půjčku s ' + prodavajici.nick, text_kod: 'dor.vyrovnani_tvoje',
+          text_data: { p1: prodavajici.nick } },
+        { player_id: prodavajici.id, trade_id: t.id, kind: 'zprava',
+          popis: kupujici.nick + ' vyrovnal půjčku', text_kod: 'dor.vyrovnani_prislo',
+          text_data: { p1: kupujici.nick } },
       ] });
     }
     // 3b2. kapitálový vstup: peníze jdou majiteli firmy a investor za ně
@@ -1818,6 +1870,12 @@ const DRUHY = {
   // /trade/fond/zadost, ne přes /trade/aliance/fond/navrh.
   zadost: { prah: FOND.prahDruhu('zadost'), kod: 'dor.fond_zadost',
     udaje: (d, kdo, al) => ({ p1: kdo, p2: al }) },
+  // Fond kupuje akcie JINÉHO fondu. Platí se z pokladny, takže o tom musí
+  // rozhodnout členové — je to nakládání s jejich penězi, a navíc nákup, po
+  // kterém fond drží kus někoho, koho neřídí. Zásadní práh schválně.
+  akcie_nakup: { prah: FOND.prahDruhu('akcie_nakup'), kod: 'dor.fond_navrh_akcie_nakup',
+    udaje: (d, kdo, al) => ({ p1: kdo, p2: al, p3: Math.round(d.pocet || 0),
+      p4: d.cil_nazev || '' }) },
   // Vydání akcií: fond prodá kus sebe komukoli. Hlasuje se o ceně a počtu
   // kusů; kolik procent se tím prodá, vyjde z hodnoty fondu až při provedení,
   // protože ta se mezi hlasováním a provedením hýbe.
@@ -2034,6 +2092,16 @@ router.get('/trade/fond/:id', hrac, api(async (req, res) => {
     where: { player_id: req.player.id, aliance_id: alianceId, stav: 'pozvan' },
     select: { id: true } });
   const obsazeno = await prisma.gameAlianceClen.count({ where: { aliance_id: alianceId } });
+  // Co fond drží v JINÝCH fondech. Je to veřejné stejně jako podíly ve
+  // firmách — a bez toho by hodnota fondu obsahovala peníze, které na
+  // vizitce nemají původ. Cena je pořizovací, tou se to i oceňuje.
+  const vCizich = await prisma.gameAkcie.findMany({
+    where: { fond_id: alianceId, pocet: { gt: 0 } },
+    select: { aliance_id: true, pocet: true, porizovaci: true } }).catch(() => []);
+  const cizichJmena = vCizich.length ? await prisma.gameAliance.findMany({
+    where: { id: { in: vCizich.map((x) => x.aliance_id) } },
+    select: { id: true, nazev: true } }) : [];
+  const cizichMapa = new Map(cizichJmena.map((f) => [f.id, f.nazev]));
   res.json({ ok: true, fond: {
     id: al.id, nazev: al.nazev, zalozen: al.created_at,
     hodnota, pokladna: Math.max(0, Math.round(al.pokladna || 0)),
@@ -2048,6 +2116,11 @@ router.get('/trade/fond/:id', hrac, api(async (req, res) => {
       ja: c.player_id === req.player.id })),
     drzi: [...m.values()].map((r) => Object.assign(r,
       { vetsina: r.podil > PRAVA.VETSINA + 1e-9 })).sort((a, b) => b.podil - a.podil),
+    // Akcie CIZÍCH fondů, které tenhle fond drží. Pořizovací cena je BigInt,
+    // do JSONu se musí přelít na číslo.
+    akcie_cizi: vCizich.map((x) => ({ aliance_id: x.aliance_id,
+      nazev: cizichMapa.get(x.aliance_id) || ('#' + x.aliance_id),
+      pocet: x.pocet, porizovaci: Number(x.porizovaci || 0) })),
     // Akcie fondu jsou veřejné už z burzy — tady jen patří k vizitce.
     akcie: s.celkem > 0
       ? { celkem: s.celkem, vydano: s.vydano, volne: s.volne, podil: s.podil,
@@ -2145,6 +2218,27 @@ router.post('/trade/aliance/fond/navrh', hrac, api(async (req, res) => {
     const v = AKCIE.vydani(h, al ? al.akcie_vydano : 0, al ? al.akcie_podil : 0, pocet, cena);
     if (!v.ok) return res.status(400).json({ error: akcieChyba(req, v.duvod) });
     detail = { pocet, cena };
+  } else if (druh === 'akcie_nakup') {
+    const AKCIE = require('../services/game/akcie');
+    const cilId = parseInt(b.cil_id, 10) || 0;
+    const pocet = Math.max(0, Math.floor(Number(b.pocet) || 0));
+    if (cilId === moje.aliance_id) {
+      return res.status(400).json({ error: stx(req)('server.fond_sam_sebe_nekoupi') });
+    }
+    const cil = await prisma.gameAliance.findUnique({ where: { id: cilId } });
+    if (!cil) return res.status(404).json({ error: stx(req)('server.takovy_fond_tu_neni') });
+    if (!(cil.akcie_celkem > 0)) {
+      return res.status(409).json({ error: stx(req)('server.fond_akcie_nevydal') });
+    }
+    // Kolik se dá upsat a za kolik, se počítá u CÍLE — kupuje se z jeho
+    // emise za cenu, kterou si odhlasoval on. Hodnota se den nato spočítá
+    // znovu; tahle kontrola je proto, aby se nehlasovalo o nesmyslu.
+    const hCil = await hodnotaFondu(cilId);
+    const sCil = akcieStav(cil, hCil);
+    const { volne } = await fondVolne(moje.aliance_id, al);
+    const r = AKCIE.koupit(Object.assign({}, sCil, { hotovost: volne }), pocet);
+    if (!r.ok) return res.status(409).json({ error: akcieChyba(req, r.duvod) });
+    detail = { cil_id: cilId, cil_nazev: cil.nazev, pocet, cena: r.cena, castka: r.castka };
   } else if (druh === 'akcie_dividenda') {
     const naAkcii = Math.max(1, Math.round(Number(b.na_akcii) || 0));
     const vydano = Math.max(0, Math.round((al && al.akcie_vydano) || 0));
@@ -3012,11 +3106,78 @@ router.post('/trade/aliance/fond/navrh/:id/provest', hrac, api(async (req, res) 
   // ── Dividenda akcionářům ──────────────────────────────────────────────────
   // Platí se po kusech z pokladny. Akcionář nemusí být člen fondu, takže
   // doručenka je jediná cesta, jak mu peníze poslat.
+  // ── Nákup akcií jiného fondu ──────────────────────────────────────────────
+  // Fond kupuje z EMISE cíle: stejná cesta jako úpis hráčem, jen držitelem je
+  // fond a platí se z pokladny, ne z hotovosti. Hodnota se počítá znovu —
+  // mezi hlasováním a provedením je až den a cíl mezitím mohl akcie doprodat
+  // nebo změnit cenu.
+  if (n.druh === 'akcie_nakup') {
+    const AKCIE = require('../services/game/akcie');
+    const cilId = parseInt(d.cil_id, 10) || 0;
+    if (cilId === moje.aliance_id) {
+      return res.status(400).json({ error: stx(req)('server.fond_sam_sebe_nekoupi') });
+    }
+    const cil = await prisma.gameAliance.findUnique({ where: { id: cilId } });
+    if (!cil) return res.status(404).json({ error: stx(req)('server.takovy_fond_tu_neni') });
+    // Dividenda cíle se musí doúčtovat PŘED úpisem: po něm má fond jiný počet
+    // kusů a nabíhalo by se z něj.
+    await DIV.dorovnejFond(moje.aliance_id).catch(() => 0);
+    const hPred = await hodnotaFondu(cilId);
+    const { volne } = await fondVolne(moje.aliance_id, al);
+    const r = AKCIE.koupit(Object.assign({}, akcieStav(cil, hPred), { hotovost: volne }),
+      Math.max(0, Math.floor(Number(d.pocet) || 0)));
+    if (!r.ok) return res.status(409).json({ error: akcieChyba(req, r.duvod) });
+    const hodnotaPo = Math.max(0, hPred + r.castka);
+    const ucetniPo = AKCIE.ucetniPresna(hodnotaPo, r.podil_po, r.vydano_po);
+    try {
+      await prisma.$transaction(async (tx) => {
+        // Stav cíle čteme znovu uvnitř: mezi kontrolou a zápisem mohl koupit
+        // někdo další. Podmínkou zápisu je přesně to, s čím jsme počítali.
+        SOUBEH.zamkni(await tx.gameAliance.updateMany({
+          where: { id: cilId, akcie_cena: cil.akcie_cena, akcie_vydano: cil.akcie_vydano },
+          data: { akcie_vydano: r.vydano_po, akcie_podil: r.podil_po,
+            akcie_ucetni: ucetniPo, pokladna: { increment: r.castka } } }),
+        'server.cena_akcie_se_zmenila');
+        // A z pokladny kupujícího to musí ubýt jen tehdy, když na to má.
+        SOUBEH.zamkni(await tx.gameAliance.updateMany({
+          where: { id: moje.aliance_id, pokladna: { gte: r.castka } },
+          data: { pokladna: { decrement: r.castka } } }),
+        'server.na_akcie_nemas');
+        const radek = await tx.gameAkcie.findFirst({
+          where: { aliance_id: cilId, fond_id: moje.aliance_id } });
+        if (radek) {
+          await tx.gameAkcie.update({ where: { id: radek.id },
+            data: { pocet: { increment: r.pocet },
+              porizovaci: { increment: BigInt(r.castka) } } });
+        } else {
+          await tx.gameAkcie.create({ data: { aliance_id: cilId,
+            fond_id: moje.aliance_id, pocet: r.pocet, porizovaci: BigInt(r.castka) } });
+        }
+        await tx.gameAkcieObchod.create({ data: { aliance_id: cilId,
+          // Úpis nemá prodávajícího: akcie tehdy vznikly. Kupujícím je fond,
+          // ne hráč — proto tu žádné kupujici_id hráče není.
+          kupujici_id: null, kupujici_fond_id: moje.aliance_id,
+          prodavajici_id: null, pocet: r.pocet, cena: r.cena } });
+        await tx.gameFondNavrh.update({ where: { id: n.id }, data: { stav: 'proveden' } });
+      });
+    } catch (e) { if (SOUBEH.odpoved(e, res, stx(req))) return; throw e; }
+    vzorekFondu(moje.aliance_id);
+    vzorekFondu(cilId);
+    await zprava('dor.fond_akcie_koupeny',
+      { p1: (al && al.nazev) || '', p2: r.pocet, p3: cil.nazev, p4: r.castka });
+    console.log('[game] fond #' + moje.aliance_id + ' koupil ' + r.pocet
+      + ' akcií fondu #' + cilId + ' za ' + r.castka);
+    return res.json({ ok: true, pocet: r.pocet, castka: r.castka });
+  }
+
   if (n.druh === 'akcie_dividenda') {
     const naAkcii = Math.max(0, Math.round(Number(d.na_akcii) || 0));
+    // Držitelem může být hráč NEBO jiný fond. Hráči se posílá doručenka,
+    // fondu se připíše rovnou do pokladny — doručenky jsou vedené na hráče
+    // a fond žádnou nevyzvedává.
     const drzitele = await prisma.gameAkcie.findMany({
       where: { aliance_id: moje.aliance_id, pocet: { gt: 0 } },
-      select: { player_id: true, pocet: true } });
+      select: { player_id: true, fond_id: true, pocet: true } });
     const celkem = drzitele.reduce((a, x) => a + Math.max(0, x.pocet) * naAkcii, 0);
     const { volne, zamceno } = await fondVolne(moje.aliance_id, al);
     if (celkem > volne) {
@@ -3030,8 +3191,14 @@ router.post('/trade/aliance/fond/navrh/:id/provest', hrac, api(async (req, res) 
       await tx.gameAliance.update({ where: { id: moje.aliance_id },
         data: { pokladna: { decrement: celkem } } });
       for (const x of drzitele) {
+        const castka = Math.max(0, x.pocet) * naAkcii;
+        if (x.fond_id != null) {
+          await tx.gameAliance.update({ where: { id: x.fond_id },
+            data: { pokladna: { increment: castka } } });
+          continue;
+        }
         await tx.gameDelivery.create({ data: {
-          player_id: x.player_id, kind: 'cash', amount: Math.max(0, x.pocet) * naAkcii,
+          player_id: x.player_id, kind: 'cash', amount: castka,
           popis: 'Dividenda z akcií fondu ' + ((al && al.nazev) || ''),
           text_kod: 'dor.akcie_dividenda',
           text_data: { p1: (al && al.nazev) || '', p2: x.pocet, p3: naAkcii } } });
@@ -3039,6 +3206,9 @@ router.post('/trade/aliance/fond/navrh/:id/provest', hrac, api(async (req, res) 
       await tx.gameFondNavrh.update({ where: { id: n.id }, data: { stav: 'proveden' } });
     });
     vzorekFondu(moje.aliance_id);
+    // Fondům, kterým dividenda přistála do pokladny, se taky hnula hodnota —
+    // bez vzorku by jim křivka ten skok zamlčela.
+    drzitele.forEach((x) => { if (x.fond_id != null) vzorekFondu(x.fond_id); });
     console.log('[game] fond #' + moje.aliance_id + ': dividenda ' + naAkcii
       + ' na akcii, celkem ' + celkem);
     return res.json({ ok: true, vyplaceno: celkem, na_akcii: naAkcii });
@@ -3394,7 +3564,6 @@ router.post('/trade/prevzeti/:id/prodat', hrac, api(async (req, res) => {
 // prodává ze svých nevydaných kusů a vykupuje zpátky z pokladny.
 const AKCIE = require('../services/game/akcie');
 const CENA = require('../services/game/akcie-cena');
-const DIV = require('../services/game/akcie-dividenda');
 const DIVC = require('../services/game/fond-dividenda');
 
 // Složený klíč se v Prisma klientovi NEJMENUJE podle @@unique(map: ...) —
@@ -3575,10 +3744,17 @@ router.get('/trade/akcie/:id/kniha', hrac, api(async (req, res) => {
   const radky = await prisma.gameAkcie.findMany({
     where: { aliance_id: alianceId, pocet: { gt: 0 } },
     orderBy: { pocet: 'desc' }, take: 200,
-    select: { player_id: true, pocet: true } });
-  const lide = radky.length ? await prisma.gamePlayer.findMany({
-    where: { id: { in: radky.map((r) => r.player_id) } },
+    select: { player_id: true, fond_id: true, pocet: true } });
+  // Mezi akcionáři může sedět jiný fond. Bez tohohle filtru by se do dotazu
+  // na hráče dostalo null a Prisma by na tom spadla.
+  const hraciId = radky.map((r) => r.player_id).filter((x) => x != null);
+  const lide = hraciId.length ? await prisma.gamePlayer.findMany({
+    where: { id: { in: hraciId } },
     select: { id: true, nick: true, company: true } }) : [];
+  const fondyId = radky.map((r) => r.fond_id).filter((x) => x != null);
+  const fondy = fondyId.length ? await prisma.gameAliance.findMany({
+    where: { id: { in: fondyId } }, select: { id: true, nazev: true } }) : [];
+  const fondJmeno = new Map(fondy.map((f) => [f.id, f.nazev]));
   const jm = new Map(lide.map((h) => [h.id, h.company || h.nick]));
   const celkem = Math.max(0, al.akcie_celkem || 0);
   const vydano = Math.max(0, al.akcie_vydano || 0);
@@ -3592,8 +3768,13 @@ router.get('/trade/akcie/:id/kniha', hrac, api(async (req, res) => {
     // Pročentu počítá services/game/akcie — dvě různá procenta, která se
     // snadno pletou, patří k ostatnímu počítání akcií, ne do routy.
     akcionari: AKCIE.kniha(radky, vydano, podil, cena).map((x) => Object.assign(x, {
-      kdo: jm.get(x.player_id) || ('#' + x.player_id),
-      ja: x.player_id === req.player.id })),
+      kdo: x.fond_id != null
+        ? (fondJmeno.get(x.fond_id) || ('#' + x.fond_id))
+        : (jm.get(x.player_id) || ('#' + x.player_id)),
+      // Že je akcionářem fond, musí být v knize vidět: je to jiný druh
+      // majitele než hráč a hlasuje o něm někdo jiný.
+      fond: x.fond_id != null,
+      ja: x.player_id != null && x.player_id === req.player.id })),
   } });
 }));
 

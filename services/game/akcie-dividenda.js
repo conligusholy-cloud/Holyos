@@ -38,13 +38,27 @@ function stav(al, pocet, od) {
   };
 }
 
-// Doúčtuje hráči dividendu ze všech akcií, které drží. Vrací, kolik se
+// Doúčtuje držiteli dividendu ze všech akcií, které drží. Vrací, kolik se
 // připsalo — ať je v logu vidět, že to vůbec běží.
+//
+// Držitelem je hráč NEBO jiný fond. Liší se jen tím, kam peníze přistanou:
+// hráči doručenkou (hotovost si vede jeho prohlížeč), fondu rovnou do
+// pokladny — fond žádnou doručenku nevyzvedává. Zbytek, včetně toho, že se
+// bez volných peněz nevyplácí a čas propadá, platí pro oba stejně.
 async function dorovnej(playerId) {
-  const id = parseInt(playerId, 10);
+  return dorovnejDrzitele({ player_id: parseInt(playerId, 10) });
+}
+// Totéž pro fond, který drží akcie jiného fondu.
+async function dorovnejFond(fondId) {
+  return dorovnejDrzitele({ fond_id: parseInt(fondId, 10) });
+}
+async function dorovnejDrzitele(kdo) {
+  const id = kdo.player_id != null ? kdo.player_id : kdo.fond_id;
+  const proFond = kdo.fond_id != null;
   if (!Number.isFinite(id)) return 0;
   const radky = await prisma.gameAkcie.findMany({
-    where: { player_id: id, pocet: { gt: 0 } } }).catch(() => []);
+    where: Object.assign({ pocet: { gt: 0 } },
+      proFond ? { fond_id: id } : { player_id: id }) }).catch(() => []);
   if (!radky.length) return 0;
   let celkem = 0;
   for (const r of radky) {
@@ -78,17 +92,27 @@ async function dorovnej(playerId) {
           where: { id: al.id, pokladna: { gte: plat } },
           data: { pokladna: { decrement: plat } } });
         if (!ubylo.count) throw new Error('fond nemá');
-        await tx.gameDelivery.create({ data: { player_id: id, kind: 'cash',
-          amount: plat,
-          popis: 'Dividenda z akcií fondu ' + al.nazev,
-          text_kod: 'dor.akcie_dividenda_sazba',
-          text_data: { p1: al.nazev, p2: plat } } });
+        if (proFond) {
+          // Fondu se připisuje rovnou do pokladny. Doručenky jsou vedené na
+          // hráče a fond si žádnou nevyzvedne — peníze by se ztratily cestou.
+          await tx.gameAliance.update({ where: { id },
+            data: { pokladna: { increment: plat } } });
+        } else {
+          await tx.gameDelivery.create({ data: { player_id: id, kind: 'cash',
+            amount: plat,
+            popis: 'Dividenda z akcií fondu ' + al.nazev,
+            text_kod: 'dor.akcie_dividenda_sazba',
+            text_data: { p1: al.nazev, p2: plat } } });
+        }
       });
       celkem += plat;
     } catch (e) { /* souběh: zkusí se při příštím pohledu */ }
   }
-  if (celkem) console.log('[game] dividenda z akcií: hráč #' + id + ' dostal ' + celkem);
+  if (celkem) {
+    console.log('[game] dividenda z akcií: ' + (proFond ? 'fond #' : 'hráč #')
+      + id + ' dostal ' + celkem);
+  }
   return celkem;
 }
 
-module.exports = { dorovnej, stav };
+module.exports = { dorovnej, dorovnejFond, stav };

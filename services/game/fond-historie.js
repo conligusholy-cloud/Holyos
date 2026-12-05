@@ -23,7 +23,7 @@ const BODU_MAX = 300;           // kolik bodů se posílá do hry
 // jmění firmy krát podíl — aby graf a žebříček nikdy neukazovaly dvě různá
 // čísla o témže fondu.
 async function hodnoty() {
-  const [aliance, clenove, drzene, majetek, hraci] = await Promise.all([
+  const [aliance, clenove, drzene, majetek, hraci, akcieFondu] = await Promise.all([
     prisma.gameAliance.findMany({ select: { id: true, nazev: true, pokladna: true } }),
     prisma.gameAlianceClen.groupBy({ by: ['aliance_id'], _count: { _all: true },
       where: { stav: 'clen' } }).catch(() => []),
@@ -32,6 +32,12 @@ async function hodnoty() {
     JMENI.majetekVsech().catch(() => new Map()),
     prisma.gamePlayer.findMany({ where: { disabled: false },
       select: { id: true, state: true } }),
+    // Akcie, které fond drží v JINÉM fondu. Oceňují se pořizovací cenou —
+    // skutečná hodnota by se zacyklila, kdyby se dva fondy vlastnily
+    // navzájem. Starší databáze sloupec fond_id nemá, proto záchyt.
+    prisma.gameAkcie.findMany({ where: { fond_id: { not: null }, pocet: { gt: 0 } },
+      select: { fond_id: true, aliance_id: true, pocet: true, porizovaci: true } })
+      .catch(() => []),
   ]);
   if (!aliance.length) return [];
   const jmeniFirmy = new Map();
@@ -41,7 +47,7 @@ async function hodnoty() {
   });
   const clenu = new Map();
   clenove.forEach((c) => clenu.set(c.aliance_id, c._count._all));
-  return FOND.zebricek(aliance, clenu, drzene, jmeniFirmy, true);
+  return FOND.zebricek(aliance, clenu, drzene, jmeniFirmy, true, akcieFondu);
 }
 
 // Kolik který držený podíl fondu nese měsíčně, k téhle chvíli. Počítá se

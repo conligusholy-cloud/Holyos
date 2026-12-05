@@ -182,7 +182,9 @@ function kniha(radky, vydano, podilAkcionaru, cena) {
   const c = penize(cena);
   return (radky || []).filter((r) => r && kusy(r.pocet) > 0).map((r) => {
     const n = kusy(r.pocet);
-    return { player_id: r.player_id, kusy: n,
+    // Držitelem může být hráč nebo jiný fond — kniha nese obojí a kdo je kdo
+    // rozhodne ten, kdo ji vypisuje.
+    return { player_id: r.player_id, fond_id: r.fond_id == null ? null : r.fond_id, kusy: n,
       podil_akcii: v > 0 ? n / v : 0,
       podil_fondu: v > 0 ? f * (n / v) : 0,
       hodnota: castkaZa(c, n) };

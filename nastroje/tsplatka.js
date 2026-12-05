@@ -34,6 +34,7 @@ const hra = fs.readFileSync(path.join(KOREN, 'public/compounder/game/game.js'), 
 const trade = fs.readFileSync(path.join(KOREN, 'routes/game-trade.routes.js'), 'utf8');
 const KAT = JSON.parse(fs.readFileSync(path.join(KOREN, 'services/game/texty/cs.json'), 'utf8'));
 const DLUH = require('../services/game/dluh-mista');
+const TEXTY = require('../services/game/texty');
 const routa = trade.slice(trade.indexOf("router.post('/trade/pujcka/:id/splatit'"),
   trade.indexOf("router.post('/trade/pujcka/:id/splatit'") + 4000);
 
@@ -132,7 +133,60 @@ const pujcka = (castka, urok, mesicu, splaceno) => ({
     /tx\('pujcka\.konec'\)/.test(okno));
   ok('bez hotovosti okno nic nenabízí', /pujcka\.nemas_nic/.test(okno));
 
+  // ── Co vidí která strana ──────────────────────────────────────────────────
+  // Tohle je to, oč celý ten zmatek byl: splatit může jen dlužník. Věřitel
+  // tlačítko nedostane a dostat nemá — cizí dluh za dlužníka nesplatí. Co
+  // ale dostat MÁ, je nabídka vyrovnání: dosud neměl jak hnout vůbec ničím.
+  const vm2 = require('vm');
+  const kartaCtx = { Math, String, Number, Object, Date,
+    tx: (klic, udaje) => TEXTY.t(klic, udaje, 'cs'), esc: (x) => String(x == null ? '' : x),
+    kcFull: (x) => String(Math.round(Number(x) || 0)), procenta: (x) => String(x),
+    procentaPodilu: (x) => String(x), zaKolik: () => '',
+    bezici: (x) => x.stav !== 'splaceno' && x.stav !== 'propadlo' && x.stav !== 'odkoupeno' };
+  vm2.createContext(kartaCtx);
+  vm2.runInContext(telo(hra, 'financeHtml'), kartaCtx);
+  const pujckaKarta = (moje) => {
+    kartaCtx.FINANCE = { pujcky: [{ id: 7, moje, kdo: 'Soused', kdo_id: 2, castka: 70000000,
+      urok: 0.1, mesicu: 12, splaceno: 3, splatka: 6154113, zmeskano: 0, stav: 'bezi',
+      doplatek: 53200000, zaplaceno: 1, celkem: 2, zastava: null, zastava_podil: null,
+      dalsi: new Date().toISOString() }], podily: [] };
+    return kartaCtx.financeHtml();
+  };
+  const uDluznika = pujckaKarta('dluzim');
+  const uVeritele = pujckaKarta('pujcil');
+  ok('dlužník dostane tlačítko na splacení', /data-splatit="7"/.test(uDluznika));
+  ok('věřitel ne', !/data-splatit/.test(uVeritele),
+    '— cizí dluh za dlužníka nesplatí');
+  ok('zato dostane nabídku vyrovnání', /data-vyrovnani="7"/.test(uVeritele));
+  ok('a dlužníkovi se ta nenabízí', !/data-vyrovnani/.test(uDluznika),
+    '— ten si o doplacení řekne sám');
+
+  // ── Vyrovnání na serveru ──────────────────────────────────────────────────
+  const vyr = trade.slice(trade.indexOf("} else if (predmet === 'vyrovnani')"),
+    trade.indexOf("} else if (predmet === 'vstup')"));
+  ok('nabídku vyrovnání zakládá věřitel',
+    /pujcka\.lender_id !== req\.player\.id \|\| pujcka\.borrower_id !== druhy\.id/.test(vyr));
+  ok('a jen jako prodej, aby platil dlužník', /smer !== 'prodam'/.test(vyr),
+    '— u nákupu by platil ten, kdo nabízí');
+  ok('víc než doplatek si věřitel říct nejde',
+    /if \(cena > plny\)/.test(vyr),
+    '— sleva ano, přirážka ne');
+  ok('a jen u běžící půjčky', /pujcka\.stav !== 'bezi'/.test(vyr));
+  const vyrProv = trade.slice(trade.indexOf("if (t.predmet === 'vyrovnani') {"),
+    trade.indexOf('// 3b2. kapitálový vstup'));
+  ok('při provedení se půjčka zavře',
+    /stav: 'splaceno', splaceno: pujcka\.mesicu, zmeskano: 0/.test(vyrProv));
+  ok('a ověří se znovu, komu patří',
+    /pujcka\.lender_id !== prodavajici\.id \|\| pujcka\.borrower_id !== kupujici\.id/.test(vyrProv),
+    '— od vystavení nabídky mohla být doplacena nebo propadnout');
+  ok('obě strany se to dozvědí',
+    /dor\.vyrovnani_tvoje/.test(vyrProv) && /dor\.vyrovnani_prislo/.test(vyrProv));
+  ok('nabídka se jmenuje vyrovnáním, ne kartou',
+    /predmet\.vyrovnani/.test(trade) && /veta\.popis_vyrovnani/.test(hra));
+
   ['server.splatka_je_mala', 'dor.mimoradna_splatka_jsi', 'dor.mimoradna_splatka_prisla',
+    'predmet.vyrovnani', 'server.vyrovnani_nabizi_veritel', 'dor.vyrovnani_tvoje',
+    'pujcka.nabidnout_vyrovnani', 'veta.popis_vyrovnani',
     'pujcka.doplatit_nadpis', 'pujcka.kolik_poslu', 'pujcka.splatka_pak', 'pujcka.konec',
     'pujcka.nemas_nic', 'veta.pujcka_castecne_hotovo', 'veta.pujcka_splatit_tlacitko']
     .forEach((k) => ok('katalog má ' + k, !!KAT[k]));

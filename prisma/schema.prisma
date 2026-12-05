@@ -8512,7 +8512,11 @@ model GameFondDrzba {
 model GameAkcie {
   id          Int      @id @default(autoincrement())
   aliance_id  Int
-  player_id   Int
+  // Držitel je hráč NEBO jiný fond, nikdy obojí a nikdy žádný — hlídá to
+  // CHECK v databázi. Právě na tomhle stál bug s fondovými podíly: kde se
+  // s druhou možností nepočítá, tam se buď nevyplácí, nebo to spadne.
+  player_id   Int?
+  fond_id     Int?
   pocet       Int      @default(0)
   // Za kolik to dohromady koupil; slouží jen k tomu, aby hráč viděl, jestli
   // na akciích vydělal. Na nic se podle toho nerozhoduje.
@@ -8524,7 +8528,9 @@ model GameAkcie {
   updated_at  DateTime @default(now()) @updatedAt
 
   @@unique([aliance_id, player_id], map: "game_akcie_fond_hrac")
+  @@unique([aliance_id, fond_id], map: "game_akcie_fond_fond")
   @@index([player_id])
+  @@index([fond_id], map: "game_akcie_fond_id")
   @@map("game_akcie")
 }
 
@@ -8534,7 +8540,11 @@ model GameAkcie {
 model GameAkcieObchod {
   id             Int      @id @default(autoincrement())
   aliance_id     Int
-  kupujici_id    Int
+  // Kupujícím může být hráč, nebo jiný fond — pak je kupujici_id prázdné
+  // a kdo kupoval, nese kupujici_fond_id. Prázdný PRODÁVAJÍCÍ znamená úpis:
+  // akcie tehdy vznikly a peníze šly do pokladny.
+  kupujici_id    Int?
+  kupujici_fond_id Int?
   prodavajici_id Int?
   pocet          Int
   cena           Int

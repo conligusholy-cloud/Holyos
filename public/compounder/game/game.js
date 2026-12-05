@@ -9942,6 +9942,19 @@ function fondInfoSheet(id) {
               + (d.vetsina ? ' \u00b7 ' + esc(tx('fond.vetsina')) : '') + '</span></div>';
           }).join('')
         : '<p class="fine">' + esc(tx('fond.nic_nedrzi')) + '</p>')
+      // Co fond drží v jiných fondech. Vede se to pořizovací cenou, takže se
+      // tu píše ta — skutečná hodnota toho druhého fondu se do hodnoty
+      // tohohle schválně nepočítá, jinak by se dva fondy vlastnící se
+      // navzájem počítaly donekonečna.
+      + ((f.akcie_cizi || []).length
+        ? '<h4 style="margin:14px 0 2px">' + esc(tx('fond.akcie_v_cizich')) + '</h4>'
+          + f.akcie_cizi.map(function (a) {
+              return '<div class="row"><span>' + esc(a.nazev) + '</span>'
+                + '<span class="muted small">' + tx('veta.fond_akcie_v_cizim',
+                    { p1: esc(tx('akcie.drzi_fond')), p2: a.pocet, p3: a.porizovaci })
+                + '</span></div>';
+            }).join('')
+        : '')
       + '<h4 style="margin:14px 0 2px">' + esc(tx('fond.clenove')) + '</h4>'
       + (f.clenove || []).map(function (c) {
           return '<div class="row"><span>' + esc(c.nazev)
@@ -11675,6 +11688,10 @@ function fondNavrhPopis(n) {
   if (n.druh === 'zadost') {
     return tx('veta.fond_zadost_popis', { p1: esc(d.hrac_nick || '') });
   }
+  if (n.druh === 'akcie_nakup') {
+    return tx('veta.fond_akcie_nakup_popis', { p1: Math.round(d.pocet || 0),
+      p2: esc(d.cil_nazev || ''), p3: d.castka || 0 });
+  }
   if (n.druh === 'odkup_zpet') {
     var naZ = d.protinavrh || d;
     return tx('veta.fond_odkup_zpet_popis', { p1: esc(d.firma_nick || ''),
@@ -12000,7 +12017,8 @@ function fondVnitrek() {
         vyplatit: 'fond.vyplatit_provest',
         akcie: 'fond.akcie_vydat', akcie_dividenda: 'fond.akcie_vyplatit',
         akcie_sazba: 'fond.akcie_sazba_provest', clen_sazba: 'fond.clen_sazba_provest',
-        odkup_podilu: 'fond.odkup_podilu_provest', zadost: 'fond.zadost_provest' };
+        odkup_podilu: 'fond.odkup_podilu_provest', zadost: 'fond.zadost_provest',
+        akcie_nakup: 'fond.akcie_nakup_provest' };
       var popisek = popisky[n.druh] || 'fond.vyplatit_provest';
       // Kolik na vyhlášení chybí, patří na kartu, ne až do hlášky po kliknutí.
       // Podílník se jinak dívá na pokladnu plnou peněz, zmáčkne tlačítko a
@@ -12094,7 +12112,42 @@ function fondPrevestSheet() {
     }).catch(function () { $('fo-ok').disabled = false; toast(esc(tx('hra.server_neodpovida')), 'err'); });
   };
 }
+// Které cizí fondy se dají koupit: ty, co vydaly akcie, mají co prodat a
+// nejsou to my sami. Svůj fond v seznamu být nesmí — co fond nevydal, drží
+// dál sám a kupovat to od sebe nedává smysl.
+function fondNakupCile() {
+  var muj = (FOND && FOND.fond && FOND.fond.aliance_id) || 0;
+  return (AKCIE_SEZNAM || []).filter(function (f) {
+    return f && f.id !== muj && (f.volne || 0) > 0 && (f.cena || 0) > 0;
+  });
+}
+function fondNakupCena(id) {
+  var f = fondNakupCile().filter(function (x) { return x.id === id; })[0];
+  return f ? Math.round(f.cena || 0) : 0;
+}
+function fondNakupAkciiHtml() {
+  var l = fondNakupCile();
+  if (!l.length) return '';
+  return '<h4 style="margin-top:14px">' + esc(tx('fond.akcie_nakup')) + '</h4>'
+    + '<p class="muted small" style="margin:0 0 6px">' + esc(tx('fond.akcie_nakup_popis')) + '</p>'
+    + '<label class="fld"><span>' + esc(tx('fond.akcie_nakup_cil')) + '</span>'
+    + '<select id="fo-kfond" class="inp">'
+    + l.map(function (f) {
+        return '<option value="' + f.id + '">' + esc(f.nazev) + ' \u00b7 '
+          + kcFull(Math.round(f.cena || 0)) + '</option>';
+      }).join('') + '</select></label>'
+    + '<label class="fld"><span>' + esc(tx('fond.akcie_nakup_pocet')) + '</span>'
+    + '<input id="fo-kpocet" class="inp" type="number" min="1" step="1" value="1"></label>'
+    + '<p class="fine" id="fo-knakupodhad"></p>'
+    + '<button class="btn sec" id="fo-akcienakup" style="width:100%">'
+    + esc(tx('fond.dat_hlasovat')) + '</button>'
+    + fondPrahRadek('akcie_nakup');
+}
 function fondNavrhSheet() {
+  // Seznam fondů s akciemi je potřeba na nákup kusu cizího fondu. Když ještě
+  // nedorazil, okno se po načtení otevře znovu — jinak by v něm ta možnost
+  // chyběla pokaždé, když hráč nebyl předtím na Burze.
+  if (AKCIE_SEZNAM == null) return loadAkcieSeznam(fondNavrhSheet);
   // Navrhnout jde vstup do kterékoli firmy ve hře. Nahoře jsou ty, kde hráč
   // sám drží podíl — tam ví, do čeho jde — a pod nimi ostatní, ať se dá
   // navrhnout i vstup ke konkurentovi, kterého hráč zná jen z mapy.
@@ -12178,6 +12231,9 @@ function fondNavrhSheet() {
       + '<p class="fine" id="fo-aodhad">\u2014</p>'
       + '<button class="btn sec" id="fo-akcie" style="width:100%">' + esc(tx('fond.dat_hlasovat')) + '</button>'
       + fondPrahRadek('akcie')
+      // Fond kupující kus jiného fondu. Nabízí se jen tehdy, když je co
+      // koupit — prázdný výběr by jen mátl.
+      + fondNakupAkciiHtml()
       + '<h4 style="margin-top:14px">' + esc(tx('fond.navrh_akcie_dividenda')) + '</h4>'
       + '<label class="fld"><span>' + esc(tx('akcie.na_akcii')) + '</span>'
       + '<input id="fo-adiv" class="inp" type="number" min="1" step="100" value="0"></label>'
@@ -12230,6 +12286,23 @@ function fondNavrhSheet() {
     $('fo-akcie').onclick = function () {
       posli({ druh: 'akcie', pocet: Number($('fo-apocet').value) || 0,
         cena: Number($('fo-acena').value) || 0 }, $('fo-akcie'));
+    };
+    // Kolik to bude stát, se počítá z ceny TOHO DRUHÉHO fondu — tu si
+    // odhlasoval on, kupující s ní nehne.
+    var odhadNakupu = function () {
+      var pole = $('fo-knakupodhad');
+      if (!pole) return;
+      var kolik = Number(($('fo-kpocet') || {}).value) || 0;
+      var c = fondNakupCena(Number(($('fo-kfond') || {}).value) || 0);
+      pole.textContent = (kolik > 0 && c > 0)
+        ? tx('veta.fond_nakup_odhad', { p1: kolik * c, p2: c }) : '';
+    };
+    if ($('fo-kpocet')) $('fo-kpocet').oninput = odhadNakupu;
+    if ($('fo-kfond')) $('fo-kfond').onchange = odhadNakupu;
+    odhadNakupu();
+    if ($('fo-akcienakup')) $('fo-akcienakup').onclick = function () {
+      posli({ druh: 'akcie_nakup', cil_id: Number($('fo-kfond').value) || 0,
+        pocet: Number($('fo-kpocet').value) || 0 }, $('fo-akcienakup'));
     };
     // Kolik to bude fond stát za herní měsíc. Člen hlasuje o procentu, ale
     // z pokladny odcházejí koruny — ať je vidí dřív, než zvedne ruku.
@@ -13113,6 +13186,10 @@ function predmetPopis(t) {
   if (t.predmet === 'odklad') {
     var dd = t.data || {};
     return tx('veta.popis_odklad', { p1: (dd.odklad_mesicu || 1) });
+  }
+  if (t.predmet === 'vyrovnani') {
+    var dy = t.data || {};
+    return tx('veta.popis_vyrovnani', { p1: (dy.zbyva_splatek || 0) });
   }
   // Karta je poslední známý předmět, ne odkladiště pro všechno ostatní.
   // Dokud tu tahle větev byla jako „co zbyde", každý nový druh obchodu se
@@ -14360,6 +14437,41 @@ function krizeHtml() {
 // Odklad splátky. Dlužník si o něj řekne sám a může za něj nabídnout
 // poplatek — věřitel na tom bývá líp než na propadlé zástavě, protože
 // z rozprodané firmy dostane zlomek toho, co by mu přinesla splacená půjčka.
+// Věřitel nabízí dlužníkovi, ať to doplatí naráz. Sleva je tu to podstatné:
+// bez ní nemá dlužník důvod kývnout, protože splácet dál ho nic nestojí navíc.
+function vyrovnaniSheet(p) {
+  var plny = Math.max(0, Math.round(p.doplatek || 0));
+  var prepocet = function () {
+    var pole = $('vy-sleva');
+    if (!pole) return;
+    var c = Math.max(0, Math.min(plny, Math.round(Number($('vy-cena').value) || 0)));
+    pole.textContent = kcFull(plny - c);
+  };
+  sheet('<h3>' + esc(tx('pujcka.vyrovnani_nadpis')) + '</h3>'
+    + '<p class="muted small">' + tx('pujcka.vyrovnani_popis', { p1: esc(p.kdo) }) + '</p>'
+    + '<div class="kv"><span>' + esc(tx('pujcka.vyrovnani_doplatek')) + '</span><b>'
+    + kcFull(plny) + '</b></div>'
+    + '<label class="fld"><span>' + esc(tx('pujcka.vyrovnani_kolik')) + '</span>'
+    + '<input id="vy-cena" class="inp" type="number" inputmode="numeric" min="1" max="'
+    + plny + '" step="1000" value="' + plny + '"></label>'
+    + '<div class="kv"><span>' + esc(tx('pujcka.vyrovnani_sleva')) + '</span><b id="vy-sleva"></b></div>'
+    + '<label class="fld"><span>' + esc(tx('hra.vzkaz_nepovinny')) + '</span>'
+    + '<input id="vy-vzkaz" class="inp" type="text" maxlength="200"></label>'
+    + '<button class="btn big" id="vy-ok" style="width:100%;margin-top:10px">'
+    + esc(tx('hra.poslat_nabidku')) + '</button>');
+  if ($('vy-cena')) { $('vy-cena').oninput = prepocet; prepocet(); }
+  $('vy-ok').onclick = function () {
+    var c = Math.max(1, Math.min(plny, Math.round(Number($('vy-cena').value) || 0)));
+    $('vy-ok').disabled = true;
+    apiJson('/trade/offer', { to_id: p.kdo_id, predmet: 'vyrovnani', cena: c, smer: 'prodam',
+      loan_id: p.id, vzkaz: ($('vy-vzkaz').value || '').slice(0, 200) })
+      .then(function (r) {
+        if (!r.ok) { $('vy-ok').disabled = false; return toast((r.j && r.j.error) || esc(tx('hra.nepovedlo_se_32')), 'err'); }
+        closeSheet(); FINANCE = null; financeZnovu();
+        toast(tx('veta.pujcka_vyrovnani_odeslano', { p1: esc(p.kdo) }), 'ok');
+      }).catch(function () { $('vy-ok').disabled = false; toast(esc(tx('hra.server_neodpovida')), 'err'); });
+  };
+}
 function odkladSheet(p) {
   sheet('<h3>' + esc(tx('hra.pozadat_o_odklad')) + '</h3>'
     + '<p class="muted small">' + tx('veta.odklad_jak_to_funguje', { p1: esc(p.kdo) }) + '</p>'
@@ -14628,7 +14740,13 @@ function financeHtml() {
           ? '<div class="akce"><button class="btn sm sec" data-odklad="' + p.id
             + '" data-kdo="' + esc(p.kdo_id || '') + '">'
             + esc(tx('hra.pozadat_o_odklad')) + '</button></div>'
-          : '')
+          // Věřitel dosud neměl jak hnout vůbec ničím — jen čekal, jestli
+          // splátky přijdou. Tohle je ta druhá strana téže věci: nabídne
+          // dlužníkovi, ať to doplatí naráz, klidně se slevou.
+          : (p.doplatek > 0
+            ? '<div class="akce"><button class="btn sm sec" data-vyrovnani="' + p.id + '">'
+              + esc(tx('pujcka.nabidnout_vyrovnani')) + '</button></div>'
+            : ''))
       + '</div>';
   });
   (f.podily || []).filter(bezici).forEach(function (e) {
@@ -14673,6 +14791,13 @@ function bindPujcky(kam) {
   });
   [].forEach.call(box.querySelectorAll('[data-splatit]'), function (b) {
     b.onclick = function () { splatitSheet(b.getAttribute('data-splatit'), Number(b.getAttribute('data-castka'))); };
+  });
+  [].forEach.call(box.querySelectorAll('[data-vyrovnani]'), function (b) {
+    b.onclick = function () {
+      var id = Number(b.getAttribute('data-vyrovnani'));
+      var p = ((FINANCE && FINANCE.pujcky) || []).filter(function (x) { return x.id === id; })[0];
+      if (p) vyrovnaniSheet(p);
+    };
   });
   [].forEach.call(box.querySelectorAll('[data-odkup]'), function (b) {
     b.onclick = function () {

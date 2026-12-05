@@ -201,7 +201,11 @@ const PRAHY = { koupit: BEZNE, vyplatit: ZASADNI, zrusit: BEZNE, dividenda: BEZN
   // z něj nic nebere a váha hlasu se počítá z vkladů, takže nový člen s
   // nulovým vkladem nikoho nepřehlasuje. Je to přijetí do party, ne nakládání
   // s penězi.
-  zadost: BEZNE };
+  zadost: BEZNE,
+  // Nákup akcií jiného fondu. Platí se z pokladny a fond si tím pořídí kus
+  // někoho, koho neřídí a jehož hodnotu neovlivní — to není běžný nákup
+  // podílu ve firmě, kde fond rozhoduje. Zásadní práh.
+  akcie_nakup: ZASADNI };
 const prahDruhu = (druh) => (PRAHY[druh] == null ? null : PRAHY[druh]);
 
 // ─── Žebríček fondů ──────────────────────────────────────────────
@@ -215,9 +219,20 @@ const prahDruhu = (druh) => (PRAHY[druh] == null ? null : PRAHY[druh]);
 // `vse` je pro historii: do žebříčku prázdný fond nepatří, ale do grafu ano.
 // Fond, který o všechno přišel, by jinak přestal zapisovat a křivka by skončila
 // posledním nenulovým bodem — jako by se nic nestalo.
-function zebricek(aliance, clenu, drzene, jmeniFirmy, vse) {
+// Akcie CIZÍHO fondu se do hodnoty počítají POŘIZOVACÍ CENOU, ne skutečnou
+// hodnotou toho druhého fondu. Není to lenost: kdyby A vlastnilo kus B a B
+// kus A, počítání by se zacyklilo donekonečna. Pořizovací cena je navíc to
+// jediné, co se o takové držbě dá říct jistě — cena akcie na burze je
+// spekulace, kterou jde jedním obchodem vyhnat, kam si kdo přeje.
+function zebricek(aliance, clenu, drzene, jmeniFirmy, vse, akcieFondu) {
   const dej = (m, k) => (m && typeof m.get === 'function' ? m.get(k) : (m || {})[k]);
   const drzi = new Map();
+  (akcieFondu || []).forEach((a) => {
+    if (!a || a.fond_id == null || !(cislo(a.pocet) > 0)) return;
+    const r = drzi.get(a.fond_id) || { hodnota: 0, firmy: new Set() };
+    r.hodnota += Math.max(0, cislo(a.porizovaci));
+    drzi.set(a.fond_id, r);
+  });
   (drzene || []).forEach((e) => {
     if (!e || e.fond_id == null) return;
     const r = drzi.get(e.fond_id) || { hodnota: 0, firmy: new Set() };

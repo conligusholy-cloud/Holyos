@@ -7,7 +7,7 @@
 const Module = require('module');
 const puvodni = Module.prototype.require;
 
-let ALIANCE = [], EQUITY = [], HRACI = [], HISTORIE = [];
+let ALIANCE = [], EQUITY = [], HRACI = [], HISTORIE = [], AKCIE_FONDU = [];
 let SMAZANO = 0;
 const prazdne = { findMany: async () => [], groupBy: async () => [],
   createMany: async () => ({ count: 0 }), deleteMany: async () => ({ count: 0 }) };
@@ -17,6 +17,9 @@ function db() {
     gameAliance: { findMany: async () => ALIANCE },
     gameAlianceClen: { groupBy: async () => [{ aliance_id: 1, _count: { _all: 2 } }] },
     gameEquity: { findMany: async () => EQUITY },
+    // Akcie, které fond drží v jiném fondu. Do hodnoty se počítají pořizovací
+    // cenou; tenhle test je nezkouší, ale dotaz na ně proběhne vždycky.
+    gameAkcie: { findMany: async () => AKCIE_FONDU },
     gamePlayer: { findMany: async () => HRACI },
     gameSpotClaim: prazdne,
     gameOrder: prazdne,

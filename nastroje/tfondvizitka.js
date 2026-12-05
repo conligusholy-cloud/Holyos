@@ -38,7 +38,10 @@ const zac = trade.indexOf('async (req, res) => {', i);
 const src = odZavorky(trade, zac);
 const ctx = {
   prisma: {
-    gameAliance: { findUnique: async () => ({ id: 3, nazev: 'EX ALTO HOLDING', pokladna: 2500000,
+    gameAliance: {
+      // Jména cizích fondů, ve kterých tenhle drží akcie.
+      findMany: async () => [{ id: 9, nazev: 'MEGA GROUP' }],
+      findUnique: async () => ({ id: 3, nazev: 'EX ALTO HOLDING', pokladna: 2500000,
       akcie_celkem: 1750, akcie_vydano: 748, akcie_podil: 0.428, akcie_cena: 166041,
       akcie_sazba: 0.15, created_at: new Date('2026-11-01') }) },
     gameAlianceClen: { findMany: async (a) => {
@@ -50,6 +53,12 @@ const ctx = {
     count: async (a) => { ctx.obsazenoWhere = a.where; return 2; } },
     gameFondNavrh: {
       findFirst: async (a) => { ctx.zadostWhere = a.where; return null; } },
+    // Akcie, které fond drží v JINÝCH fondech. Vizitka je ukazuje pořizovací
+    // cenou — tou se to i oceňuje.
+    gameAkcie: { findMany: async (a) => {
+      ctx.cizichWhere = a.where;
+      return [{ aliance_id: 9, pocet: 4, porizovaci: 800000 }];
+    } },
     gameEquity: { findMany: async (a) => {
       ctx.equityWhere = a.where;
       // Cena v datech je schválně: vizitka ji nesmí poslat ven, i když ji

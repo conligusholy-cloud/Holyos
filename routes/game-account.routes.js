@@ -2205,7 +2205,8 @@ function dropZeb() { _zeb = { okno: -1, data: null }; }
 async function zebricky() {
   const okno = Math.floor(Date.now() / ZEB_OKNO);
   if (_zeb.okno === okno && _zeb.data) return _zeb.data;
-  const [mista, hraci, zemeMap, majetek, aliance, clenove, equityVse, vkladyFondu] = await Promise.all([
+  const [mista, hraci, zemeMap, majetek, aliance, clenove, equityVse, vkladyFondu,
+    akcieFondu] = await Promise.all([
     // Počítají se postavené prádlomaty, ne zabraná místa — prázdný pozemek
     // do žebříčku nepatří.
     prisma.gameSpotClaim.groupBy({ by: ['player_id', 'nick'], _count: { _all: true },
@@ -2234,6 +2235,12 @@ async function zebricky() {
       select: { investor_id: true, fond_id: true, firma_id: true, podil: true, cena: true } })
       .catch(() => []),
     prisma.gameFondVklad.findMany({ select: { aliance_id: true, clen_id: true, castka: true } })
+      .catch(() => []),
+    // Akcie, které fond drží v JINÉM fondu. Do hodnoty se počítají pořizovací
+    // cenou — skutečná hodnota by se zacyklila, kdyby se dva fondy vlastnily
+    // navzájem. Starší databáze sloupec fond_id nemá, proto záchyt.
+    prisma.gameAkcie.findMany({ where: { fond_id: { not: null }, pocet: { gt: 0 } },
+      select: { fond_id: true, aliance_id: true, pocet: true, porizovaci: true } })
       .catch(() => []),
   ]);
   // HODNOTA FIRMY = serverový majetek plus hotovost mínus dluh. Je to provozní
@@ -2342,7 +2349,7 @@ async function zebricky() {
   hvezdy.sort((a, b) => b.hodnota - a.hodnota);
   const clenuVFondu = new Map();
   clenove.forEach((c) => clenuVFondu.set(c.aliance_id, c._count._all));
-  const fondy = FOND.zebricek(aliance, clenuVFondu, drzeneFondy, jmeniFirmy);
+  const fondy = FOND.zebricek(aliance, clenuVFondu, drzeneFondy, jmeniFirmy, false, akcieFondu);
 
   _zeb = { okno, data: { pradlomaty: poMistech, zisk, pozvanky, jmeni, hvezdy, fondy, seSiti,
     // Ke kterému okamžiku žebříček platí. Posílá se do hry, ať je rozdíl mezi
