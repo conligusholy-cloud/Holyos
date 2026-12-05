@@ -114,14 +114,40 @@ const occ = hra.split('occupied');
 ok('o zabraném místě se hra dozví ze samotného odmítnutí',
   hra.indexOf('r.j.occupied') > 0);
 ok('a seznam míst se po tom hned překreslí',
-  /occupied\) \{ CLAIMS\[spotId\] = r\.j\.occupied; mistaPrekresli\(\); \}/.test(hra)
-    && /occupied\) \{ CLAIMS\[sp\.id\] = r\.j\.occupied; mistaPrekresli\(\); \}/.test(hra),
+  /occupied\) \{ zapisZabor\(spotId, r\.j\.occupied\); mistaPrekresli\(\); \}/.test(hra)
+    && /occupied\) \{ zapisZabor\(sp\.id, r\.j\.occupied\); mistaPrekresli\(\); \}/.test(hra),
   '— míst s occupied: ' + (occ.length - 1));
+// A ten zápis musí přežít velký dotaz na mapu: ten je zkrácený na dva tisíce
+// záborů, takže by místo po pětačtyřiceti vteřinách zase vypadalo volně.
+ok('a přežije i velký dotaz na mapu',
+  /function zapisZabor\(spotId, c\) \{[\s\S]{0,160}CLAIMS_NAVIC\[spotId\] = c;/.test(hra)
+    && /Object\.keys\(CLAIMS_NAVIC\)\.forEach\(function \(k\) \{ CLAIMS\[k\] = CLAIMS_NAVIC\[k\]; \}\);/.test(hra));
 ok('překreslí se jen otevřený seznam, ne cokoli jiného',
   /function mistaPrekresli\(\) \{[\s\S]{0,200}net-mista[\s\S]{0,120}paintMista\(\);/.test(hra));
 // Zábor pozemku bez stroje jde tou samou cestou a lhal stejně.
 ok('totéž platí pro zábor pozemku bez stroje',
   /!r\.j\.occupied\.mine[\s\S]{0,200}mistaPrekresli\(\);/.test(hra));
+
+// ─── Odkud se bere, kdo kde stojí ────────────────────────────────────────────
+// Tohle byla ta pravá příčina. Velký dotaz na mapu vrací nejvýš dva tisíce
+// záborů seřazených od naposledy změněného; jakmile jich je ve hře víc, ty
+// starší se do odpovědi nevejdou. Co klient nevidí, pokládá za volné — a čím
+// déle místo někdo držel, tím spíš vypadalo prázdné.
+ok('seznam se ptá adresně na místa, která hráč zná',
+  /apiJson\('\/spots\/stav', \{ ids: ids \}\)/.test(hra)
+    && /var ids = vsechnaMista\(\)\.map\(/.test(hra));
+ok('a co se nevrátilo, přestane být cizí zábor',
+  /if \(CLAIMS\[id\] && !CLAIMS\[id\]\.mine\) delete CLAIMS\[id\];/.test(hra));
+// Vlastní místo se nemaže: server může odpovědět neúplně a smazat si vlastní
+// zábor kvůli výpadku je horší než ho tam nechat.
+ok('vlastní zábor se kvůli výpadku nemaže',
+  !/delete CLAIMS\[id\];\s*\n\s*delete CLAIMS_NAVIC\[id\];/.test(hra)
+    && /if \(CLAIMS_NAVIC\[id\] && !CLAIMS_NAVIC\[id\]\.mine\) delete CLAIMS_NAVIC\[id\];/.test(hra));
+const ucty = fs.readFileSync(path.join(KOREN, 'routes/game-account.routes.js'), 'utf8');
+ok('server takovou cestu má', /router\.post\('\/spots\/stav'/.test(ucty));
+ok('a odpovídá přesně na to, na co se ptáme',
+  /where: \{ spot_id: \{ in: ids \} \}/.test(ucty) && !/take: 2000[\s\S]{0,200}spot_id: \{ in: ids \}/.test(ucty));
+ok('dotaz má rozumný strop', /\.slice\(0, 1200\)/.test(ucty));
 
 console.log(chyb ? '\n' + chyb + ' nesedí' : '\nSedí.');
 process.exit(chyb ? 1 : 0);

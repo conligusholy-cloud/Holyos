@@ -2612,6 +2612,32 @@ router.get('/account/podily', requirePlayer, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// POST /spots/stav { ids: [...] } → kdo drží právě tahle místa
+//
+// Seznam míst v záložce Síť vedl hráče na místa, která už dávno nebyla
+// volná. Důvod nebyl v čerstvosti dat: GET /spots posílá nejvýš dva tisíce
+// záborů seřazených od posledně změněného, a jakmile jich ve hře bylo víc,
+// ty starší se do odpovědi prostě nevešly. Klient o nich nevěděl, a co
+// nevidí, pokládá za volné — čím déle místo někdo držel, tím spíš vypadalo
+// prázdné.
+//
+// Tahle cesta se ptá na konkrétní místa, která hráč zná. Je jich řádově
+// stovky, ne tisíce, a odpověď je úplná: co se nevrátí, opravdu nikdo
+// nedrží.
+router.post('/spots/stav', async (req, res, next) => {
+  try {
+    const p = await currentPlayer(req);
+    const ids = (Array.isArray((req.body || {}).ids) ? (req.body || {}).ids : [])
+      .map((x) => String(x || '').slice(0, 120)).filter(Boolean).slice(0, 1200);
+    if (!ids.length) return res.json({ ok: true, spots: [], dotaz: 0 });
+    await dobehleVypovedi();
+    const rows = await prisma.gameSpotClaim.findMany({ where: { spot_id: { in: ids } } });
+    const firmy = await firmyMapa();
+    res.json({ ok: true, dotaz: ids.length,
+      spots: rows.map((c) => claimPub(c, p ? p.id : 0, firmy)) });
+  } catch (e) { next(e); }
+});
+
 // GET /spots/mine → vlastní místa (klient podle nich pozná, o které přišel)
 router.get('/spots/mine', requirePlayer, async (req, res, next) => {
   try {

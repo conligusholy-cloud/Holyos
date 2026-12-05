@@ -5754,7 +5754,7 @@ function installSheet(sp, areaId, modelKey, drz, pad) {
         // překreslit mapu nestačilo: v seznamu míst to dál viselo mezi
         // volnými, hráč to zkusil znovu a dostal tutéž hlášku. Místo, o
         // kterém právě víme, že volné není, z volných zmizí hned.
-        if (r.j.occupied) { CLAIMS[spotId] = r.j.occupied; mistaPrekresli(); }
+        if (r.j.occupied) { zapisZabor(spotId, r.j.occupied); mistaPrekresli(); }
         drawMap(); closeSheet();
         return toast(r.j.error || esc(tx('mapa.misto_je_obsazene')), 'err');
       }
@@ -6006,7 +6006,7 @@ function obnovZaborPozemku(sp, areaId, then) {
     name: sp.name, lat: sp.lat, lon: sp.lon, pozemek: true, score: sp.score }).then(function (r) {
     if (r.ok) CLAIMS[sp.id] = r.j.spot;
     else if (r.j && r.j.occupied) {
-      CLAIMS[sp.id] = r.j.occupied;
+      zapisZabor(sp.id, r.j.occupied);
       if (!r.j.occupied.mine) {
         S.pozemky = pozemky().filter(function (z) { return z.spotId !== sp.id; });
         save();
@@ -6052,7 +6052,7 @@ function koupitPozemek(sp, areaId, btn) {
     name: sp.name, lat: sp.lat, lon: sp.lon, pozemek: true, score: sp.score }).then(function (r) {
     if (btn) { btn.disabled = false; btn.textContent = esc(tx('hra.koupit_pozemek_bez_stroje')); }
     if (!r.ok) {
-      if (r.j.occupied) { CLAIMS[sp.id] = r.j.occupied; mistaPrekresli(); }
+      if (r.j.occupied) { zapisZabor(sp.id, r.j.occupied); mistaPrekresli(); }
       drawMap(); closeSheet();
       return toast(r.j.error || esc(tx('hra.misto_je_obsazene')), 'err');
     }
@@ -6895,9 +6895,53 @@ function mistaPrekresli() {
   var box = $('net-mista');
   if (box && !box.classList.contains('hidden')) paintMista();
 }
+// Zábory, na které jsme se ptali adresně. Drží se stranou schválně: velký
+// dotaz na celou mapu posílá jen dva tisíce nejčerstvějších záborů a přepisuje
+// jimi celý seznam, takže by tyhle přesné odpovědi po pětačtyřiceti vteřinách
+// zase zmizely.
+var CLAIMS_NAVIC = {};
+// Zábor, o kterém se hra dozvěděla z odmítnutí stavby. Musí přežít i velký
+// dotaz na mapu — ten je zkrácený a místo by se v něm nemuselo objevit,
+// takže by po pětačtyřiceti vteřinách zase vypadalo volně.
+function zapisZabor(spotId, c) {
+  CLAIMS[spotId] = c;
+  if (c && !c.mine) CLAIMS_NAVIC[spotId] = c;
+}
+// Proč se seznam míst ptá jinak než mapa:
+//
+// Hráč stavěl ze seznamu a hra ho jedno místo po druhém odmítala — „tohle
+// místo mezitím obsadil…". Nebylo to tím, že by data byla stará. Velký dotaz
+// vrací nejvýš dva tisíce záborů seřazených od naposledy změněného, a jakmile
+// jich je ve hře víc, ty starší se do odpovědi nevejdou. Co klient nevidí,
+// pokládá za volné — čím déle místo někdo držel, tím spíš vypadalo prázdné.
+//
+// Seznam míst se proto ptá na konkrétní místa, která hráč zná. Je jich
+// stovky, odpověď je úplná a co se nevrátí, opravdu nikdo nedrží.
 function mistaObnov() {
   if (Date.now() - CLAIMS_AT < 15000) return false;
-  loadClaims(mistaPrekresli);
+  // Čas se značí hned: odpověď chvíli letí a do té doby nemá smysl ptát se
+  // znovu při každém překreslení.
+  CLAIMS_AT = Date.now();
+  var ids = vsechnaMista().map(function (r) { return r.sp.id; });
+  if (!ids.length) return false;
+  apiJson('/spots/stav', { ids: ids }).then(function (r) {
+    if (!r.ok) return;
+    var vracene = {};
+    (r.j.spots || []).forEach(function (c) {
+      vracene[c.spot_id] = 1;
+      CLAIMS[c.spot_id] = c; CLAIMS_NAVIC[c.spot_id] = c;
+    });
+    // Na co jsme se ptali a nevrátilo se, nedrží nikdo. Mažeme ale jen CIZÍ
+    // zábory: vlastní místo si hra drží i tehdy, když server zrovna odpoví
+    // neúplně, a smazat si ho kvůli výpadku by bylo horší než ho tam nechat.
+    ids.forEach(function (id) {
+      if (vracene[id]) return;
+      if (CLAIMS[id] && !CLAIMS[id].mine) delete CLAIMS[id];
+      if (CLAIMS_NAVIC[id] && !CLAIMS_NAVIC[id].mine) delete CLAIMS_NAVIC[id];
+    });
+    mistaPrekresli();
+    drawMap();
+  }).catch(function () { /* zkusí se za patnáct vteřin znova */ });
   return true;
 }
 function loadClaims(then) {
@@ -6909,6 +6953,10 @@ function loadClaims(then) {
     var next = {};
     (r.j.spots || []).forEach(function (c) { next[c.spot_id] = c; });
     CLAIMS = next;
+    // Co jsme zjistili adresně, platí dál: velký dotaz je zkrácený na dva
+    // tisíce záborů a bez tohohle řádku by přesné odpovědi po každém kole
+    // zmizely a místa by zase vypadala volně.
+    Object.keys(CLAIMS_NAVIC).forEach(function (k) { CLAIMS[k] = CLAIMS_NAVIC[k]; });
     CLAIMS_AT = Date.now();
     var zas = {};
     (r.j.zasitovana || []).forEach(function (id) { zas[id] = 1; });
@@ -9172,7 +9220,7 @@ function rozmistiSklad(btn) {
       if (!res.ok) {
         // Místo mezitím někdo zabral. Zapíšeme si to a jdeme na další —
         // kvůli jednomu obsazenému místu nemá smysl zastavit celé kolo.
-        if (res.j && res.j.occupied) { CLAIMS[r.sp.id] = res.j.occupied; obsazeno++; }
+        if (res.j && res.j.occupied) { zapisZabor(r.sp.id, res.j.occupied); obsazeno++; }
         else { konec = (res.j && res.j.error) || tx('mista.rozmistit_nic'); return dojed(); }
         return krok();
       }

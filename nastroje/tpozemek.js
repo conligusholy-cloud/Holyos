@@ -109,12 +109,17 @@ function obnova() {
   const poslano = [];
   const ctx = {
     apiJson: function (cesta, telo) { poslano.push({ cesta, telo }); return Promise.resolve(odpoved); },
-    CLAIMS: {}, S: { pozemky: [{ spotId: 'liberec-14' }] },
+    CLAIMS: {}, CLAIMS_NAVIC: {}, S: { pozemky: [{ spotId: 'liberec-14' }] },
     pozemky: function () { return ctx.S.pozemky; },
+    // Překreslení seznamu míst je tu jen kulisa; zapisZabor se bere
+    // opravdový, protože na něm stojí, že cizí zábor přežije i velký
+    // dotaz na mapu.
+    mistaPrekresli: function () {},
     save: function () {}, drawMap: function () {},
   };
   vm.createContext(ctx);
-  vm.runInContext('var ZABOR_ZKUSEN = {};\n' + telo(zdroj, 'obnovZaborPozemku'), ctx);
+  vm.runInContext('var ZABOR_ZKUSEN = {};\n' + telo(zdroj, 'zapisZabor') + '\n'
+    + telo(zdroj, 'obnovZaborPozemku'), ctx);
   const sp = { id: 'liberec-14', name: 'Zem', lat: 50, lon: 15, score: 70 };
 
   return new Promise((hotovo) => {
