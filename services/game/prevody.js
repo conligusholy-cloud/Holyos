@@ -69,11 +69,27 @@ async function zapisVic(prisma, radky) {
 const DORUCENKY = { 'dor.prepad_obet': 'prepad', 'dor.vyzva_obet': 'vypoved' };
 
 async function dopocitej(prisma) {
+  // HRANICE dopočtu. Od chvíle, kdy se převody začaly zapisovat živě, se
+  // dopočítávat NESMÍ: doručenka o téže akci by přidala druhý řádek a souboj
+  // by se počítal dvakrát. Přesně to se stalo hned první noc — 396 převzatých
+  // míst se ukázalo jako 792.
+  const prvni = await prisma.gameSpotPrevod.findFirst({
+    where: { zdroj: 'zapis' }, orderBy: { kdy: 'asc' }, select: { kdy: true } });
+  const mez = prvni ? prvni.kdy : new Date();
+  // Náprava po té první verzi: zdvojené řádky z doby živého zápisu pryč.
+  // Po prvním průchodu už nic nemaže, jen se zeptá.
+  if (prvni) {
+    const zdvojene = await prisma.gameSpotPrevod.deleteMany({
+      where: { zdroj: 'dopocet', kdy: { gte: mez } } });
+    if (zdvojene.count) {
+      console.log('[game] zdvojené dopočty převodů smazány:', zdvojene.count);
+    }
+  }
   const hotovo = await prisma.gameSpotPrevod.count({ where: { zdroj: 'dopocet' } });
   if (hotovo > 0) return 0;                        // dopočet už proběhl
   const [dor, hraci] = await Promise.all([
     prisma.gameDelivery.findMany({
-      where: { text_kod: { in: Object.keys(DORUCENKY) } },
+      where: { text_kod: { in: Object.keys(DORUCENKY) }, created_at: { lt: mez } },
       select: { id: true, player_id: true, text_kod: true, text_data: true, created_at: true },
       take: 20000,
     }),

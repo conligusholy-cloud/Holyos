@@ -35,7 +35,7 @@ const PREVODY = require(path.join(KOREN, 'services/game/prevody.js'));
 // Falešná databáze: pamatuje si, co se do ní zapsalo, a umí na povel spadnout.
 function fakePrisma(nastav) {
   const n = nastav || {};
-  const stav = { radky: [], vytvoreno: 0 };
+  const stav = { radky: [], vytvoreno: 0, smazano: [] };
   stav.prisma = {
     gameSpotPrevod: {
       create: async (a) => { if (n.spadni) throw new Error('db je pryč');
@@ -44,8 +44,14 @@ function fakePrisma(nastav) {
         a.data.forEach((d) => stav.radky.push(d)); stav.vytvoreno += a.data.length;
         return { count: a.data.length }; },
       count: async () => n.uzDopocitano ? 3 : 0,
+      // Nejstarší živě zapsaný převod — hranice, za kterou se nedopočítává.
+      findFirst: async () => (n.prvniZapis ? { kdy: n.prvniZapis } : null),
+      deleteMany: async (a) => { stav.smazano.push(a.where); return { count: n.zdvojenych || 0 }; },
     },
-    gameDelivery: { findMany: async () => n.dorucenky || [] },
+    gameDelivery: { findMany: async (a) => {
+      const mez = a && a.where && a.where.created_at && a.where.created_at.lt;
+      return (n.dorucenky || []).filter((d) => !mez || d.created_at < mez);
+    } },
     gamePlayer: { findMany: async () => n.hraci || [] },
   };
   return stav;
@@ -144,6 +150,37 @@ function fakePrisma(nastav) {
     const kolik = await PREVODY.dopocitej(f.prisma);
     ok('podruhé už dopočet neběží', kolik === 0 && f.vytvoreno === 0,
       '— jinak by hráč viděl dvojnásobné ztráty');
+  }
+  // ── Hranice: od živého zápisu se nedopočítává ───────────────────────────
+  {
+    // Doručenka o akci, kterou už zapsal živý zápis. Dopočet ji musí nechat být.
+    const f = fakePrisma({ dorucenky, hraci, prvniZapis: new Date('2026-09-01T00:00:00Z') });
+    const kolik = await PREVODY.dopocitej(f.prisma);
+    ok('doručenka z doby živého zápisu se nedopočítá', kolik === 0,
+      '— ' + kolik + '; jinak se tentýž souboj počítá dvakrát (396 → 792)');
+  }
+  {
+    const f = fakePrisma({ dorucenky, hraci, prvniZapis: new Date('2026-12-01T00:00:00Z') });
+    const kolik = await PREVODY.dopocitej(f.prisma);
+    ok('starší doručenka se dopočítá dál', kolik === 2, '— ' + kolik);
+  }
+  {
+    const f = fakePrisma({ dorucenky, hraci, prvniZapis: new Date('2026-09-01T00:00:00Z'),
+      zdvojenych: 7 });
+    await PREVODY.dopocitej(f.prisma);
+    const maz = f.smazano[0] || {};
+    ok('zdvojené řádky z dřívější verze se uklidí',
+      maz.zdroj === 'dopocet' && maz.kdy && maz.kdy.gte instanceof Date,
+      '— ' + JSON.stringify(maz));
+    ok('a maže se jen to, co leží za hranicí',
+      maz.kdy && maz.kdy.gte.getTime() === new Date('2026-09-01T00:00:00Z').getTime(),
+      '— poctivě dopočítaná historie musí zůstat');
+  }
+  {
+    const f = fakePrisma({ dorucenky, hraci });
+    await PREVODY.dopocitej(f.prisma);
+    ok('bez jediného živého zápisu se nemaže nic', f.smazano.length === 0,
+      '— není podle čeho poznat, co je zdvojené');
   }
   {
     const f = fakePrisma({ dorucenky: [{ id: 13, player_id: 9, text_kod: 'dor.prepad_obet',
