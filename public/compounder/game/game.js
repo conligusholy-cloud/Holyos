@@ -7368,8 +7368,14 @@ function hlidejStehovani() {
     var spl = osirelyUver(u.spotId);
     delete CLAIMS[u.spotId];
     if (ME) apiJson('/spots/release', { spot_id: u.spotId, odstupne: true }).catch(function () {});
+    // Proč nájem skončil, hra dosud řekla JEN v tu chvíli, kdy výpověď přišla —
+    // a to je o celou výpovědní dobu dřív. Kdo zrovna nekoukal, se pak dočetl
+    // jen „nájem skončil" a myslel si, že ho někdo přeplatil. Důvod se proto
+    // opakuje i tady, i s tím, jestli šlo přisadit a zůstat.
     toast(tx('veta.najem_v_miste_skoncil', { p1: u.name }) + ((MODELS[u.eco.model] || {}).name || esc(tx('hra.pradlomat_3')))
-      + tx('veta.mas_na_sklade_najdi_mu_nove', { p1: (spl ? tx('veta.splatky_mesicne_bezi_dal', { p1: kcFull(spl) }) : '') }), 'err');
+      + tx('veta.mas_na_sklade_najdi_mu_nove', { p1: (spl ? tx('veta.splatky_mesicne_bezi_dal', { p1: kcFull(spl) }) : '') })
+      + (u.vypoved.t ? ' ' + tx('veta.najem_skoncil_duvod', { p1: u.vypoved.t }) : '')
+      + (u.vypoved.navyseni > 0 ? ' ' + tx('hra.slo_prisadit_a_zustat') : ''), 'err');
   });
   save(); prehodnotRamec(false, true); paint(); drawMap(); syncState(true);
 }

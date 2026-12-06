@@ -960,6 +960,16 @@ if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|route
   fi
 fi
 
+# Proč skončil nájem. Výpověď od majitele pozemku není přeplacení od
+# konkurence a hráč to musí poznat i na konci výpovědní doby, ne jen na začátku.
+if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|services/game/texty/cs\.json'; then
+  if ! node nastroje/tvypoveddovod.js; then
+    echo ""
+    echo "STOP: důvod konce nájmu nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Vidí ostatní hráči moje prádlomaty? Strop na GET /spots už jednou tiše
 # uřízl půlku mapy a nikdo si toho dlouho nevšiml.
 if git diff --cached --name-only | grep -qE 'routes/game-account\.routes\.js'; then
