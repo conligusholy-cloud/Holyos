@@ -174,7 +174,7 @@ const OBHLIDKY_KINDS = Object.keys(OBHLIDKY);
 // Jeden kus = jedna hromadná akce, ať je na kolik míst chce. Spotřebuje se
 // v okamžiku, kdy se přepadení provede.
 const PREPAD = {
-  prepad: { kind: 'prepad', price: 49900, bezBalicku: true },
+  prepad: { kind: 'prepad', price: 4900, bezBalicku: true },
 };
 const PREPAD_KINDS = Object.keys(PREPAD);
 

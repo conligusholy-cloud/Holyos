@@ -84,7 +84,14 @@ const routa = uct.slice(uct.indexOf("router.post('/spots/prepad'"),
     '— claimPub schová vázanost i výpovědní dobu před cizím');
 
   ok('balíček je v nabídce', /ALL = Object\.assign\([^)]*\bPREPAD\b[^)]*\)/.test(uct));
-  ok('a stojí 499 Kč', /prepad: \{ kind: 'prepad', price: 49900/.test(uct));
+  // Cenu si Tomáš mění, takže se nepřipíná číslo. Připíná se TVAR: ceník je
+  // v haléřích, a kdo tam napíše „49" místo „4900", prodává za 49 haléřů.
+  const cenaPrepadu = Number((uct.match(/prepad: \{ kind: 'prepad', price: (\d+)/) || [])[1]);
+  ok('balíček má cenu', Number.isFinite(cenaPrepadu));
+  ok('a je v haléřích, celé koruny', cenaPrepadu % 100 === 0,
+    '— ' + cenaPrepadu + ' h');
+  ok('a dává smysl jako cena', cenaPrepadu >= 1000 && cenaPrepadu <= 200000,
+    '— ' + (cenaPrepadu / 100) + ' Kč; „49" místo „4900" by znamenalo 49 haléřů');
   ['obchod.prepad.name', 'dor.prepad_obet', 'server.prepad_nemas',
     'server.prepad_malo_procent', 'server.prepad_neni_co_vzit']
     .forEach((k) => ok('katalog má ' + k, !!KAT[k]));
