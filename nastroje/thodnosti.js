@@ -34,15 +34,18 @@ const HRA = vm.runInContext('HODNOSTI_HRA', ctx);
 
 console.log('\nŽebřík sahá do miliard');
 const vrchol = SERVER[SERVER.length - 1];
-ma(SERVER.length === 10, 'stupňů je deset', SERVER.map((h) => h.id).join(' → '));
-[['miliardar', 1e9], ['kral', 2.5e9], ['cisar', 5e9]].forEach(([id, od]) => {
+ma(SERVER.length === 15, 'stupňů je patnáct', SERVER.map((h) => h.id).join(' → '));
+[['miliardar', 1e9], ['kral', 2.5e9], ['cisar', 5e9],
+  ['titan', 10e9], ['dynastie', 25e9], ['imperium', 50e9],
+  ['mytus', 100e9], ['nesmrtelny', 250e9]].forEach(([id, od]) => {
   const h = SERVER.filter((x) => x.id === id)[0];
   ma(!!h && h.od === od, id + ' začíná na ' + L(od), h ? L(h.od) : 'chybí');
   ma(!!h && h.odmena && h.odmena.cash > 0, id + ' má odměnu v hotovosti',
     h && h.odmena ? L(h.odmena.cash) : '—');
 });
-ma(vrchol.id === 'cisar', 'vrchol je Císař prádla');
-ma(H.hodnost(5e9, 'cs').dalsi === null, 'nad vrcholem už další meta není');
+ma(vrchol.id === 'nesmrtelny', 'vrchol je Nesmrtelný');
+ma(H.hodnost(250e9, 'cs').dalsi === null, 'nad vrcholem už další meta není');
+ma(H.hodnost(5e9, 'cs').dalsi_id === 'titan', 'nad Císařem se pokračuje Titánem');
 ma(H.hodnost(999e6, 'cs').id === 'legenda', 'těsně pod miliardou je pořád Legenda');
 ma(H.hodnost(1e9, 'cs').id === 'miliardar', 'na miliardě se povyšuje');
 ma(H.hodnost(1e9, 'cs').do_dalsi === 1.5e9, 'a je vidět, kolik zbývá na krále', '1,5 mld.');

@@ -5128,7 +5128,12 @@ var HODNOSTI_HRA = [
   { id: 'legenda', nazev: esc(tx('hra.legenda')), od: 500e6, odmena: { karta: 'credit' } },
   { id: 'miliardar', nazev: esc(tx('hra.miliardar')), od: 1e9, odmena: { cash: 20e6 } },
   { id: 'kral', nazev: esc(tx('hra.kral_pradla')), od: 2.5e9, odmena: { cash: 50e6 } },
-  { id: 'cisar', nazev: esc(tx('hra.cisar_pradla')), od: 5e9, odmena: { cash: 100e6 } }
+  { id: 'cisar', nazev: esc(tx('hra.cisar_pradla')), od: 5e9, odmena: { cash: 100e6 } },
+  { id: 'titan', nazev: esc(tx('hodnost.titan')), od: 10e9, odmena: { cash: 200e6 } },
+  { id: 'dynastie', nazev: esc(tx('hodnost.dynastie')), od: 25e9, odmena: { cash: 500e6 } },
+  { id: 'imperium', nazev: esc(tx('hodnost.imperium')), od: 50e9, odmena: { cash: 1e9 } },
+  { id: 'mytus', nazev: esc(tx('hodnost.mytus')), od: 100e9, odmena: { cash: 2e9 } },
+  { id: 'nesmrtelny', nazev: esc(tx('hodnost.nesmrtelny')), od: 250e9, odmena: { cash: 5e9 } }
 ];
 function hodnostHra(jmeni) {
   var j = Number(jmeni) || 0, i = 0;

@@ -36,6 +36,14 @@ const HODNOSTI = [
   { id: 'miliardar', od: 1e9, odmena: { cash: 20e6 } },
   { id: 'kral', od: 2.5e9, odmena: { cash: 50e6 } },
   { id: 'cisar', od: 5e9, odmena: { cash: 100e6 } },
+  // Nad Císařem se žebřík láme z člověka na instituci a pak na legendu —
+  // šlechtický titul už se opakovat nedá. Spád zůstává stejný (×2, ×2,5)
+  // a odměna pořád jen gesto kolem dvou procent té hranice.
+  { id: 'titan', od: 10e9, odmena: { cash: 200e6 } },
+  { id: 'dynastie', od: 25e9, odmena: { cash: 500e6 } },
+  { id: 'imperium', od: 50e9, odmena: { cash: 1e9 } },
+  { id: 'mytus', od: 100e9, odmena: { cash: 2e9 } },
+  { id: 'nesmrtelny', od: 250e9, odmena: { cash: 5e9 } },
 ];
 
 function nazevHodnosti(id, jazyk) {
