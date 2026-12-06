@@ -970,6 +970,17 @@ if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|publi
   fi
 fi
 
+# Podíl ve firmě může držet fond, a ten nemá investor_id. Kde se s tím
+# nepočítá, spadne celá cesta /trade/finance — a hráči tím zmizí i běžící
+# půjčky, bez jediné hlášky.
+if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|public/compounder/game/game\.js'; then
+  if ! node nastroje/tfinancefond.js; then
+    echo ""
+    echo "STOP: finance s fondem mezi podílníky nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Mimořádná splátka půjčky od hráče. Po ní musí zbývající dluh sedět na
 # korunu — jinak si tím hráč vyrobí peníze, nebo o ně přijde.
 if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|public/compounder/game/game\.js|services/game/dluh-mista\.js'; then

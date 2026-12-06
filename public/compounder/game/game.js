@@ -10769,7 +10769,8 @@ function paintBank() {
     // takového ve hře je. Proto se karta ukáže vždycky, i prázdná.
     + '<div id="bank-pujcky">' + (financeHtml()
         || '<div class="card"><h3>' + esc(tx('hra.pujcky_a_podily')) + '</h3>'
-           + '<p class="fine">' + esc(tx('hra.pujcky_zadne')) + '</p></div>') + '</div>';
+           + '<p class="fine">' + esc(tx(FINANCE ? 'hra.pujcky_zadne' : 'hra.nacitam_4'))
+           + '</p></div>') + '</div>';
   if (FINANCE == null) loadFinance(paintBank);
   bindPujcky('bank-pujcky');
   bindCashPacks();
@@ -13361,9 +13362,18 @@ function bindOdznaky() {
     };
   });
 }
+// Neúspěch se NESMÍ tvářit jako prázdno. Dokud se tu při chybě nastavovalo
+// prázdné FINANCE, zmizely hráči i běžící půjčky — karta, tlačítko na
+// splacení, všechno — a hra k tomu neřekla ani slovo. Vypadalo to, že ty
+// půjčky nemá, ne že se je nepovedlo načíst.
 function loadFinance(then) {
-  api('/trade/finance').then(function (r) { FINANCE = (r.ok && r.j) || { pujcky: [], podily: [] }; if (then) then(); })
-    .catch(function () { FINANCE = { pujcky: [], podily: [] }; if (then) then(); });
+  api('/trade/finance').then(function (r) {
+    FINANCE = (r.ok && r.j) || { pujcky: [], podily: [], chyba: true };
+    if (then) then();
+  }).catch(function () {
+    FINANCE = { pujcky: [], podily: [], chyba: true };
+    if (then) then();
+  });
 }
 // Úrok v českém zápisu — 12,5 %, ne 12.5 %.
 function procenta(x) {
@@ -14712,6 +14722,12 @@ function bindNabidkaFondu(kde) {
 
 function financeHtml() {
   var f = FINANCE;
+  // Nepovedlo se to načíst: radši to říct nahlas než mlčet. Mlčení hráč
+  // přečte jako „nic tu nemám".
+  if (f && f.chyba) {
+    return '<div class="card"><h3>' + esc(tx('hra.pujcky_a_podily')) + '</h3>'
+      + '<p class="fine err">' + esc(tx('hra.pujcky_nenacteno')) + '</p></div>';
+  }
   if (!f || (!(f.pujcky || []).filter(bezici).length && !(f.podily || []).filter(bezici).length)) return '';
   var h = '<div class="card"><h3>' + esc(tx('hra.pujcky_a_podily')) + '</h3>';
   (f.pujcky || []).filter(bezici).forEach(function (p) {
