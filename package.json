@@ -19,6 +19,7 @@
     "hra:jmeni": "node nastroje/jmeni-srovnani.js",
     "texty:kontrola": "node nastroje/texty-kontrola.js",
     "texty:prelozit": "node nastroje/texty-prelozit.js",
+    "texty:vse": "npm run texty:prelozit && npm run texty:prelozit:de && npm run texty:prelozit:es && npm run texty:prelozit:fr && npm run texty:prelozit:it && npm run texty:prelozit:pl && npm run texty:prelozit:pt && npm run texty:kontrola",
     "texty:vytahni": "node nastroje/texty-vytahni.js",
     "texty:prohlidka": "node nastroje/texty-prohlidka.js",
     "meny:kontrola": "node nastroje/tmenypl.js",
