@@ -9585,12 +9585,11 @@ function prepadPanel() {
         + '<input id="prepad-pct" class="inp" type="number" inputmode="numeric" min="20" step="5" value="'
         + PREPAD_PCT + '"></label>'
       : '<p class="fine err">' + esc(tx('prepad.nemas_pracky')) + '</p>')
+    // Hromadné přeplacení s výpovědní dobou tu bývalo vedle bleskového převzetí.
+    // Pryč: dva způsoby téhož vedle sebe a ten pomalejší si bral poplatek za
+    // každé odmítnuté místo. Přeplatit jedno konkrétní místo jde dál z mapy.
     + (pracky
       ? '<div class="card agent" style="margin-top:12px">'
-        + '<button class="btn big" id="prepad-vyzva" style="width:100%">'
-        + esc(tx('prepad.vyzva_tlacitko')) + '</button>'
-        + '<p class="fine">' + tx('prepad.vyzva_popis', { p1: kcFull(BID_FEE) }) + '</p></div>'
-        + '<div class="card agent" style="margin-top:10px">'
         + '<div class="kv"><span>' + esc(tx('prepad.mam_kusu')) + '</span><b class="'
         + (mam ? 'ok' : 'muted') + '">' + mam + '</b></div>'
         + (mam
@@ -9605,8 +9604,6 @@ function prepadPanel() {
       : '')
     + '<h4 style="margin:12px 0 4px">' + esc(tx('prepad.vyber_hrace')) + '</h4>'
     + kand.slice(0, Math.max(strop, 20)).map(prepadRadek).join(''));
-  var vz = $('prepad-vyzva');
-  if (vz) vz.onclick = function () { prepadVyzva(vz); };
   var hn = $('prepad-hned');
   if (hn) hn.onclick = function () { prepadHned(hn); };
   var kp = $('prepad-koupit');
@@ -9637,34 +9634,6 @@ function prepadSkoreNacti() {
 function prepadMisto(c) {
   return { id: c.spot_id, name: c.name || c.spot_id, lat: c.lat, lon: c.lon,
     kind: 'shop', score: cizihoSkore(c.spot_id) != null ? cizihoSkore(c.spot_id) : 50 };
-}
-// Hromadná výpověď: nájemce dostane lhůtu a může dorovnat. Co z toho vyjde,
-// se dozvíme až po ní — proto se místa jen zapíšou do fronty čekání.
-function prepadVyzva(btn) {
-  var kolik = prepadKolik(), pct = prepadProcent();
-  if (!kolik) return toast(esc(tx('prepad.nemas_pracky')), 'err');
-  var vybrane = prepadKandidati().slice(0, kolik);
-  btn.disabled = true;
-  apiJson('/spots/vyzva', { cil_id: PREPAD_CIL.id, pct: pct,
-    spoty: vybrane.map(function (c) { return c.spot_id; }) }).then(function (r) {
-    btn.disabled = false;
-    if (!r.ok) return toast((r.j && r.j.error) || esc(tx('hra.nepovedlo_se_8')), 'err');
-    var fee = (r.j.fee || BID_FEE) * (r.j.odmitnuto || 0);
-    if (fee) {
-      S.cash -= fee;
-      zapis('poplatek', tx('veta.neuspesne_vyjednavani', { p1: PREPAD_CIL.nick || '' }), -fee);
-    }
-    (r.j.spoty || []).forEach(function (x) {
-      var c = vybrane.filter(function (y) { return y.spot_id === x.spot_id; })[0];
-      if (!c) return;
-      var n = nejlepsiZeSkladu(prepadMisto(c));
-      cekam()[x.spot_id] = { rent: x.rent, model: (n && n.model) || x.model || 'flex',
-        areaId: c.area_key, sp: prepadMisto(c) };
-    });
-    save(); paint(); loadClaims(); closeSheet();
-    toast(tx('veta.prepad_vyzvano', { p1: r.j.vyzvano || 0, p2: r.j.odmitnuto || 0 }),
-      r.j.vyzvano ? 'ok' : 'err');
-  }).catch(function () { btn.disabled = false; toast(esc(tx('hra.server_neodpovida')), 'err'); });
 }
 // Blesková varianta. Místa přejdou hned, takže se rovnou staví — stejně jako
 // když doběhne výpovědní doba, jen bez čekání.

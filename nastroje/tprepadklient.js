@@ -102,8 +102,9 @@ const sp = (id, model, pozemek) => ({ spot_id: id, name: id, model: model || 'fl
   ok('fronta umí vzít místo, které si nese s sebou',
     /if \(!sp && ceka\.sp && ceka\.sp\.id === id\) sp = ceka\.sp;/.test(prev),
     '— jinak se zaplacený zábor v neprozkoumaném městě zahodí');
-  ok('a obě cesty si ho do fronty opravdu ukládají',
-    (hra.match(/areaId: c\.area_key, sp: prepadMisto\(c\)/g) || []).length === 2);
+  ok('a bleskové převzetí si ho do fronty opravdu ukládá',
+    (hra.match(/areaId: c\.area_key, sp: prepadMisto\(c\)/g) || []).length === 1,
+    '— hromadné přeplacení s výpovědní dobou hra už nenabízí, zůstalo jen tohle');
 
   // ── Hromadná výzva na serveru ──────────────────────────────────────────────
   ok('routa hromadné výzvy existuje', vyzva.length > 500);
@@ -133,8 +134,16 @@ const sp = (id, model, pozemek) => ({ spot_id: id, name: id, model: model || 'fl
   ok('a hra se dozví, kolik míst bylo odmítnuto',
     /vyzvano: vyzvano\.length[\s\S]{0,60}odmitnuto/.test(vyzva),
     '— bez toho by neměla co strhnout za vyjednávání');
-  ok('poplatek si hra strhne podle odmítnutých',
-    /\(r\.j\.fee \|\| BID_FEE\) \* \(r\.j\.odmitnuto \|\| 0\)/.test(hra));
+  // Hromadné přeplacení s výpovědní dobou hra NENABÍZÍ: dva způsoby téhož
+  // vedle sebe a ten pomalejší si bral poplatek za každé odmítnuté místo.
+  // Routa na serveru zůstává — hráč s načtenou starší hrou ji ještě volá a
+  // nesmí mu spadnout. Přeplatit jedno konkrétní místo jde dál z mapy.
+  ok('panel hromadné přeplacení nenabízí',
+    !/id="prepad-vyzva"/.test(hra) && !/function prepadVyzva/.test(hra));
+  ok('ale routa na serveru drží dál', vyzva.length > 500,
+    '— starší hra v prohlížeči ji pořád volá');
+  ok('přeplatit jedno místo jde dál', /apiJson\('\/spots\/bid'/.test(hra),
+    '— tohle se neruší, ruší se jen hromadná varianta v panelu');
 
   // ── Skóre cizích míst ─────────────────────────────────────────────────────
   // Obhlídka hledá místo, o kterém nikdo neví. Na těchhle ale stojí cizí
