@@ -3320,6 +3320,7 @@
   "prepad.mist_drzi": "míst",
   "prepad.nacitam": "Načítám jeho místa…",
   "prepad.nadpis": "Přebrat místa jednomu hráči",
+  "prepad.nejvyse": "Nejvýš {p1} — na každé místo potřebuješ jednu volnou pračku skladem. Víc se srazí dolů.",
   "prepad.nema_nic": "Tenhle hráč nedrží ani jedno místo.",
   "prepad.nemas_pracky": "Nemáš ani jednu volnou pračku skladem — není co kam postavit.",
   "prepad.nikdo": "Zatím nevidíš žádnou konkurenci. Prozkoumej víc měst.",

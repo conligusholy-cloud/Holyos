@@ -9572,10 +9572,15 @@ function prepadPanel() {
         + '</span><b class="warn">' + zem + '</b></div>' : '')
     + '<div class="kv"><span>' + esc(tx('prepad.volnych_pracek')) + '</span><b class="'
     + (pracky ? 'ok' : 'err') + '">' + pracky + '</b></div>'
+    // Strop se do atributu max NEDÁVÁ: WebKit si z něj odvodí šířku pole, takže
+    // se se zásobou jedné pračky smrsklo na okénko pro jednu číslici. Hráč musí
+    // mít možnost napsat i velké číslo — prepadKolik() si ho stejně srazí na to,
+    // co má skladem, a pod polem je vidět, kde ten strop je.
     + (pracky
       ? '<label class="fld"><span>' + esc(tx('prepad.preberu')) + '</span>'
-        + '<input id="prepad-kolik" class="inp" type="number" inputmode="numeric" min="1" max="'
-        + strop + '" value="' + strop + '"></label>'
+        + '<input id="prepad-kolik" class="inp" type="number" inputmode="numeric" min="1"'
+        + ' value="' + strop + '"></label>'
+        + '<p class="fine">' + tx('prepad.nejvyse', { p1: strop }) + '</p>'
         + '<label class="fld"><span>' + esc(tx('prepad.o_kolik')) + '</span>'
         + '<input id="prepad-pct" class="inp" type="number" inputmode="numeric" min="20" step="5" value="'
         + PREPAD_PCT + '"></label>'
