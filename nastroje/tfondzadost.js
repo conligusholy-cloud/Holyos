@@ -82,9 +82,9 @@ function vizitka(f) {
 
   // ── Podání ────────────────────────────────────────────────────────────────
   ok('routa na podání existuje', podani.length > 500);
-  ok('kdo už někde je, nejdřív odejde',
-    /stav: 'clen' \} \}\);\s*\n?\s*if \(uzClen\)/.test(podani),
-    '— jinak by se přihlásil všude a čekal, kde ho vezmou');
+  ok('žádat nejde o fond, kde už jsem',
+    /where: \{ player_id: req\.player\.id, aliance_id: alianceId, stav: 'clen' \} \}\);\s*\n?\s*if \(uzClen\)/.test(podani),
+    '— členství v jiných fondech už žádosti nebrání');
   ok('kdo má pozvánku, žádat nemusí', /if \(pozvan\)/.test(podani));
   ok('do plného fondu se nežádá', /ALIANCE\.jeMisto\(kolik\)/.test(podani));
   ok('dvakrát o totéž ne',
@@ -101,8 +101,10 @@ function vizitka(f) {
 
   // ── Provedení ─────────────────────────────────────────────────────────────
   ok('větev provedení existuje', provest.length > 400);
-  ok('znovu se ověří, že žadatel není jinde',
-    /jinde = await prisma\.gameAlianceClen\.findFirst\(\{\s*\n?\s*where: \{ player_id: koho, stav: 'clen' \}/.test(provest),
+  // Členství jinde už nevadí — hráč může být v kolika fondech chce. Co se
+  // ověřit MUSÍ, je že mezitím nevstoupil sem: podruhé přijmout nejde.
+  ok('znovu se ověří, že žadatel není už členem tohohle fondu',
+    /jinde = await prisma\.gameAlianceClen\.findFirst\(\{\s*\n?\s*where: \{ player_id: koho, aliance_id: moje\.aliance_id, stav: 'clen' \}/.test(provest),
     '— mezi hlasováním a provedením je až den');
   ok('a že se pořád vejde do stropu', /ALIANCE\.jeMisto\(kolik\)/.test(provest));
   ok('zapíše se jako člen, ne jako pozvaný',
@@ -143,12 +145,14 @@ function vizitka(f) {
   const vJinem = vizitka({ id: 3, jinde: true, jinde_nazev: 'EX ALTO HOLDING' });
   ok('a u cizího fondu se řekne, ve kterém hráč je',
     vJinem.indexOf('EX ALTO HOLDING') >= 0, '— ' + vJinem);
-  ok('server ten název posílá', /jinde_nazev: moje && moje\.aliance_id !== alianceId/.test(rt));
   ok('bez názvu se spadne na obecnou větu',
     vizitka({ id: 3, jinde: true }).indexOf(TEXTY.t('fond.zadost_jinde', {}, 'cs')) >= 0);
+  // Členství jinde už žádosti nebrání: pole zůstalo jen kvůli starší hře,
+  // která ho čte, a je v něm natvrdo nepravda, aby jí tlačítko nezmizelo.
+  ok('server už „jsi jinde" nehlásí', /jinde: false,/.test(rt));
   ok('vizitka ze serveru ty důvody posílá',
     /zadost_bezi: !!bezi/.test(rt) && /pozvanku_mam: !!pozvan/.test(rt)
-      && /plno: !ALIANCE\.jeMisto\(obsazeno\)/.test(rt) && /jinde: !!\(moje/.test(rt));
+      && /plno: !ALIANCE\.jeMisto\(obsazeno\)/.test(rt));
 
   ['dor.fond_zadost', 'dor.fond_zadost_prijata', 'dor.fond_zadost_hotovo',
     'server.nejdriv_odejdi_ze_sveho', 'server.zadost_uz_bezi', 'fond.zadat_o_clenstvi',

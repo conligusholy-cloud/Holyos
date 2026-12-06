@@ -960,6 +960,16 @@ if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|route
   fi
 fi
 
+# Jeden hráč, víc fondů. Pravidlo drželo v databázi částečným unikátním
+# indexem — a každá akce ve fondu musí vědět, O KTERÝ fond jde.
+if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|routes/game-account\.routes\.js|prisma/'; then
+  if ! node nastroje/tvicfondu.js; then
+    echo ""
+    echo "STOP: víc členství ve fondech nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Žádost o členství ve fondu. Přichází zvenčí, takže se tu dá obejít to, co
 # platí u pozvání — jeden fond na hráče a strop členů.
 if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|public/compounder/game/game\.js|services/game/fond\.js'; then

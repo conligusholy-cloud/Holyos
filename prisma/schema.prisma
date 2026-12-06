@@ -8708,6 +8708,9 @@ model GameAlianceClen {
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
+  // Dvakrát do téhož fondu se vstoupit nedá. Do kolika různých fondů hráč
+  // patří, je jeho věc — částečný unikátní index na player_id, který držel
+  // pravidlo „jedno členství", padl migrací vic_clenstvi_ve_fondech.
   @@unique([aliance_id, player_id])
   @@index([player_id, stav])
   @@map("game_aliance_clen")

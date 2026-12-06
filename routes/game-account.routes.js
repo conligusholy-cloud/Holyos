@@ -2432,11 +2432,13 @@ async function zemeSPocty() {
 router.get('/leaderboard', async (req, res, next) => {
   try {
     const p = await currentPlayer(req);
-    const [z, zeme, mujFond, uzemi] = await Promise.all([zebricky(), zemeSPocty(),
+    const [z, zeme, mojeFondy, uzemi] = await Promise.all([zebricky(), zemeSPocty(),
       // Ve kterém fondu hráč je — ať svou příčku najde, i když se do špičky
       // nevejde. Bez přihlášeného hráče se nehledá nic.
-      p ? prisma.gameAlianceClen.findFirst({ where: { player_id: p.id, stav: 'clen' },
-        select: { aliance_id: true } }).catch(() => null) : null,
+      // Ve kterých fondech hráč je — ať svou příčku najde, i když se do
+      // špičky nevejde. Fondů může mít víc, takže se berou všechny.
+      p ? prisma.gameAlianceClen.findMany({ where: { player_id: p.id, stav: 'clen' },
+        select: { aliance_id: true } }).catch(() => []) : [],
       // Žebříček území (Unie). Chytá se naprázdno: dokud neproběhla migrace
       // nebo území nikdo nedrží, zbytek žebříčku se kvůli tomu nerozsype.
       require('../services/game/unie').zebricekUzemi().catch(() => []),
@@ -2456,7 +2458,8 @@ router.get('/leaderboard', async (req, res, next) => {
       // Fond nemá nick ani vlaječky, takže jde ven po svém, ne přes ořez.
       fondy: (z.fondy || []).slice(0, ZEB_TOP).map((f, i) => ({ poradi: i + 1, id: f.id,
         nazev: f.nazev, clenu: f.clenu, firem: f.firem, pokladna: f.pokladna,
-        hodnota: f.hodnota, ja: !!(mujFond && f.id === mujFond.aliance_id) })),
+        hodnota: f.hodnota,
+        ja: (mojeFondy || []).some((x) => x.aliance_id === f.id) })),
       uzemi: (uzemi || []).slice(0, ZEB_TOP).map((u, i) => ({ poradi: i + 1, id: u.id,
         nick: u.nick, uzemi: u.uzemi, cizich: u.cizich, hodnota: u.prijem,
         operator: !!u.operator, ja: !!(p && u.id === p.id) })),
@@ -2464,7 +2467,12 @@ router.get('/leaderboard', async (req, res, next) => {
       ja: p ? { pradlomaty: moje(z.pradlomaty, p.id), zisk: moje(z.zisk, p.id),
         pozvanky: moje(z.pozvanky, p.id), jmeni: moje(z.jmeni, p.id),
         hvezdy: moje(z.hvezdy, p.id),
-        fondy: mujFond ? moje(z.fondy || [], mujFond.aliance_id) : null } : null,
+        // Hráč může být ve víc fondech. Do „kde stojím" se posílá ten
+        // nejvýš postavený — ten ho v žebříčku zajímá.
+        fondy: (mojeFondy || []).length
+          ? (mojeFondy.map((x) => moje(z.fondy || [], x.aliance_id))
+            .filter(Boolean).sort((a, b) => a.poradi - b.poradi)[0] || null)
+          : null } : null,
       hracu: z.pradlomaty.length, se_siti: z.seSiti });
   } catch (e) { next(e); }
 });
