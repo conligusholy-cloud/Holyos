@@ -245,6 +245,35 @@ router.post('/sklad-uklid', api(async (req, res) => {
   res.type('text/plain; charset=utf-8').send(sklad.tiskUklid(z));
 }));
 
+// GET /sklad-hraci → o kolik by se sklad hráče posunul (naprázdno)
+// POST /sklad-hraci → posunout doopravdy
+//
+// Sklad žije v uložené hře hráče. Když se rozejde se skutečností — třeba když
+// hra postavila prádlomaty, aniž by za ně odepsala stroje — nejde to spravit
+// jinak než sáhnutím do toho stavu. Posouvá se o zadaná čísla, nikdy nepřepisuje.
+//
+//   ?hrac=2&mini=-164&max=-163&flex=-69
+function zmenyZDotazu(req) {
+  const q = Object.assign({}, req.query || {}, req.body || {});
+  const z = {};
+  require('../services/game/sklad-oprava').MODELY.forEach((m) => { z[m] = q[m]; });
+  return { hrac: q.hrac, zmeny: z };
+}
+router.get('/sklad-hraci', api(async (req, res) => {
+  const O = require('../services/game/sklad-oprava');
+  const p = zmenyZDotazu(req);
+  res.type('text/plain; charset=utf-8').send(
+    O.tisk(await O.oprava(prisma, { hrac: p.hrac, zmeny: p.zmeny, ostro: false })));
+}));
+router.post('/sklad-hraci', api(async (req, res) => {
+  const O = require('../services/game/sklad-oprava');
+  const p = zmenyZDotazu(req);
+  const v = await O.oprava(prisma, { hrac: p.hrac, zmeny: p.zmeny, ostro: true });
+  if (!v.chyba) console.log('[game-sklad] ruční oprava skladu hráče #' + v.id
+    + ': ' + JSON.stringify(v.zmeny));
+  res.type('text/plain; charset=utf-8').send(O.tisk(v));
+}));
+
 // GET /sklad-rozdily → co o skladu ví server proti tomu, co má hra.
 router.get('/sklad-rozdily', api(async (req, res) => {
   const { sklad, tiskSklad } = require('../services/game/srovnani');

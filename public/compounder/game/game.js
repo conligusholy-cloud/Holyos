@@ -7251,6 +7251,14 @@ function obnovChybejiciUnity() {
     if (!c || !c.mine || !c.model || mam[sid]) return;
     if (c.pozemek && !c.model) return;                 // holý pozemek není stroj
     if (S.prodano && S.prodano[sid]) return;           // prodané se nevrací
+    // Místo, které teprve čeká na převzetí, sem NEPATŘÍ. Tahle funkce je
+    // záchrana ztracené evidence: vrátí stroj, který hráč dávno postavil a
+    // zaplatil. Čerstvě přebrané místo ale zaplacené není — stroj se na něj
+    // má teprve odepsat ze skladu a přípojky natáhnout. Dokud sem padalo i
+    // ono, vyrobilo se z ničeho: po bleskovém převzetí přibylo 396 prádlomatů
+    // a ze skladu neubyl ani jeden. Nechme ho frontě (prevezmiMista), která
+    // umí obojí.
+    if (cekam()[sid]) return;
     // Když je město prozkoumané, vezmeme skutečné místo i s jeho skóre.
     var sp = null;
     Object.keys(S.areas || {}).forEach(function (aid) {
