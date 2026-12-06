@@ -19455,6 +19455,11 @@ function buyCash(kind) {
   var kamp = c.add != null;
   var hovory = !kamp && !!c.dnu;
   var ramec = c.uroven != null;
+  // Kusová položka: bleskové převzetí, dovoz, obhlídky. Nejsou to laundry ani
+  // doba, takže se jim nesmí počítat „za korunu dostaneš X L$" — vycházela
+  // z toho nula a okno vypadalo jako rozbité. Hráč potřebuje vědět JEDNU věc:
+  // co si vlastně kupuje.
+  var kus = !ramec && !kamp && !hovory && !(c.laundry > 0);
   // U rámce se platí jen rozdíl proti stupni, který hráč má.
   var nizsi = ramec ? ((RAMEC.balicky || []).filter(function (x) { return x.uroven === (RAMEC.uroven || 0); })[0]) : null;
   var platba = ramec ? Math.max(0, c.price_czk - (nizsi ? nizsi.price_czk : 0)) : c.price_czk;
@@ -19474,6 +19479,10 @@ function buyCash(kind) {
           ? '<div class="kv"><span>' + esc(tx('hra.infolinka_pobezi')) + '</span><b class="ok">'
             + (maLinku() ? etaText(linkaZbyva() + c.dnu * 86400000) + ' ' + esc(tx('hra.vcetne_zbytku'))
                 : dobaSlovy(c.dnu)) + '</b></div>'
+        : kus
+          ? '<p class="fine">' + esc(polKratce(c)) + '</p>'
+            + (c.mist ? '<div class="kv"><span>' + esc(tx('hra.prout_proveris_mist'))
+                + '</span><b class="ok">' + tCislo(c.mist) + '</b></div>' : '')
           : '<div class="kv"><span>' + esc(tx('hra.ramec_a_zastava_v_bance')) + '</span><b class="ok">+' + kcFull(c.laundry) + '</b></div>')
     + '<div class="kv"><span>' + esc(tx('hra.cena_5')) + '</span><b>' + cenaReal(platba) + '</b></div>'
     + (ramec
@@ -19488,6 +19497,8 @@ function buyCash(kind) {
           // přitom správně za jednotku měny hráče — lhal jen popisek, takže
           // Polák viděl „Za złotówkę" u čísla počítaného z eura. Značku teď
           // dává server stejně jako u cen.
+        : kus
+          ? ''
           : '<div class="kv"><span>' + tx('veta.za_jednotku_meny', { p1: sMenou('1') })
             + '</span><b>' + tCislo(c.za_jednotku != null ? c.za_jednotku : c.per_czk)
             + ' L$</b></div>')
@@ -19500,6 +19511,8 @@ function buyCash(kind) {
         : hovory
           ? esc(tx('hra.cas_bezi_od_zaplaceni_a')) + ' '
             + esc(tx('hra.po_celou_dobu_bere_operator'))
+        : kus
+          ? esc(tx('hra.kus_fine'))
           : esc(tx('hra.laundry_jsou_herni_mena_bez'))) + '</p>');
   $('do-pay').onclick = function () {
     $('do-pay').disabled = true;
