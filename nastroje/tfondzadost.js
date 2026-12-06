@@ -53,7 +53,8 @@ function popis(n) {
 // Co vizitka cizího fondu nabídne.
 function vizitka(f) {
   const ctx = { Math, String,
-    tx: (klic) => TEXTY.t(klic, {}, 'cs'), esc: (x) => String(x == null ? '' : x) };
+    tx: (klic, udaje) => TEXTY.t(klic, udaje, 'cs'),
+    esc: (x) => String(x == null ? '' : x) };
   vm.createContext(ctx);
   vm.runInContext(telo(hra, 'fondZadostHtml'), ctx);
   return ctx.fondZadostHtml(f);
@@ -131,6 +132,20 @@ function vizitka(f) {
       ok('místo tlačítka se řekne proč ne: ' + x[0],
         h.indexOf('fond-zadost') < 0 && h.indexOf(TEXTY.t(x[1], {}, 'cs')) >= 0, '— ' + h);
     });
+  // Důvod musí vypadat jako odpověď, ne jako vysvětlivka pod ní. Dokud měl
+  // stejnou šedou jako poznámka o tom, co je na vizitce veřejné, četl ho
+  // hráč jako její součást a ptal se dál, kde to tlačítko je.
+  const duvodHtml = vizitka({ id: 3, plno: true });
+  ok('důvod je vidět jako odpověď, ne jako drobný text',
+    /class="card agent"/.test(duvodHtml) && /class="fine warn"/.test(duvodHtml),
+    '— ' + duvodHtml);
+  // „Jsi v jiném fondu" je k ničemu, když hráč neví ve kterém.
+  const vJinem = vizitka({ id: 3, jinde: true, jinde_nazev: 'EX ALTO HOLDING' });
+  ok('a u cizího fondu se řekne, ve kterém hráč je',
+    vJinem.indexOf('EX ALTO HOLDING') >= 0, '— ' + vJinem);
+  ok('server ten název posílá', /jinde_nazev: moje && moje\.aliance_id !== alianceId/.test(rt));
+  ok('bez názvu se spadne na obecnou větu',
+    vizitka({ id: 3, jinde: true }).indexOf(TEXTY.t('fond.zadost_jinde', {}, 'cs')) >= 0);
   ok('vizitka ze serveru ty důvody posílá',
     /zadost_bezi: !!bezi/.test(rt) && /pozvanku_mam: !!pozvan/.test(rt)
       && /plno: !ALIANCE\.jeMisto\(obsazeno\)/.test(rt) && /jinde: !!\(moje/.test(rt));

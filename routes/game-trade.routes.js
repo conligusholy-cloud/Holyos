@@ -2109,8 +2109,14 @@ router.get('/trade/fond/:id', hrac, api(async (req, res) => {
     zadost_bezi: !!bezi,
     pozvanku_mam: !!pozvan,
     plno: !ALIANCE.jeMisto(obsazeno),
-    // Jsem někde jinde? Pak se nejdřív musí odejít, ne žádat.
+    // Jsem někde jinde? Pak se nejdřív musí odejít, ne žádat. Název toho
+    // druhého fondu patří do odpovědi: „jsi v jiném fondu" je pro hráče
+    // s jedním fondem ve hře k ničemu, když neví ve kterém.
     jinde: !!(moje && moje.aliance_id !== alianceId),
+    jinde_nazev: moje && moje.aliance_id !== alianceId
+      ? ((await prisma.gameAliance.findUnique({ where: { id: moje.aliance_id },
+        select: { nazev: true } }).catch(() => null)) || {}).nazev || null
+      : null,
     clenove: clenove.map((c) => ({ id: c.player_id, nazev: jmeno(c.player_id),
       nick: (jm.get(c.player_id) || {}).nick || null,
       ja: c.player_id === req.player.id })),

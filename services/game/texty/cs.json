@@ -3912,6 +3912,7 @@
   "veta.fond_stahnout_popis": "Stáhnout rozhodnutí, které čeká na druhou stranu ({p1})",
   "veta.fond_v_pokladne": "V pokladně má {penize:p1}.",
   "veta.fond_vyplatit_popis": "Vyplatit {penize:p1} z fondu",
+  "veta.fond_zadost_jsi_ve": "Jsi členem fondu {p1}. V jednom fondu se dá být naráz — nejdřív z něj musíš odejít.",
   "veta.fond_zadost_odeslana": "Žádost odešla. Rozhodnou o ní členové fondu {p1}.",
   "veta.fond_zadost_popis": "{p1} žádá o členství ve fondu.",
   "veta.fond_zeb_pod": "členů: {cislo:p1} · firem: {cislo:p2} · pokladna {penize:p3}",

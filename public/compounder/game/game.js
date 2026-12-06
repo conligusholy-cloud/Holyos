@@ -9898,7 +9898,17 @@ function fondZadostHtml(f) {
     : f.pozvanku_mam ? 'fond.zadost_pozvanka'
       : f.jinde ? 'fond.zadost_jinde'
         : f.plno ? 'fond.zadost_plno' : null;
-  if (duvod) return '<p class="fine">' + esc(tx(duvod)) + '</p>';
+  // Důvod, proč tlačítko není, musí vypadat jako odpověď — ne jako
+  // vysvětlivka pod ní. Dokud měl stejnou šedou jako poznámka o tom, co je
+  // na vizitce veřejné, hráč ho četl jako součást té poznámky a ptal se dál,
+  // kde to tlačítko je.
+  if (duvod) {
+    return '<div class="card agent" style="margin-top:12px"><p class="fine warn" style="margin:0">'
+      + (f.jinde && f.jinde_nazev
+          ? tx('veta.fond_zadost_jsi_ve', { p1: esc(f.jinde_nazev) })
+          : esc(tx(duvod)))
+      + '</p></div>';
+  }
   return '<button class="btn big" id="fond-zadost" style="width:100%;margin-top:12px">'
     + esc(tx('fond.zadat_o_clenstvi')) + '</button>';
 }
