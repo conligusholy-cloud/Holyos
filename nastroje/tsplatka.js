@@ -161,6 +161,43 @@ const pujcka = (castka, urok, mesicu, splaceno) => ({
   ok('a dlužníkovi se ta nenabízí', !/data-vyrovnani/.test(uDluznika),
     '— ten si o doplacení řekne sám');
 
+  // ── A totéž na kartě uzavřené nabídky ─────────────────────────────────────
+  // Tam se hráč na svou půjčku dívá: v Uzavřených na Burze. Stálo tam
+  // „doplatit naráz by teď stálo tolik" a žádné tlačítko, takže ho hra
+  // poslala hledat jinam — a hledal třikrát.
+  const kartaObchodu = (moje, stav, doplatek) => {
+    const o = { Math, String, Number, Object, Date,
+      tx: (klic, udaje) => TEXTY.t(klic, udaje, 'cs'), esc: (x) => String(x == null ? '' : x),
+      kcFull: (x) => String(Math.round(Number(x) || 0)),
+      mn: (n2, a) => a };
+    o.FINANCE = { pujcky: [{ id: 7, trade_id: 55, moje, stav: stav || 'bezi',
+      mesicu: 12, splaceno: 3, splatka: 6154113,
+      doplatek: doplatek == null ? 53200000 : doplatek,
+      zaplaceno: 18462339, celkem: 73849356 }], podily: [] };
+    vm2.createContext(o);
+    vm2.runInContext(telo(hra, 'jakToDopadloHtml'), o);
+    return o.jakToDopadloHtml({ id: 55, stav: 'prijato', predmet: 'pujcka' });
+  };
+  const obchodDluznik = kartaObchodu('dluzim');
+  const obchodVeritel = kartaObchodu('pujcil');
+  ok('u uzavřené nabídky je rovnou tlačítko na splacení',
+    /data-splatit="7"/.test(obchodDluznik) && /data-castka="53200000"/.test(obchodDluznik),
+    '— tam se hráč na tu půjčku dívá');
+  ok('a věřiteli tam svítí nabídka vyrovnání',
+    /data-vyrovnani="7"/.test(obchodVeritel));
+  ok('u doplacené půjčky už tlačítko není',
+    !/data-splatit|data-vyrovnani/.test(kartaObchodu('dluzim', 'splaceno')),
+    '— není co splácet');
+  // Poslední splátka může doběhnout dřív, než se půjčka stihne zavřít:
+  // pořád „běží", ale doplatit není co. Tlačítko „Splatit teď za 0" by
+  // bylo horší než žádné.
+  ok('ani u běžící půjčky s nulovým doplatkem',
+    !/data-splatit|data-vyrovnani/.test(kartaObchodu('dluzim', 'bezi', 0)),
+    '— tlačítko na nulu je horší než žádné');
+  ok('vazba z karty Půjčky a podíly je napojená i na Burzu',
+    /bindPujcky\('burza-body'\)/.test(hra),
+    '— jinak by tlačítko nic nedělalo');
+
   // ── Vyrovnání na serveru ──────────────────────────────────────────────────
   const vyr = trade.slice(trade.indexOf("} else if (predmet === 'vyrovnani')"),
     trade.indexOf("} else if (predmet === 'vstup')"));

@@ -2773,8 +2773,8 @@
   "hra.zbyva": "zbývá",
   "hra.zbyva_2": "zbývá",
   "hra.zbyva_dni": {
-    "one": "{n} den",
     "few": "{n} dny",
+    "one": "{n} den",
     "other": "{n} dní"
   },
   "hra.zbyva_splatit": "Zbývá splatit",
@@ -4300,6 +4300,7 @@
   "veta.splaceno_uver_doplacen": "Splaceno {penize:p1} — úvěr je doplacený.",
   "veta.splaceno_zbyva": "Splaceno {penize:p1}. Na úvěru zbývá {penize:p2}.",
   "veta.splaci_se_anuitne_kazdy_herni_mesic": "Splácí se anuitně každý herní měsíc, tedy každých dvanáct hodin. Se zástavou propadá prádlomat hned při první nezaplacené splátce. Bez zástavy má dlužník tři pokusy a pak mu dluh spadne do banky.",
+  "veta.splatit_tlacitko": "Splatit teď za {p1}",
   "veta.splatka_by_vysla_na": "Splátka by vyšla na {p1}",
   "veta.splatka_klesne_hned_ale_uver_pobezi": "Splátka klesne hned, ale úvěr poběží {p1} měsíců místo {p2}. Banka na tom vydělá — proto ti to ráda dá.",
   "veta.splatky_mesicne_bezi_dal": " Splátky {p1} měsíčně běží dál.",

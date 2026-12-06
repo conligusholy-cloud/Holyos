@@ -15777,7 +15777,18 @@ function jakToDopadloHtml(t) {
       + '<div class="bar"><i style="width:' + pct + '%"></i></div>'
       + (konec
           ? '<p class="fine ' + (p.stav === 'splaceno' ? 'ok' : 'err') + '">' + konec + '</p>'
-          : tx('veta.p_class_fine_zbyva', { p1: (p.mesicu - p.splaceno) }) + tx('veta.po_doplatit_naraz_by_ted_stalo', { p1: mn(p.mesicu - p.splaceno, esc(tx('hra.splatka_4')), esc(tx('hra.splatky')), esc(tx('hra.splatek'))), p2: kcFull(p.splatka), p3: kcFull(p.doplatek) }));
+          : tx('veta.p_class_fine_zbyva', { p1: (p.mesicu - p.splaceno) }) + tx('veta.po_doplatit_naraz_by_ted_stalo', { p1: mn(p.mesicu - p.splaceno, esc(tx('hra.splatka_4')), esc(tx('hra.splatky')), esc(tx('hra.splatek'))), p2: kcFull(p.splatka), p3: kcFull(p.doplatek) }))
+      // Na téhle kartě se hráč na půjčku dívá — tak tady musí i jít splatit.
+      // Dosud tu stálo „doplatit naráz by teď stálo tolik" a žádné tlačítko,
+      // takže ho hra poslala hledat jinam. Stejné atributy jako v kartě
+      // Půjčky a podíly, takže je napojí tatáž vazba.
+      + (konec || !(p.doplatek > 0) ? ''
+        : dluzim
+          ? '<div class="akce"><button class="btn sm sec" data-splatit="' + p.id
+            + '" data-castka="' + p.doplatek + '">'
+            + tx('veta.splatit_tlacitko', { p1: kcFull(p.doplatek) }) + '</button></div>'
+          : '<div class="akce"><button class="btn sm sec" data-vyrovnani="' + p.id + '">'
+            + esc(tx('pujcka.nabidnout_vyrovnani')) + '</button></div>');
   }
   if (t.predmet === 'podil') {
     var e = (FINANCE.podily || []).filter(function (x) { return x.trade_id === t.id; })[0];
