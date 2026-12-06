@@ -960,6 +960,16 @@ if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|route
   fi
 fi
 
+# Vidí ostatní hráči moje prádlomaty? Strop na GET /spots už jednou tiše
+# uřízl půlku mapy a nikdo si toho dlouho nevšiml.
+if git diff --cached --name-only | grep -qE 'routes/game-account\.routes\.js'; then
+  if ! node nastroje/tmapaviditelnost.js; then
+    echo ""
+    echo "STOP: viditelnost míst na mapě nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Kdo komu vzal místo. Evidence převodů nesmí shodit samotný převod a dopočet
 # staré historie z doručenek se nesmí spustit dvakrát.
 if git diff --cached --name-only | grep -qE 'routes/game-account\.routes\.js|services/game/prevody\.js|public/compounder/game/(game\.js|index\.html)|services/game/texty/cs\.json|prisma/'; then

@@ -2551,7 +2551,18 @@ async function dobehleVypovedi() {
   return hotove.length;
 }
 
-const claimPub = (c, me, firmy) => ({
+// Co je prázdné, se neposílá. Zábor má dvacet pět polí a u CIZÍHO místa je
+// jich většina schválně null — nájem, skóre, podmínky smlouvy ani výpověď
+// konkurenci nepatří. Posílat ty nully stejně stálo půlku odpovědi: mapa
+// jich veze tisíce a hráč na telefonu to musí stáhnout a rozparsovat.
+// Klient všechna ta pole čte přes `c.neco ? ... : ...` nebo `!!c.neco`, takže
+// mu chybějící klíč sedne stejně jako null.
+function bezPrazdnych(o) {
+  const out = {};
+  Object.keys(o).forEach((k) => { if (o[k] !== null && o[k] !== false) out[k] = o[k]; });
+  return out;
+}
+const claimPub = (c, me, firmy) => bezPrazdnych({
   // Id majitele potřebuje klient na to, aby mu šlo napsat do chatu.
   id: c.player_id,
   spot_id: c.spot_id, area_key: c.area_key, nick: c.nick,
@@ -2651,22 +2662,38 @@ router.post('/linka/udalost', requirePlayer, async (req, res, next) => {
 // GET /spots → kdo kde stojí. Bez parametru vrátí VŠECHNY zábory: hráč má na
 // mapě vidět konkurenci i ve městech, která sám neprozkoumal — jinak by na ni
 // narazil až náhodou. Volná místa zůstávají schovaná, ta se musí najít.
+// Strop na jednu odpověď. Býval 2000 a to už byla TICHÁ ZTRÁTA: ve hře je
+// přes čtyři tisíce prádlomatů a s pozemky ještě víc, takže se vracely jen
+// ty naposledy upravené a všechno starší bylo pro ostatní hráče neviditelné.
+// Kdo postavil síť a dál s ní nehýbal, zmizel konkurenci z mapy — a protože
+// se seznam řadil podle poslední změny, mizely celé země naráz.
+//
+// Odpověď se posílá zabalená (gzip) a prázdná pole se do ní nedávají vůbec
+// (bezPrazdnych), takže i plný seznam je řádově stovky kilobajtů.
+const SPOTS_STROP = 25000;
+
 router.get('/spots', async (req, res, next) => {
   try {
     const p = await currentPlayer(req);
     const areas = String(req.query.area || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 40);
     const rows = await prisma.gameSpotClaim.findMany({
       where: areas.length ? { area_key: { in: areas } } : {},
-      orderBy: { updated_at: 'desc' }, take: 2000,
+      orderBy: { updated_at: 'desc' }, take: SPOTS_STROP,
     });
     const firmy = await firmyMapa();
     await dobehleVypovedi();
     // Zasíťovaná místa: kde už přípojky jsou, platí další stavitel jen instalaci.
     const built = await prisma.gameSpotBuilt.findMany({
       where: areas.length ? { area_key: { in: areas } } : {},
-      select: { spot_id: true }, take: 4000,
+      select: { spot_id: true }, take: SPOTS_STROP,
     });
+    // Až se o strop opravdu zavadí, ať se to pozná z odpovědi a nehledá se to
+    // zase přes hlášku „ostatní nevidí moje prádlomaty v Kolumbii".
+    if (rows.length >= SPOTS_STROP) {
+      console.warn('[game] GET /spots naráží na strop ' + SPOTS_STROP + ' záborů');
+    }
     res.json({ ok: true, min_bid: TAKEOVER_MIN, fee: BID_FEE,
+      zkraceno: rows.length >= SPOTS_STROP,
       zasitovana: built.map((x) => x.spot_id),
       spots: rows.map((c) => claimPub(c, p ? p.id : 0, firmy)) });
   } catch (e) { next(e); }
