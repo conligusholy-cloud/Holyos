@@ -27,6 +27,7 @@ const VERZE = require('../services/game/stav-verze');
 const VLAST = require('../services/game/vlastnictvi');
 const PREDPL = require('../services/game/predplatne');
 const LIMITMIST = require('../services/game/limit-mist');
+const PREVODY = require('../services/game/prevody');
 // Zkratka do obsluhy: stx(req)('server.neco') vrátí hlášku v jazyce hráče.
 // Skládá se pro toho, KOMU se posílá — ne pro toho, kdo akci vyvolal.
 function stx(req) {
@@ -2539,6 +2540,11 @@ async function dobehleVypovedi() {
         },
       });
       await oznacPostaveny(sklad.id, c.spot_id);
+      // Komu se místo vzalo, si hra pamatuje — hráč jinak nemá jak zjistit,
+      // kdo mu síť ukusuje. Zápis nesmí shodit převod: místo už přešlo.
+      await PREVODY.zapis(prisma, { spot_id: c.spot_id, nazev: c.name,
+        z_id: c.player_id, z_nick: c.nick,
+        na_id: c.vyzyvatel_id, na_nick: c.vyzyvatel_nick, duvod: 'vypoved' });
       console.log('[game] místo přešlo po výpovědi:', c.spot_id, c.nick, '→', c.vyzyvatel_nick);
     } catch (e) { console.warn('[game] dobehnuti vypovedi:', e.message); }
   }
@@ -2931,6 +2937,7 @@ router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
       data: { used_at: new Date(), used_on: 'prepad:' + cil } });
     if (!vzal.count) return res.status(409).json({ error: stx(req)('server.prepad_nemas') });
     const vzata = [];
+    const prevody = [];
     for (const c of lze) {
       try {
         const novyRent = Math.max(1, Math.ceil(c.rent * (1 + pct / 100)));
@@ -2954,8 +2961,12 @@ router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
         if (!zmena.count) continue;
         if (sklad && sklad.ok) await oznacPostaveny(sklad.id, c.spot_id);
         vzata.push({ spot_id: c.spot_id, rent: novyRent, model: c.model });
+        prevody.push({ spot_id: c.spot_id, nazev: c.name,
+          z_id: c.player_id, z_nick: c.nick,
+          na_id: req.player.id, na_nick: req.player.nick, duvod: 'prepad' });
       } catch (e) { console.warn('[game] přepad ' + c.spot_id + ':', e.message); }
     }
+    await PREVODY.zapisVic(prisma, prevody);
     // Přepadený se to musí dozvědět hned a jmenovitě — bere se mu majetek,
     // na který se v téhle hře dá spoléhat jen do chvíle, než někdo zaplatí.
     if (vzata.length) {
@@ -2969,6 +2980,54 @@ router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
       + ' míst hráči #' + cil + ' (+' + pct + ' %)');
     res.json({ ok: true, vzato: vzata.length, spoty: vzata,
       preskoceno: rows.length - lze.length });
+  } catch (e) { next(e); }
+});
+
+// GET /spots/souboje → kdo komu vzal kolik míst
+//
+// Dva seznamy: kdo bral mně a komu jsem bral já, oba sečtené po protistraně
+// a seřazené od toho, kdo ubral nejvíc. Součástí je i seznam konkrétních míst
+// — ten mají jen řádky zapsané od chvíle, kdy se převody začaly evidovat.
+//
+// Starší převody jsou dopočítané z doručenek (viz services/game/prevody.js):
+// nesou jen počet a u výpovědí nevíme, jestli je nájemce nakonec dorovnal.
+// Proto se u takové protistrany posílá priznak „dopocet" a hra to u ní napíše.
+router.get('/spots/souboje', requirePlayer, async (req, res, next) => {
+  try {
+    await PREVODY.dopocitej(prisma).catch(() => null);
+    const ja = req.player.id;
+    const [ztratyR, ziskyR, firmy] = await Promise.all([
+      prisma.gameSpotPrevod.findMany({ where: { z_id: ja }, orderBy: { kdy: 'desc' }, take: 3000 }),
+      prisma.gameSpotPrevod.findMany({ where: { na_id: ja }, orderBy: { kdy: 'desc' }, take: 3000 }),
+      firmyMapa(),
+    ]);
+    // Protistrana bez id (nenalezená firma z dopočtu) se slučuje aspoň podle
+    // jména — jinak by se stejný útočník rozpadl na řádek za každou doručenku.
+    const slozit = (rows, kdoId, kdoNick) => {
+      const m = new Map();
+      rows.forEach((r) => {
+        const id = r[kdoId];
+        const nick = String(r[kdoNick] || '?');
+        const klic = id != null ? 'h' + id : 'j' + nick.toLowerCase();
+        const z = m.get(klic) || { id: id != null ? id : null, nick,
+          firma: (id != null && firmy[id] && firmy[id].firma) || nick,
+          znak: (id != null && firmy[id] && firmy[id].znak) || null,
+          pocet: 0, vypoved: 0, prepad: 0, dopocet: false, posledni: r.kdy, mista: [] };
+        z.pocet += r.pocet;
+        if (r.duvod === 'prepad') z.prepad += r.pocet; else z.vypoved += r.pocet;
+        if (r.zdroj === 'dopocet') z.dopocet = true;
+        if (new Date(r.kdy) > new Date(z.posledni)) z.posledni = r.kdy;
+        // Místa jen od nejnovějšího; víc než dvacet už hráč stejně nečte.
+        if (r.spot_id && z.mista.length < 20) {
+          z.mista.push({ spot_id: r.spot_id, nazev: r.nazev, kdy: r.kdy, duvod: r.duvod });
+        }
+        m.set(klic, z);
+      });
+      return Array.from(m.values()).sort((a, b) => b.pocet - a.pocet);
+    };
+    res.json({ ok: true,
+      ztraty: slozit(ztratyR, 'na_id', 'na_nick'),
+      zisky: slozit(ziskyR, 'z_id', 'z_nick') });
   } catch (e) { next(e); }
 });
 

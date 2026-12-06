@@ -8106,6 +8106,39 @@ model GameSpotClaim {
   @@map("game_spot_claims")
 }
 
+// Kdo komu vzal místo. Hra o tom dosud nevedla nic — u záboru zůstalo jen
+// počítadlo takeovers, které neříká, komu se místo vzalo, a doručenka o
+// přepadu se dala přečíst jednou a tím to končilo. Hráč tak neměl jak zjistit,
+// kdo ho ve které zemi vytlačuje.
+//
+// Řádek vzniká při KAŽDÉM převodu: když doběhne výpovědní doba i když místo
+// přejde bleskovým převzetím. Starší převody se dopočítaly z doručenek, které
+// o nich tehdy přišly — ty mají zdroj „dopocet", prázdné spot_id a pocet
+// rovnou tomu, kolik míst doručenka hlásila.
+model GameSpotPrevod {
+  id       Int      @id @default(autoincrement())
+  // U dopočítaných řádků prázdné: doručenka nesla jen počet, ne která místa.
+  spot_id  String?  @db.VarChar(120)
+  nazev    String?  @db.VarChar(160)
+  z_id     Int                           // kdo o místo přišel
+  z_nick   String   @db.VarChar(24)
+  // Útočník z dopočtu se nemusí podařit najít: doručenka nese jméno firmy a to
+  // se dá mezitím přejmenovat. Pak zůstane jen jméno a na jeho straně se
+  // převod neukáže.
+  na_id    Int?                          // kdo místo získal
+  na_nick  String   @db.VarChar(24)
+  pocet    Int      @default(1)
+  duvod    String   @db.VarChar(12)      // vypoved | prepad
+  zdroj    String   @default("zapis") @db.VarChar(8)   // zapis | dopocet
+  // Doručenka, ze které dopočet vznikl. Unikátní, ať se historie nezdvojí.
+  dor_id   Int?     @unique
+  kdy      DateTime @default(now())
+
+  @@index([z_id, kdy])
+  @@index([na_id, kdy])
+  @@map("game_spot_prevody")
+}
+
 // ─── Unie prádlomatů: pozdní hra ─────────────────────────────────────────────
 // Až má hráč stovky prádlomatů, přestanou být peníze vzácné a hra se změní na
 // hromadění čísel. Novou vzácností jsou území a ostatní hráči: master partner

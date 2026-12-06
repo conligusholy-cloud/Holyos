@@ -960,6 +960,16 @@ if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|route
   fi
 fi
 
+# Kdo komu vzal místo. Evidence převodů nesmí shodit samotný převod a dopočet
+# staré historie z doručenek se nesmí spustit dvakrát.
+if git diff --cached --name-only | grep -qE 'routes/game-account\.routes\.js|services/game/prevody\.js|public/compounder/game/(game\.js|index\.html)|services/game/texty/cs\.json|prisma/'; then
+  if ! node nastroje/tsouboje.js; then
+    echo ""
+    echo "STOP: souboje o místa nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Jeden hráč, víc fondů. Pravidlo drželo v databázi částečným unikátním
 # indexem — a každá akce ve fondu musí vědět, O KTERÝ fond jde.
 if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|routes/game-account\.routes\.js|prisma/'; then

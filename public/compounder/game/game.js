@@ -60,7 +60,7 @@ function prelozStatickyText() {
   dej('#net-do-vyvoje', 'hra.zal_jak_si_vedu');
   [['data-net', { moje: 'hra.zal_moje_sit', stroje: 'hra.stroje', mista: 'hra.zal_mista', vyvoj: 'hra.zal_vyvoj', zebricek: 'hra.zal_zebricek', unie: 'hra.zal_unie' }],
    ['data-stroj', { zisk: 'hra.zisk', trzby: 'hra.trzby', poruchy: 'hra.zal_poruchy', navratnost: 'mapa.navratnost' }],
-   ['data-misto', { vse: 'hra.vse', moje: 'hra.moje', volna: 'hra.zal_volna', cizi: 'hra.zal_konkurence' }],
+   ['data-misto', { vse: 'hra.vse', moje: 'hra.moje', volna: 'hra.zal_volna', cizi: 'hra.zal_konkurence', souboje: 'hra.zal_souboje' }],
    ['data-zeb', { pradlomaty: 'hra.pradlomaty', zisk: 'hra.zisk', jmeni: 'hra.zal_jmeni', fondy: 'hra.zal_fondy', hvezdy: 'hra.zal_hvezdicky', pozvanky: 'hra.zal_pozvanky', zeme: 'hra.zal_zeme', uzemi: 'hra.zal_unie_uzemi' }]
   ].forEach(function (g) {
     Object.keys(g[1]).forEach(function (v) { dej('[' + g[0] + '="' + v + '"]', g[1][v]); });
@@ -9168,9 +9168,80 @@ function mistoRadek(r) {
     + '<i>' + stav + '</i></span>'
     + '<b class="' + skoreTrida(sp.score) + '">' + Math.round(sp.score) + '</b></div>';
 }
+// ─── Souboje o místa ─────────────────────────────────────────────────────────
+// Kdo mi kolik míst vzal a komu jsem je vzal já. Hra sama o tom nic neví —
+// místo prostě jednoho dne zmizí ze sítě a stroj se vrátí na sklad. Evidenci
+// vede server (services/game/prevody.js), tady se jen vykresluje.
+//
+// Starší převody jsou dopočítané z doručenek: nesou počet, ne která místa to
+// byla, a u přeplaceného nájmu ani to, jestli se nájemce nakonec ubránil.
+// U takové protistrany se to napíše rovnou k ní, ať se číslo nebere jako jisté.
+var SOUBOJE = null;        // null = ještě se nenačetlo
+var SOUBOJE_OTEVRENO = {}; // které řádky má hráč rozbalené
+function soubojeNacti(then) {
+  api('/spots/souboje').then(function (r) {
+    SOUBOJE = (r.ok && r.j && r.j.ok) ? r.j : { chyba: true, ztraty: [], zisky: [] };
+    if (then) then();
+  }).catch(function () {
+    SOUBOJE = { chyba: true, ztraty: [], zisky: [] };
+    if (then) then();
+  });
+}
+function soubojeRadek(x, smer) {
+  var klic = smer + ':' + (x.id != null ? x.id : x.nick);
+  var rozpad = [];
+  if (x.vypoved) rozpad.push(tx('obecne.mist', { n: x.vypoved }) + ' \u2014 ' + tx('souboje.duvod_vypoved'));
+  if (x.prepad) rozpad.push(tx('obecne.mist', { n: x.prepad }) + ' \u2014 ' + tx('souboje.duvod_prepad'));
+  var detail = SOUBOJE_OTEVRENO[klic]
+    ? '<div class="misto-detail muted small" style="padding:4px 10px 10px">'
+      + (x.mista && x.mista.length
+        ? '<b>' + esc(tx('souboje.ktera_mista')) + '</b><br>'
+          + x.mista.map(function (m) {
+            return esc(m.nazev || m.spot_id) + ' \u00b7 ' + datumKratce(m.kdy)
+              + ' \u00b7 ' + esc(tx(m.duvod === 'prepad' ? 'souboje.duvod_prepad' : 'souboje.duvod_vypoved'));
+          }).join('<br>')
+        : esc(tx('souboje.mista_neznama')))
+      + (x.dopocet ? '<br>' + esc(tx('souboje.dopocet_popis')) : '')
+      + '</div>'
+    : '';
+  return '<div class="zeb-row souboj" data-souboj="' + esc(klic) + '">'
+    + '<span class="nick">' + esc(x.firma || x.nick)
+    + '<i>' + esc(rozpad.join(' \u00b7 ')) + '</i>'
+    + '<i>' + esc(tx('veta.souboje_naposledy', { p1: datumKratce(x.posledni) }))
+    + (x.dopocet ? ' \u00b7 ' + esc(tx('souboje.dopocet')) : '') + '</i></span>'
+    + '<b class="' + (smer === 'z' ? 'err' : 'ok') + '">' + Math.round(x.pocet) + '</b></div>'
+    + detail;
+}
+function soubojeHtml() {
+  if (SOUBOJE === null) return '<div class="empty">' + esc(tx('souboje.nacitam')) + '</div>';
+  if (SOUBOJE.chyba) return '<div class="empty err">' + esc(tx('souboje.chyba')) + '</div>';
+  var ztraty = SOUBOJE.ztraty || [], zisky = SOUBOJE.zisky || [];
+  return '<h3 style="margin:14px 0 2px">' + esc(tx('souboje.nadpis')) + '</h3>'
+    + '<div class="muted small" style="margin-bottom:10px">' + esc(tx('souboje.popis')) + '</div>'
+    + '<h4 style="margin:12px 0 4px">' + esc(tx('souboje.ztraty')) + '</h4>'
+    + (ztraty.length ? ztraty.map(function (x) { return soubojeRadek(x, 'z'); }).join('')
+        : '<div class="empty">' + esc(tx('souboje.nic_ztraty')) + '</div>')
+    + '<h4 style="margin:16px 0 4px">' + esc(tx('souboje.zisky')) + '</h4>'
+    + (zisky.length ? zisky.map(function (x) { return soubojeRadek(x, 'n'); }).join('')
+        : '<div class="empty">' + esc(tx('souboje.nic_zisky')) + '</div>');
+}
 function paintMista() {
   var box = $('mista-body');
   if (!box) return;
+  // Souboje nejsou filtr seznamu míst, ale vlastní pohled — proto hned tady,
+  // než se vůbec začnou skládat řádky míst.
+  if (MISTA_FILTR === 'souboje') {
+    box.innerHTML = soubojeHtml();
+    if (SOUBOJE === null) soubojeNacti(function () { if (MISTA_FILTR === 'souboje') paintMista(); });
+    [].forEach.call(box.querySelectorAll('[data-souboj]'), function (el) {
+      el.onclick = function () {
+        var k = el.getAttribute('data-souboj');
+        SOUBOJE_OTEVRENO[k] = !SOUBOJE_OTEVRENO[k];
+        paintMista();
+      };
+    });
+    return;
+  }
   var vse = vsechnaMista();
   var list = MISTA_FILTR === 'vse' ? vse : vse.filter(function (r) { return r.stav === MISTA_FILTR; });
   var pocty = { moje: 0, volna: 0, cizi: 0 };
@@ -17335,6 +17406,9 @@ $('burza-nova').onclick = novaNabidkaSheet;
 [].forEach.call(document.querySelectorAll('[data-misto]'), function (b) {
   b.onclick = function () {
     MISTA_FILTR = b.getAttribute('data-misto');
+    // Souboje se načítají ze serveru. Při každém otevření záložky znovu —
+    // mezitím mohl někdo další místo vzít a stará čísla by lhala.
+    if (MISTA_FILTR === 'souboje') SOUBOJE = null;
     [].forEach.call(document.querySelectorAll('[data-misto]'), function (x) { x.classList.toggle('on', x === b); });
     paintMista();
   };
