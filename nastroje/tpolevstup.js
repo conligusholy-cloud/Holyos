@@ -44,10 +44,10 @@ ok('strop není v atributu max', !/max="/.test(pole),
 ok('pole je pořád číselné', /type="number"/.test(pole) && /inputmode="numeric"/.test(pole),
   '— na mobilu musí naskočit číselná klávesnice');
 ok('nejnižší počet je jedna', /min="1"/.test(pole));
-ok('strop je napsaný pod polem', /tx\('prepad\.nejvyse', \{ p1: strop \}\)/.test(sheet),
+ok('strop je napsaný pod polem', /tx\('prepad\.strop_veta', \{ p1: strop \}\)/.test(sheet),
   '— sražení na menší číslo nesmí být překvapení');
-ok('text o stropu je v katalogu', !!cs['prepad.nejvyse']);
-ok('a říká i proč', /pra[čc]ku|pra[čc]ek/.test(String(cs['prepad.nejvyse'] || '')),
+ok('text o stropu je v katalogu', !!cs['prepad.strop_veta']);
+ok('a říká i proč', /stroj/.test(String(cs['prepad.strop_veta'] || '')),
   '— samotné „nejvýš 1" nedává smysl');
 
 // ── Strop drží kód, ne prohlížeč ──────────────────────────────────────────
@@ -55,7 +55,7 @@ const fn = hra.slice(hra.indexOf('function prepadKolik() {'),
   hra.indexOf('function prepadProcent() {'));
 // Strop si drží prepadKolik() sám, ne prohlížeč — tohle je ta skutečná funkce
 // ze hry, jen s falešným skladem (3 pračky) a pěti místy k převzetí.
-const ctx = { Math: Math, Number: Number, hodnota: '' };
+const ctx = { Math: Math, Number: Number, hodnota: '', PREPAD_STROP: 50 };
 ctx.skladKusu = () => 3;
 ctx.prepadKandidati = () => [1, 2, 3, 4, 5];
 ctx.$ = () => ({ value: ctx.hodnota });

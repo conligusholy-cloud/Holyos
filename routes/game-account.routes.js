@@ -176,6 +176,11 @@ const OBHLIDKY_KINDS = Object.keys(OBHLIDKY);
 const PREPAD = {
   prepad: { kind: 'prepad', price: 4900, bezBalicku: true },
 };
+// Nejvíc míst na jeden kus. Dokud strop nebyl, rozhodoval o počtu prohlížeč
+// a server bral seznam, jaký dostal — jedním kusem šlo sebrat hráči celou
+// síť naráz (395 míst v jedné akci, 6. 12. 2026). Útok tím nekončí, jen se
+// musí dávkovat po kusech, a napadený má mezi dávkami čas zareagovat.
+const PREPAD_STROP = 50;
 const PREPAD_KINDS = Object.keys(PREPAD);
 
 // ─── Dodat všechno z cesty ───────────────────────────────────────────────────
@@ -2958,6 +2963,35 @@ router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
     if (!lze.length) {
       return res.status(409).json({ error: stx(req)('server.prepad_neni_co_vzit') });
     }
+    // Sklad hlídá SERVER, ne prohlížeč. Dřív o počtu rozhodoval klient a server
+    // vzal, co dostal — kdo si upravil hru v prohlížeči, sebral jedním kusem
+    // celou cizí síť, a to i na místech, na která žádný stroj neměl. Na každé
+    // převzaté místo musí být jeden volný stroj TÉHOŽ modelu; co není čím
+    // obsadit, se nebere. Stejná definice volného stroje jako v najdiStroj(),
+    // ať se ty dvě cesty nerozejdou.
+    const volne = await prisma.gameOrder.groupBy({
+      by: ['model'],
+      where: { player_id: req.player.id, postaveno_at: null, zruseno_at: null },
+      _count: { _all: true },
+    }).catch(() => []);
+    const skladem = new Map(volne.map((x) => [x.model, x._count._all]));
+    const berem = [];
+    let bezStroje = 0;
+    for (const c of lze) {
+      if (berem.length >= PREPAD_STROP) break;
+      // Zábor bez stroje (holé místo) stroj nepotřebuje — není co přestěhovat.
+      if (c.model) {
+        const mam = skladem.get(c.model) || 0;
+        if (mam <= 0) { bezStroje++; continue; }
+        skladem.set(c.model, mam - 1);
+      }
+      berem.push(c);
+    }
+    // Kus se nespotřebuje za nic: když není čím obsadit ani jedno místo,
+    // hráč se to dozví a balíček mu zůstane.
+    if (!berem.length) {
+      return res.status(409).json({ error: stx(req)('server.prepad_nemas_stroje') });
+    }
     // Kus se spotřebuje jednou, i kdyby hráč poslal dvě žádosti naráz.
     const vzal = await prisma.gameCard.updateMany({
       where: { id: kus.id, used_at: null },
@@ -2965,7 +2999,7 @@ router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
     if (!vzal.count) return res.status(409).json({ error: stx(req)('server.prepad_nemas') });
     const vzata = [];
     const prevody = [];
-    for (const c of lze) {
+    for (const c of berem) {
       try {
         const novyRent = Math.max(1, Math.ceil(c.rent * (1 + pct / 100)));
         const sklad = await najdiStroj(req.player.id, c.model, c.spot_id);
@@ -3006,7 +3040,11 @@ router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
     console.log('[game] přepad: ' + req.player.nick + ' vzal ' + vzata.length
       + ' míst hráči #' + cil + ' (+' + pct + ' %)');
     res.json({ ok: true, vzato: vzata.length, spoty: vzata,
-      preskoceno: rows.length - lze.length });
+      preskoceno: rows.length - lze.length,
+      // Co se nevzalo a proč — jinak hráč vidí jen menší číslo a neví, čím to je.
+      bez_stroje: bezStroje,
+      nad_strop: Math.max(0, lze.length - bezStroje - berem.length),
+      strop: PREPAD_STROP });
   } catch (e) { next(e); }
 });
 

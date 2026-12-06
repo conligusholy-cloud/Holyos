@@ -49,6 +49,9 @@ function ctx(spoty, skoreMap, stock) {
     PREPAD_SPOTY: spoty,
     PREPAD_SKORE: skoreMap || {},
     PREPAD_PCT: 20,
+    // Strop na jednu akci se bere ze hry, ne natvrdo — ať test sleduje,
+    // co je v kódu, a ne co si pamatoval autor.
+    PREPAD_STROP: Number((hra.match(/var PREPAD_STROP = (\d+);/) || [])[1]),
     $: () => null,                       // bez DOM: bere se výchozí hodnota
     inStock: (k) => (c.S.stock && c.S.stock[k]) || 0,
     economics: (sp, k) => ({ profit: (sp.score || 0) * (k === 'flex' ? 10 : 6), conn: 1000 }),
@@ -105,6 +108,13 @@ const sp = (id, model, pozemek) => ({ spot_id: id, name: id, model: model || 'fl
   ok('a bleskové převzetí si ho do fronty opravdu ukládá',
     (hra.match(/areaId: c\.area_key, sp: prepadMisto\(c\)/g) || []).length === 1,
     '— hromadné přeplacení s výpovědní dobou hra už nenabízí, zůstalo jen tohle');
+
+  // Strop drží server; hra ho má jen proto, aby nenabízela víc, než se vezme.
+  // Když se ta dvě čísla rozejdou, hráč si vybere místa, která nedostane.
+  const stropHra = Number((hra.match(/var PREPAD_STROP = (\d+);/) || [])[1]);
+  const stropServer = Number((uct.match(/const PREPAD_STROP = (\d+);/) || [])[1]);
+  ok('strop ve hře sedí se stropem na serveru', stropHra === stropServer && stropHra > 0,
+    '— hra ' + stropHra + ', server ' + stropServer);
 
   // ── Hromadná výzva na serveru ──────────────────────────────────────────────
   ok('routa hromadné výzvy existuje', vyzva.length > 500);

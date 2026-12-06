@@ -960,6 +960,16 @@ if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|route
   fi
 fi
 
+# Bleskové převzetí: sklad a strop hlídá SERVER. Dřív o počtu rozhodoval
+# prohlížeč a jedním kusem šlo sebrat hráči celou síť.
+if git diff --cached --name-only | grep -qE 'routes/game-account\.routes\.js|public/compounder/game/game\.js|services/game/texty/cs\.json'; then
+  if ! node nastroje/tprepadsklad.js; then
+    echo ""
+    echo "STOP: sklad a strop u bleskového převzetí nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Okno „Zaplatit kartou". Kusové věci (bleskové převzetí, dovoz, obhlídky)
 # spadly do větve pro laundry a počítalo se u nich „za korunu dostaneš 0 L$".
 if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|services/game/texty/cs\.json'; then

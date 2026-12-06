@@ -9435,6 +9435,9 @@ function otevriMisto(id) {
 // Víc míst, než na kolik má stroje, přebrat nejde — jinak by držel zábory,
 // na kterých nic nestojí.
 var PREPAD_CIL = null;        // { id, nick, firma, znak }
+// Nejvíc míst na jeden kus. Drží ho SERVER (PREPAD_STROP v game-account);
+// tady je jen proto, aby panel nenabízel víc, než se stejně vezme.
+var PREPAD_STROP = 50;
 var PREPAD_SPOTY = [];        // co cíl drží, ze serveru
 var PREPAD_PCT = 20;          // o kolik procent přehodím nájem
 var PREPAD_ZEBRICEK = null;   // žebříček hráčů, načte se při prvním otevření
@@ -9517,7 +9520,7 @@ function prepadKandidati() {
 }
 function prepadKolik() {
   var vstup = $('prepad-kolik');
-  var strop = Math.min(skladKusu(), prepadKandidati().length);
+  var strop = Math.min(skladKusu(), prepadKandidati().length, PREPAD_STROP);
   var chce = vstup ? Math.round(Number(vstup.value) || 0) : strop;
   return Math.max(0, Math.min(strop, chce));
 }
@@ -9580,7 +9583,7 @@ function prepadPanel() {
       ? '<label class="fld"><span>' + esc(tx('prepad.preberu')) + '</span>'
         + '<input id="prepad-kolik" class="inp" type="number" inputmode="numeric" min="1"'
         + ' value="' + strop + '"></label>'
-        + '<p class="fine">' + tx('prepad.nejvyse', { p1: strop }) + '</p>'
+        + '<p class="fine">' + tx('prepad.strop_veta', { p1: strop }) + '</p>'
         + '<label class="fld"><span>' + esc(tx('prepad.o_kolik')) + '</span>'
         + '<input id="prepad-pct" class="inp" type="number" inputmode="numeric" min="20" step="5" value="'
         + PREPAD_PCT + '"></label>'
@@ -9657,7 +9660,13 @@ function prepadHned(btn) {
     });
     if (ME && ME.cards) ME.cards.prepad = Math.max(0, (ME.cards.prepad || 1) - 1);
     save(); paint(); loadClaims(); closeSheet();
-    toast(tx('veta.prepad_vzato', { p1: r.j.vzato || 0, p2: r.j.preskoceno || 0 }),
+    // Menší číslo, než hráč čekal, musí mít důvod. Server říká tři: vlastní
+    // pozemek, chybějící stroj skladem a strop na jednu akci.
+    toast(tx('veta.prepad_vzato', { p1: r.j.vzato || 0, p2: r.j.preskoceno || 0 })
+      + ((r.j.bez_stroje || r.j.nad_strop)
+        ? tx('veta.prepad_vzato_zbytek', { p1: r.j.bez_stroje || 0,
+            p2: r.j.nad_strop || 0, p3: r.j.strop || PREPAD_STROP })
+        : ''),
       r.j.vzato ? 'ok' : 'err');
   }).catch(function () { btn.disabled = false; toast(esc(tx('hra.server_neodpovida')), 'err'); });
 }
