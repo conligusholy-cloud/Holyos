@@ -9439,6 +9439,10 @@ var PREPAD_CIL = null;        // { id, nick, firma, znak }
 // tady je jen proto, aby panel nenabízel víc, než se stejně vezme.
 var PREPAD_STROP = 50;
 var PREPAD_SPOTY = [];        // co cíl drží, ze serveru
+// Podmínky smlouvy na převzatých místech. Dřív se braly natvrdo — neurčito a
+// měsíc výpovědi — takže hráč o místo přišel stejně snadno, jak ho vzal.
+var PREPAD_DOBA = 0;          // vázanost v herních měsících
+var PREPAD_VYP = 1;           // výpovědní doba v herních měsících
 var PREPAD_PCT = 20;          // o kolik procent přehodím nájem
 var PREPAD_ZEBRICEK = null;   // žebříček hráčů, načte se při prvním otevření
 
@@ -9562,7 +9566,7 @@ function prepadPanel() {
   var kand = prepadKandidati();
   var zem = PREPAD_SPOTY.length - kand.length;
   var pracky = skladKusu();
-  var strop = Math.min(pracky, kand.length);
+  var strop = Math.min(pracky, kand.length, PREPAD_STROP);
   var mam = ownedOf('prepad');
   if (!PREPAD_SPOTY.length) {
     return sheet('<h3>⚡ ' + esc(h.firma || h.nick || '') + '</h3>'
@@ -9587,6 +9591,25 @@ function prepadPanel() {
         + '<label class="fld"><span>' + esc(tx('prepad.o_kolik')) + '</span>'
         + '<input id="prepad-pct" class="inp" type="number" inputmode="numeric" min="20" step="5" value="'
         + PREPAD_PCT + '"></label>'
+        // Podmínky se nabízejí stejné jako u poctivě sjednaného nájmu, včetně
+        // příplatku — jinak by bylo převzetí lepší než domluva s majitelem.
+        + '<p class="muted small" style="margin:14px 0 4px"><b>'
+        + esc(tx('prepad.podminky')) + '</b></p>'
+        + '<div class="seg sub najem-seg">' + NAJEM_DOBY.map(function (d) {
+            return '<button class="' + (d.m === PREPAD_DOBA ? 'on' : '') + '" data-prepad-doba="' + d.m + '">'
+              + (d.m ? (d.m / 12) + (d.m === 12 ? ' rok' : (d.m < 60 ? ' roky' : ' let')) : esc(tx('hra.neurcito'))) + '</button>';
+          }).join('') + '</div>'
+        + '<p class="muted small" style="margin:10px 0 4px"><b>'
+        + esc(tx('hra.vypovedni_doba')) + '</b></p>'
+        + '<div class="seg sub najem-seg">' + NAJEM_VYPOVEDI.map(function (m) {
+            return '<button class="' + (m === PREPAD_VYP ? 'on' : '') + '" data-prepad-vyp="' + m + '">'
+              + m + '</button>';
+          }).join('') + '</div>'
+        + (najemKoef(PREPAD_DOBA, PREPAD_VYP) > 1
+            ? '<div class="kv"><span>' + esc(tx('prepad.priplatek')) + '</span><b class="warn">+'
+              + Math.round((najemKoef(PREPAD_DOBA, PREPAD_VYP) - 1) * 100) + ' %</b></div>'
+            : '')
+        + '<p class="fine">' + esc(tx('prepad.podminky_fine')) + '</p>'
       : '<p class="fine err">' + esc(tx('prepad.nemas_pracky')) + '</p>')
     // Hromadné přeplacení s výpovědní dobou tu bývalo vedle bleskového převzetí.
     // Pryč: dva způsoby téhož vedle sebe a ten pomalejší si bral poplatek za
@@ -9609,6 +9632,18 @@ function prepadPanel() {
     + kand.slice(0, Math.max(strop, 20)).map(prepadRadek).join(''));
   var hn = $('prepad-hned');
   if (hn) hn.onclick = function () { prepadHned(hn); };
+  [].forEach.call(document.querySelectorAll('[data-prepad-doba]'), function (el) {
+    el.onclick = function () {
+      PREPAD_DOBA = parseInt(el.getAttribute('data-prepad-doba'), 10) || 0;
+      prepadPanel();
+    };
+  });
+  [].forEach.call(document.querySelectorAll('[data-prepad-vyp]'), function (el) {
+    el.onclick = function () {
+      PREPAD_VYP = Math.max(1, parseInt(el.getAttribute('data-prepad-vyp'), 10) || 1);
+      prepadPanel();
+    };
+  });
   var kp = $('prepad-koupit');
   if (kp) kp.onclick = function () { buyCash(PREPAD_CAT.kind); };
 }
@@ -9646,6 +9681,7 @@ function prepadHned(btn) {
   var vybrane = prepadKandidati().slice(0, kolik);
   btn.disabled = true;
   apiJson('/spots/prepad', { cil_id: PREPAD_CIL.id, pct: pct,
+    doba_mesicu: PREPAD_DOBA, vypoved_mesicu: PREPAD_VYP,
     spoty: vybrane.map(function (c) { return c.spot_id; }) }).then(function (r) {
     btn.disabled = false;
     if (!r.ok) return toast((r.j && r.j.error) || esc(tx('hra.nepovedlo_se_8')), 'err');

@@ -2502,6 +2502,17 @@ const BID_FEE = 5000;       // co stojí neúspěšné vyjednávání (informati
 // Konkurent nevidí ani nájem, ani podmínky — přihazuje naslepo.
 const VYPOVED_MAX = 12;          // nejdelší výpovědní doba v herních měsících
 const VAZANOST_MAX = 60;         // nejdelší vázanost v herních měsících (5 let)
+// Příplatek za sjednané podmínky. Stejná čísla jako v game.js (NAJEM_ZA_ROK,
+// NAJEM_ZA_MESIC) — u přebírání je musí počítat SERVER, protože nájem si tam
+// na rozdíl od běžného zabrání počítá sám. Bez příplatku by pětiletá vázanost
+// z bleskového převzetí byla zadarmo, a tedy lepší než cokoli, co si hráč
+// vyjedná poctivě.
+const NAJEM_ZA_ROK = 0.05;       // +5 % nájmu za každý rok vázanosti
+const NAJEM_ZA_MESIC = 0.03;     // +3 % za každý měsíc výpovědní doby nad jeden
+function najemKoef(dobaM, vypM) {
+  return 1 + (Math.max(0, dobaM) / 12) * NAJEM_ZA_ROK
+    + Math.max(0, (vypM || 1) - 1) * NAJEM_ZA_MESIC;
+}
 const ODSTUPNE_MAX = 6;          // vlastní výpověď z doby určité stojí nejvýš 6 nájmů
 function mesicu(n, max) {
   const v = Math.round(Number(n) || 0);
@@ -2939,6 +2950,12 @@ router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
     const pct = Math.max(0, Math.min(500, Math.round(Number(b.pct) || 0)));
     const spoty = (Array.isArray(b.spoty) ? b.spoty : [])
       .map((x) => String(x || '').slice(0, 120)).filter(Boolean).slice(0, 500);
+    // Podmínky smlouvy na převzatých místech. Dřív se braly natvrdo — neurčito
+    // a měsíc výpovědi — takže hráč o místo přišel stejně snadno, jak ho vzal.
+    // Platí za ně stejný příplatek jako u poctivě sjednaného nájmu.
+    const doba = mesicu(b.doba_mesicu, VAZANOST_MAX);
+    const vypoved = Math.max(1, mesicu(b.vypoved_mesicu, VYPOVED_MAX));
+    const koef = najemKoef(doba, vypoved);
     if (!Number.isFinite(cil) || cil === req.player.id) {
       return res.status(400).json({ error: stx(req)('server.takovy_hrac_tu_neni') });
     }
@@ -3001,7 +3018,7 @@ router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
     const prevody = [];
     for (const c of berem) {
       try {
-        const novyRent = Math.max(1, Math.ceil(c.rent * (1 + pct / 100)));
+        const novyRent = Math.max(1, Math.ceil(c.rent * (1 + pct / 100) * koef));
         const sklad = await najdiStroj(req.player.id, c.model, c.spot_id);
         // Stroj původního nájemce se vrací na sklad — stejně jako když
         // doběhne výpovědní doba. Bez toho mu server eviduje stroj, který
@@ -3016,7 +3033,8 @@ router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
           where: { spot_id: c.spot_id, player_id: cil },
           data: { player_id: req.player.id, nick: req.player.nick,
             rent: novyRent, takeovers: { increment: 1 },
-            vazano_do: null, vypoved_mesicu: 1,
+            vazano_do: doba ? new Date(Date.now() + doba * MESIC_MS) : null,
+            vypoved_mesicu: vypoved,
             vypoved_do: null, vyzyvatel_id: null, vyzyvatel_nick: null,
             vyzyvatel_rent: null, vyzyvatel_model: null } });
         if (!zmena.count) continue;
@@ -3043,6 +3061,8 @@ router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
       preskoceno: rows.length - lze.length,
       // Co se nevzalo a proč — jinak hráč vidí jen menší číslo a neví, čím to je.
       bez_stroje: bezStroje,
+      // Podmínky, za kterých místa přešla — hra si podle nich srovná nájem.
+      doba_mesicu: doba, vypoved_mesicu: vypoved, koef: Math.round(koef * 1000) / 1000,
       nad_strop: Math.max(0, lze.length - bezStroje - berem.length),
       strop: PREPAD_STROP });
   } catch (e) { next(e); }

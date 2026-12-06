@@ -960,6 +960,16 @@ if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|route
   fi
 fi
 
+# Podmínky smlouvy na převzatých místech. Příplatek za ně musí server počítat
+# stejně jako hra, jinak je vázanost z převzetí zadarmo.
+if git diff --cached --name-only | grep -qE 'routes/game-account\.routes\.js|public/compounder/game/game\.js|services/game/texty/cs\.json'; then
+  if ! node nastroje/tprepadpodminky.js; then
+    echo ""
+    echo "STOP: podmínky u bleskového převzetí nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Bleskové převzetí: sklad a strop hlídá SERVER. Dřív o počtu rozhodoval
 # prohlížeč a jedním kusem šlo sebrat hráči celou síť.
 if git diff --cached --name-only | grep -qE 'routes/game-account\.routes\.js|public/compounder/game/game\.js|services/game/texty/cs\.json'; then

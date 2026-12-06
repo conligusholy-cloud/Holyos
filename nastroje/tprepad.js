@@ -47,12 +47,19 @@ const routa = uct.slice(uct.indexOf("router.post('/spots/prepad'"),
   ok('málo procent se odmítne',
     /1 \+ pct \/ 100 < TAKEOVER_MIN/.test(routa) && /prepad_malo_procent/.test(routa));
   ok('a nájem se opravdu zvedne o zadaná procenta',
-    /Math\.ceil\(c\.rent \* \(1 \+ pct \/ 100\)\)/.test(routa));
+    /Math\.ceil\(c\.rent \* \(1 \+ pct \/ 100\) \* koef\)/.test(routa),
+    '— koef je příplatek za sjednanou vázanost a výpovědní dobu');
 
   // Místo musí přejít celé, ne napůl: bez běžící výpovědi a bez vázanosti,
   // jinak by na něm zůstala lhůta po předchozím majiteli.
-  ['vazano_do: null', 'vypoved_do: null', 'vyzyvatel_id: null'].forEach((k) =>
+  ['vypoved_do: null', 'vyzyvatel_id: null'].forEach((k) =>
     ok('po převzetí se čistí ' + k, routa.indexOf(k) > 0));
+  // Vázanost se po předchozím majiteli NEDĚDÍ — nový majitel si ji sjednává
+  // sám a platí za ni příplatek. Natvrdo zapsaná null by jeho volbu zahodila,
+  // natvrdo zapsané datum by zdědilo lhůtu po tom, komu se místo vzalo.
+  ok('vázanost si sjednává nový majitel',
+    /vazano_do: doba \? new Date\(Date\.now\(\) \+ doba \* MESIC_MS\) : null,/.test(routa)
+      && !/vazano_do: null,/.test(routa));
   ok('a připíše se, že místo změnilo majitele', /takeovers: \{ increment: 1 \}/.test(routa));
   // Stroj původního nájemce se musí vrátit na sklad, jinak ho server eviduje
   // na místě, kde už nestojí.
