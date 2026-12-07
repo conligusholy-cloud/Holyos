@@ -1020,6 +1020,16 @@ if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|ser
   fi
 fi
 
+# Vlastní místa v neprozkoumaných městech. Mapa chodí po prozkoumaných
+# městech — převzaté místo leží skoro vždycky jinde a bylo neviditelné.
+if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|services/game/texty/cs\.json'; then
+  if ! node nastroje/tmapamoje.js; then
+    echo ""
+    echo "STOP: vlastní místa na mapě nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Rozdělení strojů na hromadně převzatá místa. Bez průběžného krácení skladu
 # si všechna místa vyberou tentýž model a většina zůstane prázdná.
 if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js'; then

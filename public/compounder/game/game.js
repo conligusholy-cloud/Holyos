@@ -4508,7 +4508,26 @@ function drawMap() {
   // pozemek bez stroje není prádlomat, tak ani nevypadá jako prádlomat.
   Object.keys(CLAIMS).forEach(function (sid) {
     var c = CLAIMS[sid];
-    if (c.mine || zname[sid] || c.lat == null) return;
+    if (zname[sid] || c.lat == null) return;
+    // VLASTNÍ místo v neprozkoumaném městě. Mapa jinak chodí jen po městech,
+    // která hráč prozkoumal — a převzaté místo leží skoro vždycky jinde.
+    // Hráč tak měl sto třicet prádlomatů na Ukrajině a na mapě nic.
+    if (c.mine) {
+      var muj = strojNaMiste[sid];
+      any = true;
+      if (!vRamu(ram, c.lat, c.lon)) return;
+      kusy.push({ lat: c.lat, lon: c.lon, moje: true, kresli: function () {
+        L.marker([c.lat, c.lon],
+          { icon: muj ? unitIcon(muj) : pinIcon('known moje', '\u2302') })
+          .addTo(layer)
+          .on('click', function () {
+            if (muj) return unitSheet(muj);
+            toast(esc(c.name || tx('hra.misto_4')) + ' \u2014 '
+              + esc(tx('mapa.moje_neprozkoumane')), 'ok');
+          });
+      } });
+      return;
+    }
     any = true;
     if (!vRamu(ram, c.lat, c.lon)) return;
     if (moje && !naProdej[sid]) { skrytoCizi++; return; }
