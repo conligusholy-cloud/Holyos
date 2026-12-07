@@ -960,6 +960,16 @@ if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|route
   fi
 fi
 
+# Srovnání uložené hry hráče se zábory. Musí kopírovat pravidla hry, jinak se
+# ty dvě cesty rozejdou a stroj se započítá dvakrát (nebo zmizí).
+if git diff --cached --name-only | grep -qE 'services/game/srovnani-hrace\.js|routes/game-admin\.routes\.js|public/velin/sklad-hraci\.html'; then
+  if ! node nastroje/tsrovnanihrace.js; then
+    echo ""
+    echo "STOP: srovnání hráče se zábory nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Stránka na opravu skladu hráče. Endpoint se nedá otevřít z adresního řádku —
 # cookie se přikládá až ze stránky na stejném původu.
 if git diff --cached --name-only | grep -qE 'public/velin/sklad-hraci\.html'; then

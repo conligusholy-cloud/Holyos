@@ -53,6 +53,20 @@ o zadaná čísla — nepřepisuje. Záporně se ubírá, kladně přidává. Po
   <button class="ostro" id="ostro">Provést doopravdy</button>
 </div>
 
+<div class="karta">
+  <h2 style="font-size:15px;margin:0 0 4px">Srovnat hru se zábory</h2>
+  <p class="fine" style="margin:0 0 10px">Když hráči někdo přebral místa, jeho hra o tom
+  neví, dokud si ji neotevře. Tohle udělá totéž, co by udělala ona: prádlomaty na cizích
+  záborech smaže a za každý vrátí jeden stroj téhož modelu na sklad. Hráč (id) se bere
+  z pole nahoře.</p>
+  <button class="sec" id="srovnat">Spočítat nanečisto</button>
+</div>
+
+<div class="karta" id="karta-srovnat-ostro" style="display:none">
+  <p class="varovani"><b>Tohle sáhne do uložené hry hráče.</b> Projdi si nejdřív tabulku níž.</p>
+  <button class="ostro" id="srovnat-ostro">Srovnat doopravdy</button>
+</div>
+
 <pre id="vystup" style="display:none"></pre>
 
 <script>
@@ -91,6 +105,35 @@ o zadaná čísla — nepřepisuje. Záporně se ubírá, kladně přidává. Po
   }
   $('necisto').onclick = function () { posli('GET', $('necisto')); };
   $('nahled').onclick = function () { posli('GET', $('nahled'), true); };
+
+  // Srovnání se zábory — vlastní cesta, stejná opatrnost: nanečisto, pak dotaz.
+  var kartaSrovnat = $('karta-srovnat-ostro');
+  function srovnat(metoda, tlacitko) {
+    tlacitko.disabled = true;
+    vystup.style.display = 'block';
+    vystup.textContent = 'Počítám…';
+    fetch('/api/game-admin/srovnat-hrace?hrac=' + encodeURIComponent($('hrac').value.trim()),
+      { method: metoda, credentials: 'same-origin' })
+      .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, t: t }; }); })
+      .then(function (r) {
+        tlacitko.disabled = false;
+        vystup.textContent = r.t;
+        kartaOstro.style.display = 'none';
+        // Nabídnout ostré jen tehdy, když je co srovnávat.
+        kartaSrovnat.style.display = (metoda === 'GET' && r.ok
+          && r.t.indexOf('NANEČISTO') >= 0 && r.t.indexOf('Není co srovnávat') < 0)
+          ? 'block' : 'none';
+      })
+      .catch(function (e) {
+        tlacitko.disabled = false;
+        vystup.textContent = 'Nepovedlo se: ' + (e && e.message);
+      });
+  }
+  $('srovnat').onclick = function () { srovnat('GET', $('srovnat')); };
+  $('srovnat-ostro').onclick = function () {
+    if (!window.confirm('Opravdu srovnat hru hráče se zábory? Zapíše se to do jeho uložené hry.')) return;
+    srovnat('POST', $('srovnat-ostro'));
+  };
   $('ostro').onclick = function () {
     if (!window.confirm('Opravdu posunout sklad hráče? Tohle se zapíše do jeho uložené hry.')) return;
     posli('POST', $('ostro'));

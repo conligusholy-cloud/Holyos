@@ -274,6 +274,28 @@ router.post('/sklad-hraci', api(async (req, res) => {
   res.type('text/plain; charset=utf-8').send(O.tisk(v));
 }));
 
+// GET /srovnat-hrace → co by se srovnalo (naprázdno)
+// POST /srovnat-hrace → srovnat doopravdy
+//
+// Hráč, kterému někdo přebral místa, se o tom dozví až ve chvíli, kdy si hru
+// otevře: teprve pak si porovná síť se zábory, prádlomaty na cizích místech
+// smaže a za každý si vrátí stroj na sklad. Tohle udělá totéž na serveru, aby
+// se na to nemuselo čekat.
+router.get('/srovnat-hrace', api(async (req, res) => {
+  const S = require('../services/game/srovnani-hrace');
+  const q = Object.assign({}, req.query || {}, req.body || {});
+  res.type('text/plain; charset=utf-8').send(
+    S.tisk(await S.srovnej(prisma, { hrac: q.hrac, ostro: false })));
+}));
+router.post('/srovnat-hrace', api(async (req, res) => {
+  const S = require('../services/game/srovnani-hrace');
+  const q = Object.assign({}, req.query || {}, req.body || {});
+  const v = await S.srovnej(prisma, { hrac: q.hrac, ostro: true });
+  if (!v.chyba && v.ostro) console.log('[game-sklad] srovnání hráče #' + v.id
+    + ': smazáno ' + v.ztraceno + ' prádlomatů, vráceno ' + JSON.stringify(v.vraceno));
+  res.type('text/plain; charset=utf-8').send(S.tisk(v));
+}));
+
 // GET /sklad-rozdily → co o skladu ví server proti tomu, co má hra.
 router.get('/sklad-rozdily', api(async (req, res) => {
   const { sklad, tiskSklad } = require('../services/game/srovnani');
