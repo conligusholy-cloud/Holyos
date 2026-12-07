@@ -1020,6 +1020,16 @@ if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|ser
   fi
 fi
 
+# Rozdělení strojů na hromadně převzatá místa. Bez průběžného krácení skladu
+# si všechna místa vyberou tentýž model a většina zůstane prázdná.
+if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js'; then
+  if ! node nastroje/tprepadstroje.js; then
+    echo ""
+    echo "STOP: rozdělení strojů u převzetí nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Vstupní pole ve formulářích. .inp mělo flex:1 v bloku, takže šířku určoval
 # prohlížeč podle atributu max — pole „Přeberu míst" bylo na jednu číslici.
 if git diff --cached --name-only | grep -qE 'public/compounder/game/(game\.js|game\.css)|services/game/texty/cs\.json'; then

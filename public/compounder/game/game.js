@@ -7058,8 +7058,17 @@ function prevezmiMista() {
     if (!sp && ceka.sp && ceka.sp.id === id) sp = ceka.sp;
     if (!sp) { delete fronta[id]; return; }
     if (inStock(ceka.model) < 1) {
-      toast(tx('veta.misto_je_tvoje_ale_nemas_volny', { p1: sp.name }) + MODELS[ceka.model].name + '.', 'err');
-      return;                                        // zkusíme to zas, až stroj bude
+      // Model zapsaný do fronty mezitím ze skladu zmizel. Není důvod kvůli
+      // tomu místo držet prázdné — vezmeme nejlepší z toho, co skladem je.
+      // Bez tohohle zůstala místa z jedné hromadné akce viset napořád, i když
+      // hráč měl stovky jiných strojů.
+      var nahrada = nejlepsiZeSkladu(sp);
+      if (!nahrada) {
+        toast(tx('veta.misto_je_tvoje_ale_nemas_volny', { p1: sp.name })
+          + ((MODELS[ceka.model] || {}).name || '') + '.', 'err');
+        return;                                      // zkusíme to zas, až stroj bude
+      }
+      ceka.model = nahrada.model;
     }
     var conn = connPrice(sp, ceka.model);
     var f = canFinance(conn, null, stropPodleZisku(economics(sp, ceka.model).profit, conn));
@@ -9325,10 +9334,16 @@ function mistaKRozmisteni() {
 }
 // Který stroj ze skladu na tomhle místě vydělá nejvíc. Nejlepší stroj se tak
 // sám dostane na nejlepší místo, aniž by se modely řadily natvrdo.
-function nejlepsiZeSkladu(sp) {
+//
+// Volitelné `zbyva` je sklad, který se během rozdělování tenčí. Bez něj se
+// kouká na skutečný stav skladu — a to je správně jen tehdy, když se rozhoduje
+// o JEDNOM stroji. Kdo rozděluje padesát míst naráz, musí si odečítat průběžně,
+// jinak vybere tentýž model na všechna a čtyřicet sedm jich pak nemá čím obsadit.
+function nejlepsiZeSkladu(sp, zbyva) {
   var nej = null;
   Object.keys(S.stock || {}).forEach(function (k) {
-    if (!MODELS[k] || inStock(k) <= 0) return;
+    var mam = zbyva ? (zbyva[k] || 0) : inStock(k);
+    if (!MODELS[k] || mam <= 0) return;
     var e = economics(sp, k, 1);
     if (!nej || e.profit > nej.e.profit) nej = { model: k, e: e };
   });
@@ -9694,13 +9709,20 @@ function prepadHned(btn) {
     spoty: vybrane.map(function (c) { return c.spot_id; }) }).then(function (r) {
     btn.disabled = false;
     if (!r.ok) return toast((r.j && r.j.error) || esc(tx('hra.nepovedlo_se_8')), 'err');
+    // Sklad se během rozdělování tenčí. Bez tohohle si všech padesát míst
+    // vybralo tentýž nejlepší model a postavilo se jen tolik, kolik ho hráč
+    // měl — na zbytku pak hra hlásila „nemáš volný stroj".
+    var zbyva = {};
+    Object.keys(S.stock || {}).forEach(function (k) { zbyva[k] = inStock(k); });
     (r.j.spoty || []).forEach(function (x) {
       var c = vybrane.filter(function (y) { return y.spot_id === x.spot_id; })[0];
       if (!c) return;
-      var n = nejlepsiZeSkladu(prepadMisto(c));
+      var n = nejlepsiZeSkladu(prepadMisto(c), zbyva);
+      var model = (n && n.model) || x.model || 'flex';
+      if (zbyva[model] > 0) zbyva[model]--;
       // Fronta čekání to dostaví při nejbližším srovnání se serverem —
       // zábor už je náš, takže se postaví hned v témže kole.
-      cekam()[x.spot_id] = { rent: x.rent, model: (n && n.model) || x.model || 'flex',
+      cekam()[x.spot_id] = { rent: x.rent, model: model,
         areaId: c.area_key, sp: prepadMisto(c) };
     });
     if (ME && ME.cards) ME.cards.prepad = Math.max(0, (ME.cards.prepad || 1) - 1);
