@@ -1454,9 +1454,22 @@ function supporterVybery(s, { rows = [], payout = null, msg = '', err = '' } = {
   </div>
   ${payout ? `<div style="display:flex;flex-direction:column;gap:8px;flex:1 1 240px;max-width:300px">
     <div class="card" style="padding:10px 14px;border-color:var(--border);background:transparent">
-      <div class="small muted" style="font-size:12px">Vyrovnávací účet — celkem</div>
-      <div style="font-size:16px;font-weight:700;color:var(--muted);margin:2px 0">${money(payout.balance || 0, cur)}</div>
-      <div class="small muted" style="font-size:11px">vč. zhodnocení 5,68 % p.a. ode dne převodu</div>
+      <div class="small muted" style="font-size:12px">Vyrovnávací účet — celkem vč. zhodnocení</div>
+      <div style="font-size:20px;font-weight:800;margin:2px 0">${money(payout.balance || 0, cur)}</div>
+      ${(() => { const E = payout.entries || []; if (!E.length) return '<div class="small muted" style="font-size:11px">Zatím žádné pohyby.</div>';
+        const MN = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
+        const d = (x) => new Date(x).toLocaleDateString('cs-CZ', { timeZone: 'Europe/Prague' });
+        const pr = (p) => { const [y, m] = String(p).split('-'); return MN[Number(m) - 1] + ' ' + y; };
+        const princ = E.reduce((a, e) => a + e.amount, 0), acc = E.reduce((a, e) => a + e.accrued, 0);
+        return `<details style="margin-top:6px"><summary class="small" style="cursor:pointer;color:var(--accent2,#4fd1ff);font-size:12px">Zobrazit pohyby (${E.length})</summary>
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">${E.map((e) => `<div style="padding:8px 10px;border:1px solid var(--border);border-radius:10px">
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span class="small" style="font-weight:700">${esc(e.label)}${e.period ? ' za ' + pr(e.period) : ''}</span>
+          <b style="white-space:nowrap;color:${e.amount < 0 ? 'var(--err,#ff5d6c)' : '#5eead4'}">${e.amount > 0 ? '+' : ''}${money(e.amount, cur)}</b></div>
+          <div class="small muted" style="font-size:11px;margin-top:2px">${d(e.from || e.at)}${e.rate != null ? ' · úročí se ' + String(e.rate).replace('.', ',') + ' % p.a.' : ''}</div>
+          ${e.rate != null ? `<div class="small" style="font-size:11.5px;margin-top:3px">Úrok do dneška: <b style="color:${e.accrued < 0 ? 'var(--err,#ff5d6c)' : '#5eead4'}">${e.accrued > 0 ? '+' : ''}${money(e.accrued, cur)}</b></div>` : ''}
+          ${e.note ? `<div class="small muted" style="font-size:11px;margin-top:2px">${esc(e.note)}</div>` : ''}</div>`).join('')}
+          <div class="small" style="font-size:11.5px;padding-top:6px;border-top:1px dashed var(--border)">Vloženo ${money(princ, cur)} + úrok do dneška ${money(acc, cur)} = <b>${money(payout.balance || 0, cur)}</b></div>
+        </div></details>`; })()}
       <div class="small" style="font-size:11px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);color:var(--muted)">ⓘ Závazek z minulých měsíců zatím není zpracovaný — doplníme ho na vyrovnávací účet dodatečně.</div>
     </div>
     <div class="card" style="padding:10px 14px;border-color:var(--border);background:transparent">

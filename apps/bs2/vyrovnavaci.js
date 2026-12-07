@@ -195,6 +195,10 @@ module.exports = function mountVyrovnavaci(app, ctx) {
     const pr = (await q('SELECT avg_visits FROM vybery_periods WHERE period=$1', [per.p])).rows[0];
     const bal = ((await balances([id])).get(id) || {})[cur] || 0;
     const out = { period: per.p, month: per.m, cur, pct: pctOf(u), total: null, pay: null, toBalance: null, balance: bal, requested: 0, available: null };
+    // Pohyby vyrovnávacího účtu pro uživatele: každý pohyb se úročí od svého data — u každého úrok do dneška
+    out.entries = (await q('SELECT * FROM balance_entries WHERE supporter_id=$1 AND currency=$2 ORDER BY COALESCE(value_date, created_at) DESC, id DESC LIMIT 300', [id, cur])).rows.map((e) => ({
+      at: e.created_at, from: e.kind === 'interest' ? null : (e.value_date || e.created_at), kind: e.kind, label: KIND[e.kind] || e.kind, period: e.period || null,
+      amount: r2(e.amount), rate: e.kind === 'interest' ? null : Number(e.rate_pa != null ? e.rate_pa : RATE_PA), accrued: r2(accrOf(e)), note: e.note || null }));
     out.min = MIN_PAYOUT[cur];
     // Podíl k výplatě za minulý měsíc — jen když je zadaná jeho návštěvnost
     const has = !!(pr && pr.avg_visits != null);
