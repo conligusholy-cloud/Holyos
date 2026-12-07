@@ -1410,6 +1410,16 @@ function supporterVybery(s, { rows = [], payout = null, msg = '', err = '' } = {
     <td data-l="Vyřízeno" class="small muted">${r.status === 'requested' ? '—' : fmtDT(r.paid_at || r.decided_at)}</td>
     <td data-l="Poznámka" class="small">${r.status === 'rejected' && r.reject_reason ? `<span style="color:var(--err)">Důvod: ${esc(r.reject_reason)}</span>` : esc(r.note || '—')}</td></tr>`; }).join('')}</tbody></table>` : '<p class="muted" style="margin:0">Zatím jste nepodali žádnou žádost o výběr.</p>';
   return layout({ title: 'Výběry', user: s.nick, nav: userNav(s), active: 'vybery', help: null, body: `
+  <style>
+  .calc-bar{display:inline-block;width:90px;height:10px;border-radius:6px;background:linear-gradient(90deg,rgba(94,234,212,.12) 0%,rgba(94,234,212,.6) 50%,rgba(94,234,212,.12) 100%);background-size:200% 100%;animation:calcShim 1.4s linear infinite;vertical-align:middle}
+  @keyframes calcShim{from{background-position:200% 0}to{background-position:-200% 0}}
+  .calc-txt{display:inline-flex;align-items:center;gap:6px}
+  .calc-spin{width:11px;height:11px;border:2px solid rgba(94,234,212,.25);border-top-color:#5eead4;border-radius:50%;animation:calcSpin .9s linear infinite;flex:0 0 auto}
+  @keyframes calcSpin{to{transform:rotate(360deg)}}
+  .calc-dots i{font-style:normal;animation:calcDot 1.2s infinite;opacity:.2}.calc-dots i:nth-child(2){animation-delay:.2s}.calc-dots i:nth-child(3){animation-delay:.4s}
+  @keyframes calcDot{0%,100%{opacity:.2}40%{opacity:1}}
+  @media (prefers-reduced-motion:reduce){.calc-bar,.calc-spin,.calc-dots i{animation:none}}
+  </style>
   <h2 style="display:flex;align-items:center;gap:8px;margin:22px 0 14px">${ico('wallet', 18)} Výběry</h2>
   ${msg ? `<div class="card" style="border-color:var(--ok);margin-bottom:12px">${esc(msg)}</div>` : ''}${err ? `<div class="card" style="border-color:var(--err);margin-bottom:12px">${esc(err)}</div>` : ''}
   ${msg || err ? `<script>try{var u=new URL(location.href);u.searchParams.delete('msg');u.searchParams.delete('err');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash)}catch(e){}<\/script>` : ''}
@@ -1427,14 +1437,14 @@ function supporterVybery(s, { rows = [], payout = null, msg = '', err = '' } = {
           <div class="small muted">nevybrané částky z předchozích měsíců</div></div>
         <div class="card" style="${box}">
           <div class="small muted">Výplata za ${mz}</div>
-          ${payout.pay == null ? `<div style="font-size:20px;font-weight:800;margin:2px 0;color:var(--muted)">—</div><div class="small muted">Částka se připravuje.</div>`
+          ${payout.pay == null ? `<div style="margin:8px 0 6px"><span class="calc-bar"></span></div><div class="small muted"><span class="calc-txt"><span class="calc-spin"></span>Počítáme<span class="calc-dots"><i>.</i><i>.</i><i>.</i></span></span></div>`
             : `<div style="font-size:20px;font-weight:800;margin:2px 0">${money(payout.pay, cur)}</div>
           ${payout.toBalance > 0 ? `<div class="small muted">${payout.pct} % z ${money(payout.total, cur)} · zbylých ${Math.round((100 - payout.pct) * 100) / 100} % jde na vyrovnávací účet</div>` : ''}
           ${payout.requested > 0 ? `<div class="small" style="margin-top:4px">Už požádáno tento měsíc: <b>${money(payout.requested, cur)}</b></div>` : ''}`}</div>
       </div>
       <div class="card" style="margin:0 0 12px;padding:12px 14px;background:var(--card2);border-color:rgba(45,212,191,.45)">
         <div class="small muted">Celkem k výběru · měna účtu <b>${cur}</b></div>
-        <div style="font-size:28px;font-weight:800;color:#5eead4;margin:2px 0">${payout.available != null ? money(payout.available, cur) : '—'}</div>
+        <div style="font-size:28px;font-weight:800;color:#5eead4;margin:2px 0">${payout.available != null ? money(payout.available, cur) : '<span class="calc-bar" style="width:140px;height:14px"></span>'}</div>
         ${payout.pay == null && payout.available != null ? `<div class="small muted">Výplata za ${mz} se k částce přičte, jakmile bude spočítaná.</div>` : ''}
       </div>`; })() : ''}
     ${payout && payout.belowMin ? `<div class="card" style="margin:0;padding:12px 14px;background:var(--card2);border-color:#f59e0b"><div style="font-weight:700">Výběr je možný od ${money(payout.min, cur)}.</div><div class="small muted" style="margin-top:4px">Zatím máte k výběru <b>${money(payout.available, cur)}</b>. Částka se vám převádí do dalších měsíců a sčítá se — jakmile dosáhne ${money(payout.min, cur)}, můžete požádat o výběr.</div></div>`
@@ -1474,8 +1484,8 @@ function supporterVybery(s, { rows = [], payout = null, msg = '', err = '' } = {
     </div>
     <div class="card" style="padding:10px 14px;border-color:var(--border);background:transparent">
       <div class="small muted" style="font-size:12px">Jde na vyrovnávací účet${payout.period ? ' za ' + (['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'][Number(payout.period.split('-')[1]) - 1] + ' ' + payout.period.split('-')[0]) : ''}</div>
-      <div style="font-size:16px;font-weight:700;color:var(--muted);margin:2px 0">${payout.toBalance != null ? money(payout.toBalance, cur) : '—'}</div>
-      <div class="small muted" style="font-size:11px">${payout.toBalance != null ? Math.round((100 - payout.pct) * 100) / 100 + ' % z ' + money(payout.total, cur) : 'Částka se připravuje.'}</div>
+      <div style="font-size:16px;font-weight:700;color:var(--muted);margin:2px 0">${payout.toBalance != null ? money(payout.toBalance, cur) : '<span class="calc-bar" style="margin:6px 0 2px"></span>'}</div>
+      <div class="small muted" style="font-size:11px">${payout.toBalance != null ? Math.round((100 - payout.pct) * 100) / 100 + ' % z ' + money(payout.total, cur) : '<span class="calc-txt"><span class="calc-spin"></span>Počítáme<span class="calc-dots"><i>.</i><i>.</i><i>.</i></span></span>'}</div>
     </div>
   </div>` : ''}
   </div>
