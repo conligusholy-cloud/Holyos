@@ -28,9 +28,6 @@ async function oprava(prisma, { hrac, zmeny, ostro }) {
     const v = Math.round(Number((zmeny || {})[m]) || 0);
     if (v) z[m] = v;
   });
-  if (!Object.keys(z).length) {
-    return { chyba: 'Chybí změna. Třeba ?mini=-164&max=-163&flex=-69' };
-  }
   const h = await prisma.gamePlayer.findUnique({
     where: { id }, select: { id: true, nick: true, company: true, state: true } });
   if (!h) return { chyba: 'Hráč #' + id + ' neexistuje.' };
@@ -49,9 +46,12 @@ async function oprava(prisma, { hrac, zmeny, ostro }) {
     const chtel = pred[m] + (z[m] || 0);
     if (chtel < 0) nedosahlo[m] = -chtel;
   });
+  // Bez jediné změny je to jen nahlédnutí do skladu — po opravě se jím ověří,
+  // že čísla sedí. Nic se nemění ani při ostrém volání: není co posunout.
+  const nahled = !Object.keys(z).length;
   const vysledek = { id: h.id, nick: h.nick, firma: h.company || null,
-    zmeny: z, pred, po, nedosahlo, ostro: !!ostro };
-  if (!ostro) return vysledek;
+    zmeny: z, pred, po, nedosahlo, nahled, ostro: !!ostro && !nahled };
+  if (nahled || !ostro) return vysledek;
   const novy = Object.assign({}, st, { stock: Object.assign({}, sklad) });
   MODELY.forEach((m) => { novy.stock[m] = po[m]; });
   await prisma.gamePlayer.update({ where: { id }, data: { state: novy } });
@@ -61,11 +61,13 @@ async function oprava(prisma, { hrac, zmeny, ostro }) {
 function tisk(v) {
   if (!v) return 'Nic.\n';
   if (v.chyba) {
-    return v.chyba + '\n\nNanečisto:  GET  /api/game-admin/sklad-hraci?hrac=2&max=-10\n'
-      + 'Doopravdy:  POST /api/game-admin/sklad-hraci?hrac=2&max=-10\n';
+    return v.chyba + '\n\nUkázat sklad:  GET  /api/game-admin/sklad-hraci?hrac=2\n'
+      + 'Nanečisto:     GET  /api/game-admin/sklad-hraci?hrac=2&max=-10\n'
+      + 'Doopravdy:     POST /api/game-admin/sklad-hraci?hrac=2&max=-10\n';
   }
   const r = [];
-  r.push((v.ostro ? 'PROVEDENO' : 'NANEČISTO — nic se nezměnilo') + '\n');
+  r.push((v.nahled ? 'SKLAD HRÁČE — jen náhled'
+    : v.ostro ? 'PROVEDENO' : 'NANEČISTO — nic se nezměnilo') + '\n');
   r.push('Hráč #' + v.id + ' ' + (v.firma || v.nick) + '\n\n');
   r.push('model    bylo    změna     bude\n');
   MODELY.forEach((m) => {
@@ -79,7 +81,7 @@ function tisk(v) {
     r.push('\nPozor: tolik strojů skladem nemá, sraženo na nulu — ');
     r.push(chybi.map((m) => m + ' o ' + v.nedosahlo[m]).join(', ') + '.\n');
   }
-  if (!v.ostro) r.push('\nAž to bude sedět, pošli totéž jako POST.\n');
+  if (!v.ostro && !v.nahled) r.push('\nAž to bude sedět, pošli totéž jako POST.\n');
   return r.join('');
 }
 

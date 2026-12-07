@@ -74,9 +74,19 @@ function fake(stav) {
     ok('pod nulu sklad nejde', v.po.max === 0, '— ' + v.po.max);
     ok('a je vidět, o kolik to nevyšlo', v.nedosahlo.max === 45, '— ' + v.nedosahlo.max);
   }
+  // Bez jediné změny je to jen nahlédnutí: po opravě se jím ověří, že to sedlo.
+  fake.ulozeno = undefined;
   {
-    const v = await O.oprava(fake({ stock: {} }), { hrac: 2, zmeny: {}, ostro: true });
-    ok('bez zadané změny se nic nestane', !!v.chyba, '— ' + v.chyba);
+    const v = await O.oprava(fake({ stock: { mini: 284, flex: 1, max: 2 } }),
+      { hrac: 2, zmeny: {}, ostro: true });
+    ok('bez zadané změny se jen nahlédne', v.nahled === true && !v.chyba);
+    ok('a ani při ostrém volání se nic neuloží', fake.ulozeno === undefined,
+      '— není co posunout, tak se nesahá na uloženou hru');
+    ok('náhled ukáže, co je teď skladem',
+      v.pred.mini === 284 && v.po.mini === 284, '— ' + JSON.stringify(v.po));
+    ok('a tisk to řekne nahoře', /SKLAD HRÁČE — jen náhled/.test(O.tisk(v)));
+    ok('a nenabízí POST', !/pošli totéž jako POST/.test(O.tisk(v)),
+      '— není co posílat');
   }
   {
     const v = await O.oprava(fake(null), { hrac: 999, zmeny: { max: -1 }, ostro: true });

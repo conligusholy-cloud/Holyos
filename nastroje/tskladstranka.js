@@ -32,7 +32,11 @@ ok('a ukáže se až po úspěšném nanečisto',
 ok('před zápisem se stránka zeptá', /window\.confirm\(/.test(h),
   '— sáhnutí do cizí uložené hry nesmí odejít jedním kliknutím');
 ok('nulová změna se do dotazu neposílá', /if \(v\) q\.push\(m \+ '=' \+ v\);/.test(h),
-  '— server bez jediné změny odmítne, a je to tak dobře');
+  '— bez změny je to náhled, ne oprava');
+ok('náhled posílá adresu bez jediné změny', /posli\('GET', \$\('nahled'\), true\)/.test(h)
+  && /function adresa\(bezZmen\)/.test(h) && /if \(!bezZmen\) \{/.test(h),
+  '— tím se po opravě ověří, že čísla sedí');
+ok('a náhled má vlastní tlačítko', /id="nahled"/.test(h));
 ok('míří na správný endpoint', /\/api\/game-admin\/sklad-hraci\?/.test(h));
 ok('stránka drží všechny tři modely',
   ['mini', 'flex', 'max'].every((m) => h.indexOf('id="' + m + '"') > 0));

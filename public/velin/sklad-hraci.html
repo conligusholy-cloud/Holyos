@@ -43,7 +43,9 @@ o zadaná čísla — nepřepisuje. Záporně se ubírá, kladně přidává. Po
     <div><label for="max">max</label><input id="max" type="number" inputmode="numeric" value="0"></div>
   </div>
   <button class="sec" id="necisto">Spočítat nanečisto</button>
-  <p class="fine">Nanečisto jen ukáže, co by z toho bylo. Nic to nezmění.</p>
+  <button class="sec" id="nahled">Jen ukázat sklad</button>
+  <p class="fine">Nanečisto ukáže, co by z toho bylo. Náhled ukáže, co tam je teď —
+  tím se po opravě ověří, že čísla sedí. Ani jedno nic nemění.</p>
 </div>
 
 <div class="karta" id="karta-ostro" style="display:none">
@@ -57,20 +59,23 @@ o zadaná čísla — nepřepisuje. Záporně se ubírá, kladně přidává. Po
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var vystup = $('vystup'), kartaOstro = $('karta-ostro');
-  function adresa() {
+  function adresa(bezZmen) {
     var q = ['hrac=' + encodeURIComponent($('hrac').value.trim())];
-    ['mini', 'flex', 'max'].forEach(function (m) {
-      var v = parseInt($(m).value, 10) || 0;
-      if (v) q.push(m + '=' + v);
-    });
+    // Náhled se pozná tím, že se neposílá žádná změna.
+    if (!bezZmen) {
+      ['mini', 'flex', 'max'].forEach(function (m) {
+        var v = parseInt($(m).value, 10) || 0;
+        if (v) q.push(m + '=' + v);
+      });
+    }
     return '/api/game-admin/sklad-hraci?' + q.join('&');
   }
   // Cookie se přikládá tady, ne v adresním řádku — proto se to dělá ze stránky.
-  function posli(metoda, tlacitko) {
+  function posli(metoda, tlacitko, bezZmen) {
     tlacitko.disabled = true;
     vystup.style.display = 'block';
     vystup.textContent = 'Počítám…';
-    fetch(adresa(), { method: metoda, credentials: 'same-origin' })
+    fetch(adresa(bezZmen), { method: metoda, credentials: 'same-origin' })
       .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, t: t }; }); })
       .then(function (r) {
         tlacitko.disabled = false;
@@ -85,6 +90,7 @@ o zadaná čísla — nepřepisuje. Záporně se ubírá, kladně přidává. Po
       });
   }
   $('necisto').onclick = function () { posli('GET', $('necisto')); };
+  $('nahled').onclick = function () { posli('GET', $('nahled'), true); };
   $('ostro').onclick = function () {
     if (!window.confirm('Opravdu posunout sklad hráče? Tohle se zapíše do jeho uložené hry.')) return;
     posli('POST', $('ostro'));
