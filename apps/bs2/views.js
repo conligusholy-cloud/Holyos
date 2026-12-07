@@ -1410,7 +1410,7 @@ function supporterVybery(s, { rows = [], payout = null, msg = '', err = '' } = {
   const BAL_TXT = { credit: ['Vyplaceno na vyrovnávací účet', 'vyplaceno'], deposit: ['Vyplaceno na vyrovnávací účet', 'vyplaceno'], withdraw: ['Výplata z vyrovnávacího účtu', 'vyplaceno'] };
   const balRow = (e) => { const T = BAL_TXT[e.kind] || [e.label, 'vyplaceno']; const pm = e.period ? (() => { const [y, m] = e.period.split('-'); return MNs[Number(m) - 1] + ' ' + y; })() : '—';
     return `<tr style="background:rgba(167,139,250,.06)"><td data-l="Podáno" class="small muted">${fmtDT(e.at)}</td><td data-l="Za měsíc" class="small">${pm}</td>
-    <td data-l="Částka"><b style="white-space:nowrap">${money(Math.abs(e.amount), cur)}</b></td><td data-l="VS" class="small">—</td>
+    <td data-l="Částka"><b style="white-space:nowrap">${money(Math.abs(e.amount), cur)}</b></td><td data-l="VS" class="small">${e.vs ? `<b>${esc(e.vs)}</b>` : '—'}</td>
     <td data-l="Účet" class="small" style="white-space:nowrap">🏦 Vyrovnávací účet</td><td data-l="Stav"><span class="badge active">${T[1]}</span></td>
     <td data-l="Vyřízeno" class="small muted">${fmtDT(e.at)}</td><td data-l="Poznámka" class="small">${esc(T[0])}${e.rate != null && e.kind !== 'withdraw' ? ' · úročí se ' + String(e.rate).replace('.', ',') + ' % p.a.' : ''}</td></tr>`; };
   const hist = items.length ? `<table class="cards"><thead><tr><th>Podáno</th><th>Za měsíc</th><th>Částka</th><th>VS</th><th>Účet</th><th>Stav</th><th>Vyřízeno</th><th>Poznámka</th></tr></thead><tbody>${items.map(it => { if (it.e) return balRow(it.e); const r = it.r; const S = st[r.status] || st.requested; const paidAmt = r.status === 'paid' && r.paid_amount != null ? r.paid_amount : r.amount;

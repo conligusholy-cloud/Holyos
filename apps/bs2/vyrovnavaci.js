@@ -41,6 +41,8 @@ function normIban(v) {
   let mod = 0; for (const ch of r) mod = (mod * 10 + Number(ch)) % 97;
   return mod === 1 ? s.replace(/(.{4})/g, '$1 ').trim() : null;
 }
+// Variabilní symbol pohybu vyrovnávacího účtu: 8 + id pohybu na 9 míst (10 číslic, unikátní, nikdy se nekryje s VS výplat, ty začínají 7)
+const vsBalance = (id) => '8' + String(id).padStart(9, '0');
 // Variabilní symbol výplaty z id žádosti: 7 + id na 9 míst (10 číslic, unikátní)
 const vsFor = (id) => '7' + String(id).padStart(9, '0');
 // Náhodný variabilní symbol výplaty (10 číslic, začíná 7, druhá číslice 1–9 → nikdy se nepodobá starému pořadovému 7000000xxx)
@@ -198,7 +200,7 @@ module.exports = function mountVyrovnavaci(app, ctx) {
     // Pohyby vyrovnávacího účtu pro uživatele: každý pohyb se úročí od svého data — u každého úrok do dneška
     out.entries = (await q('SELECT * FROM balance_entries WHERE supporter_id=$1 AND currency=$2 ORDER BY COALESCE(value_date, created_at) DESC, id DESC LIMIT 300', [id, cur])).rows.map((e) => ({
       at: e.created_at, from: e.kind === 'interest' ? null : (e.value_date || e.created_at), kind: e.kind, label: KIND[e.kind] || e.kind, period: e.period || null,
-      amount: r2(e.amount), rate: e.kind === 'interest' ? null : Number(e.rate_pa != null ? e.rate_pa : RATE_PA), accrued: r2(accrOf(e)), note: e.note || null, request_id: e.request_id || null }));
+      amount: r2(e.amount), rate: e.kind === 'interest' ? null : Number(e.rate_pa != null ? e.rate_pa : RATE_PA), accrued: r2(accrOf(e)), note: e.note || null, request_id: e.request_id || null, vs: vsBalance(e.id) }));
     out.min = MIN_PAYOUT[cur];
     // Podíl k výplatě za minulý měsíc — jen když je zadaná jeho návštěvnost
     const has = !!(pr && pr.avg_visits != null);
@@ -240,5 +242,6 @@ module.exports.pctOf = pctOf;
 module.exports.normCzAccount = normCzAccount;
 module.exports.normIban = normIban;
 module.exports.vsFor = vsFor;
+module.exports.vsBalance = vsBalance;
 module.exports.vsRandom = vsRandom;
 module.exports.assignRandomVs = assignRandomVs;
