@@ -42,11 +42,21 @@ ok('přípojky se platí',
   /doFinance\(f, \{ druh: 'misto'/.test(fronta) && /canFinance\(conn/.test(fronta));
 
 // ── Ruční oprava skladu ───────────────────────────────────────────────────
-function fake(stav) {
+// Zápis je podmíněný verzí stavu: hráč může mít hru otevřenou a uložit si ji
+// mezi čtením a zápisem. Falešná databáze to umí předstírat (n.uloziMezitim).
+function fake(stav, n) {
+  const o = n || {};
   return { gamePlayer: {
     findUnique: async () => (stav === null ? null
-      : { id: 2, nick: 'Conte', company: 'USD WASH', state: stav }),
-    update: async (a) => { fake.ulozeno = a.data.state; return a.data; },
+      : { id: 2, nick: 'Conte', company: 'USD WASH',
+          state_rev: o.rev != null ? o.rev : 3, state: stav }),
+    updateMany: async (a) => {
+      fake.kdeZapsano = a.where;
+      if (o.uloziMezitim) return { count: 0 };   // hráč si hru mezitím uložil
+      fake.ulozeno = a.data.state;
+      fake.zapsanaData = a.data;
+      return { count: 1 };
+    },
   } };
 }
 (async () => {
@@ -63,11 +73,34 @@ function fake(stav) {
   {
     const f = fake({ cash: 5, stock: { mini: 200, flex: 100, max: 200 } });
     await O.oprava(f, { hrac: 2, zmeny: { max: -10 }, ostro: true });
+    void f;
     ok('doopravdy sklad uloží', fake.ulozeno && fake.ulozeno.stock.max === 190,
       '— ' + JSON.stringify(fake.ulozeno && fake.ulozeno.stock));
     ok('a zbytek uložené hry nechá být', fake.ulozeno && fake.ulozeno.cash === 5,
       '— jinak by se hráči přepsala celá hra');
   }
+  // ── Hráč s otevřenou hrou ────────────────────────────────────────────────
+  // Tohle je ta past: hra si uloží svůj starý stav a opravu tiše přepíše.
+  // Proto se zapisuje jen proti verzi, kterou jsme četli, a verze se zvedá.
+  fake.ulozeno = undefined; fake.zapsanaData = undefined; fake.kdeZapsano = undefined;
+  {
+    const f = fake({ stock: { max: 9 } }, { rev: 4 });
+    await O.oprava(f, { hrac: 2, zmeny: { max: -1 }, ostro: true });
+    ok('zapisuje se jen proti přečtené verzi',
+      fake.kdeZapsano && fake.kdeZapsano.state_rev === 4,
+      '— ' + JSON.stringify(fake.kdeZapsano));
+    ok('a verze se zvedne', fake.zapsanaData && fake.zapsanaData.state_rev === 5,
+      '— jinak hra uloží svůj starý stav se stejnou verzí a opravu přepíše');
+  }
+  fake.ulozeno = undefined;
+  {
+    const f = fake({ stock: { max: 9 } }, { rev: 4, uloziMezitim: true });
+    const v = await O.oprava(f, { hrac: 2, zmeny: { max: -1 }, ostro: true });
+    ok('když si hráč hru mezitím uloží, oprava se neprovede',
+      !!v.chyba && fake.ulozeno === undefined, '— ' + v.chyba);
+    ok('a je z toho poznat, že se má pustit znovu', /znovu/.test(String(v.chyba)));
+  }
+  fake.ulozeno = undefined;
   {
     const v = await O.oprava(fake({ stock: { max: 5 } }),
       { hrac: 2, zmeny: { max: -50 }, ostro: false });
