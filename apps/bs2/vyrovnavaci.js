@@ -7,6 +7,12 @@
 
 const DEFAULT_PCT = 30;    // výchozí podíl k výplatě v %
 const RATE_PA = 5.68;      // zhodnocení vyrovnávacího účtu p.a. v %
+// Minimální výběr: dokud nárok k výplatě nedosáhne 100 Kč (u EUR účtů 4 € = 100 Kč ÷ 25), nedá se vybrat
+// a nevybrané částky se akumulují do dalších měsíců. Akumuluje se od prvního měsíce se zadanou návštěvností
+// (ACC_START = null); kdyby se mělo začít později, stačí sem dát 'RRRR-MM'.
+const MIN_PAYOUT = { CZK: 100, EUR: 4 };
+const ACC_START = null;
+const nextPeriod = (p) => { const [y, m] = p.split('-').map(Number); return m === 12 ? (y + 1) + '-01' : y + '-' + String(m + 1).padStart(2, '0'); };
 const KIND = { credit: 'Připsáno z výplaty', interest: 'Zhodnocení', deposit: 'Ruční vklad', withdraw: 'Výběr / vyplaceno' };
 const r2 = (v) => Math.round(Number(v) * 100) / 100;
 const pctOf = (s) => (s && s.payout_pct != null && isFinite(Number(s.payout_pct)) ? Number(s.payout_pct) : DEFAULT_PCT);
@@ -189,13 +195,33 @@ module.exports = function mountVyrovnavaci(app, ctx) {
     const pr = (await q('SELECT avg_visits FROM vybery_periods WHERE period=$1', [per.p])).rows[0];
     const bal = ((await balances([id])).get(id) || {})[cur] || 0;
     const out = { period: per.p, month: per.m, cur, pct: pctOf(u), total: null, pay: null, toBalance: null, balance: bal, requested: 0, available: null };
-    if (!pr || pr.avg_visits == null) return out; // návštěvnost za měsíc ještě není zadaná
-    const p = V.provizeVyplaty(u, { period: per.p, avgVisits: Number(pr.avg_visits) });
-    const sp = split(p.total, out.pct);
-    out.total = p.total; out.pay = sp.pay; out.toBalance = sp.bal;
+    out.min = MIN_PAYOUT[cur];
+    // Podíl k výplatě za minulý měsíc — jen když je zadaná jeho návštěvnost
+    const has = !!(pr && pr.avg_visits != null);
+    let p = null, sp = { pay: null };
+    if (has) {
+      p = V.provizeVyplaty(u, { period: per.p, avgVisits: Number(pr.avg_visits) });
+      sp = split(p.total, out.pct);
+      out.total = p.total; out.pay = sp.pay; out.toBalance = sp.bal;
+    }
     out.requested = r2((await q(`SELECT coalesce(sum(CASE WHEN status='paid' AND paid_amount IS NOT NULL THEN paid_amount ELSE amount END),0) AS s FROM withdrawal_requests
       WHERE supporter_id=$1 AND status IN ('requested','paid') AND currency=$2 AND to_char(requested_at AT TIME ZONE 'Europe/Prague','YYYY-MM')=$3`, [id, cur, per.m])).rows[0].s);
-    out.available = sp.pay == null ? null : Math.max(0, r2(sp.pay - out.requested));
+    // Akumulace: co si uživatel v minulých měsících nevybral, zůstává mu připravené k výběru.
+    // K výběru = součet podílů k výplatě za všechny zadané měsíce (od ACC_START, každý se svou návštěvností)
+    //            − všechno, o co od té doby požádal (žádost za měsíc se podává až měsíc po něm).
+    const start = ACC_START || (await q('SELECT min(period) AS p FROM vybery_periods WHERE avg_visits IS NOT NULL')).rows[0].p;
+    if (!start) return out;
+    const pers = (await q('SELECT period, avg_visits FROM vybery_periods WHERE period >= $1 AND period <= $2 AND avg_visits IS NOT NULL ORDER BY period', [start, per.p])).rows;
+    let earned = 0;
+    for (const x of pers) { const t = x.period === per.p && p ? p : V.provizeVyplaty(u, { period: x.period, avgVisits: Number(x.avg_visits) }); const s2 = split(t.total, out.pct); if (s2.pay) earned += s2.pay; }
+    earned = r2(earned);
+    const reqAll = r2((await q(`SELECT coalesce(sum(CASE WHEN status='paid' AND paid_amount IS NOT NULL THEN paid_amount ELSE amount END),0) AS s FROM withdrawal_requests
+      WHERE supporter_id=$1 AND status IN ('requested','paid') AND currency=$2 AND to_char(requested_at AT TIME ZONE 'Europe/Prague','YYYY-MM') >= $3`, [id, cur, nextPeriod(start)])).rows[0].s);
+    out.available = Math.max(0, r2(earned - reqAll));
+    // z toho naspořeno z minulých měsíců (co zbývá nad podíl za poslední měsíc)
+    out.carry = has ? Math.max(0, r2(out.available - Math.max(0, r2((sp.pay || 0) - out.requested)))) : out.available;
+    out.belowMin = out.available > 0 && out.available < out.min;
+    if (!has && out.available <= 0) out.available = null; // za minulý měsíc se teprve počítá a nic naspořeno není
     return out;
   }
 
@@ -204,6 +230,7 @@ module.exports = function mountVyrovnavaci(app, ctx) {
 };
 module.exports.DEFAULT_PCT = DEFAULT_PCT;
 module.exports.RATE_PA = RATE_PA;
+module.exports.MIN_PAYOUT = MIN_PAYOUT;
 module.exports.split = split;
 module.exports.pctOf = pctOf;
 module.exports.normCzAccount = normCzAccount;

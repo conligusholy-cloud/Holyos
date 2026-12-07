@@ -1717,6 +1717,8 @@ app.post('/vybery/request', wrap(requireUser), wrap(async (req, res) => {
   const cur = po ? po.cur : (req.user.currency === 'EUR' ? 'EUR' : 'CZK');
   if (po && po.available != null && amount > po.available + 0.005) return res.redirect('/vybery?err=' + encodeURIComponent('Můžete požádat nejvýš o ' + po.available.toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + (cur === 'EUR' ? ' €' : ' Kč') + '.'));
   if (po && po.available == null) return res.redirect('/vybery?err=' + encodeURIComponent('Částka k výplatě za ' + po.period + ' ještě není spočítaná. Zkuste to prosím později.'));
+  // Minimální výběr 100 Kč (4 €) — menší částky se akumulují do dalších měsíců
+  if (po && po.min && amount < po.min - 0.005) return res.redirect('/vybery?err=' + encodeURIComponent('Výběr je možný od ' + po.min + (cur === 'EUR' ? ' €' : ' Kč') + '. Menší částka se vám převádí do dalších měsíců.'));
   // Bankovní účet: CZK = číslo účtu/kód banky, EUR = IBAN; volitelně uložit k účtu uživatele
   const VYRM = require('./vyrovnavaci');
   const accRaw = String(req.body.account || '').trim();
