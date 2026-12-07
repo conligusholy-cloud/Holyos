@@ -1417,17 +1417,26 @@ function supporterVybery(s, { rows = [], payout = null, msg = '', err = '' } = {
   <div class="card" style="max-width:560px;flex:1 1 420px">
     <div style="font-size:18px;font-weight:800;margin-bottom:8px">Požádat o výběr</div>
     ${payout ? (() => { const MN = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec']; const [py, pm] = payout.period.split('-'); const mz = MN[Number(pm) - 1] + ' ' + py;
-      return payout.pay == null && payout.available > 0 ? `<div class="card" style="margin:0 0 12px;padding:12px 14px;background:var(--card2);border-color:rgba(45,212,191,.45)">
-        <div class="small muted">K výběru · naspořeno z minulých měsíců · měna účtu <b>${cur}</b></div>
-        <div style="font-size:26px;font-weight:800;color:#5eead4;margin:2px 0">${money(payout.available, cur)}</div>
-        <div class="small muted">Výplata za ${mz} se připravuje — jakmile bude spočítaná, přičte se k této částce.</div></div>`
-      : payout.pay == null ? `<div class="card" style="margin:0 0 12px;padding:12px 14px;background:var(--card2)"><div class="small muted">Výplata za ${mz}</div><div style="font-weight:700">Částka se připravuje — zkuste to prosím později.</div><div class="small muted" style="margin-top:4px">Měna účtu: <b>${cur}</b></div></div>`
-        : `<div class="card" style="margin:0 0 12px;padding:12px 14px;background:var(--card2);border-color:rgba(45,212,191,.45)">
-        <div class="small muted">${payout.carry > 0 ? 'K výběru celkem' : 'K výplatě za ' + mz} · měna účtu <b>${cur}</b></div>
-        <div style="font-size:26px;font-weight:800;color:#5eead4;margin:2px 0">${money(payout.carry > 0 ? payout.available : payout.pay, cur)}</div>
-        ${payout.carry > 0 ? `<div class="small" style="margin-bottom:4px">za ${mz} <b>${money(payout.pay, cur)}</b> + naspořeno z minulých měsíců <b>${money(payout.carry, cur)}</b></div>` : ''}
-        ${payout.toBalance > 0 ? `<div class="small muted">Celkem ${money(payout.total, cur)} — vyplácí se ${payout.pct} %, zbylých ${Math.round((100 - payout.pct) * 100) / 100} % (${money(payout.toBalance, cur)}) jde na váš vyrovnávací účet se zhodnocením 5,68 % p.a.</div>` : ''}
-        ${payout.requested > 0 ? `<div class="small" style="margin-top:4px">Už požádáno tento měsíc: <b>${money(payout.requested, cur)}</b> · zbývá <b>${money(payout.available, cur)}</b></div>` : ''}</div>`; })() : ''}
+      // Tři okna: naspořeno z minulých měsíců · výplata za minulý měsíc · celkem k výběru
+      const box = 'margin:0;padding:12px 14px;background:var(--card2)';
+      const carry = payout.carry != null ? payout.carry : 0;
+      return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:0 0 10px">
+        <div class="card" style="${box}">
+          <div class="small muted">Naspořeno z minulých měsíců</div>
+          <div style="font-size:20px;font-weight:800;margin:2px 0">${money(carry, cur)}</div>
+          <div class="small muted">nevybrané částky z předchozích měsíců</div></div>
+        <div class="card" style="${box}">
+          <div class="small muted">Výplata za ${mz}</div>
+          ${payout.pay == null ? `<div style="font-size:20px;font-weight:800;margin:2px 0;color:var(--muted)">—</div><div class="small muted">Částka se připravuje.</div>`
+            : `<div style="font-size:20px;font-weight:800;margin:2px 0">${money(payout.pay, cur)}</div>
+          ${payout.toBalance > 0 ? `<div class="small muted">${payout.pct} % z ${money(payout.total, cur)} · zbylých ${Math.round((100 - payout.pct) * 100) / 100} % jde na vyrovnávací účet</div>` : ''}
+          ${payout.requested > 0 ? `<div class="small" style="margin-top:4px">Už požádáno tento měsíc: <b>${money(payout.requested, cur)}</b></div>` : ''}`}</div>
+      </div>
+      <div class="card" style="margin:0 0 12px;padding:12px 14px;background:var(--card2);border-color:rgba(45,212,191,.45)">
+        <div class="small muted">Celkem k výběru · měna účtu <b>${cur}</b></div>
+        <div style="font-size:28px;font-weight:800;color:#5eead4;margin:2px 0">${payout.available != null ? money(payout.available, cur) : '—'}</div>
+        ${payout.pay == null && payout.available != null ? `<div class="small muted">Výplata za ${mz} se k částce přičte, jakmile bude spočítaná.</div>` : ''}
+      </div>`; })() : ''}
     ${payout && payout.belowMin ? `<div class="card" style="margin:0;padding:12px 14px;background:var(--card2);border-color:#f59e0b"><div style="font-weight:700">Výběr je možný od ${money(payout.min, cur)}.</div><div class="small muted" style="margin-top:4px">Zatím máte k výběru <b>${money(payout.available, cur)}</b>. Částka se vám převádí do dalších měsíců a sčítá se — jakmile dosáhne ${money(payout.min, cur)}, můžete požádat o výběr.</div></div>`
     : payout && payout.available == null ? ''
     : payout && payout.available <= 0 ? (() => { const MN = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince']; const [y, m] = payout.month.split('-').map(Number); const nm = m === 12 ? 1 : m + 1, ny = m === 12 ? y + 1 : y;
