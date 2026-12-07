@@ -455,6 +455,9 @@ async function migrate() {
     ALTER TABLE balance_entries ADD COLUMN IF NOT EXISTS value_date TIMESTAMPTZ;
     ALTER TABLE balance_entries ADD COLUMN IF NOT EXISTS rate_pa NUMERIC(6,3);
     ALTER TABLE balance_entries ADD COLUMN IF NOT EXISTS request_id INT;
+    -- Náhodný variabilní symbol pohybu (10 číslic, začíná 8) — z čísla nejde poznat pořadí pohybu
+    ALTER TABLE balance_entries ADD COLUMN IF NOT EXISTS vs TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS balance_entries_vs_uq ON balance_entries (vs) WHERE vs IS NOT NULL;
     UPDATE balance_entries SET value_date = created_at WHERE value_date IS NULL;
     UPDATE balance_entries SET rate_pa = 5.68 WHERE rate_pa IS NULL AND kind <> 'interest';
     CREATE TABLE IF NOT EXISTS mail_campaigns (

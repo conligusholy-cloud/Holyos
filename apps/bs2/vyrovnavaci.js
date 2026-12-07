@@ -41,13 +41,21 @@ function normIban(v) {
   let mod = 0; for (const ch of r) mod = (mod * 10 + Number(ch)) % 97;
   return mod === 1 ? s.replace(/(.{4})/g, '$1 ').trim() : null;
 }
-// Variabilní symbol pohybu vyrovnávacího účtu: 8 + id pohybu na 9 míst (10 číslic, unikátní, nikdy se nekryje s VS výplat, ty začínají 7)
-const vsBalance = (id) => '8' + String(id).padStart(9, '0');
 // Variabilní symbol výplaty z id žádosti: 7 + id na 9 míst (10 číslic, unikátní)
 const vsFor = (id) => '7' + String(id).padStart(9, '0');
 // Náhodný variabilní symbol výplaty (10 číslic, začíná 7, druhá číslice 1–9 → nikdy se nepodobá starému pořadovému 7000000xxx)
 const crypto = require('crypto');
 const vsRandom = () => '7' + String(crypto.randomInt(100000000, 1000000000));
+// Pohyb vyrovnávacího účtu: náhodný VS 8 + 9 náhodných číslic (druhá 1–9), uložený u pohybu (balance_entries.vs).
+// Začíná 8, takže se nikdy nekryje s VS výplat (7…); z čísla nejde odhadnout, kolikátý pohyb to je.
+async function assignBalanceVs(q, id) {
+  for (let i = 0; i < 20; i++) {
+    const vs = '8' + String(crypto.randomInt(100000000, 1000000000));
+    try { await q('UPDATE balance_entries SET vs=$2 WHERE id=$1 AND vs IS NULL', [id, vs]); return vs; }
+    catch (e) { if (!/duplicate|unique/i.test(String(e.message))) throw e; }
+  }
+  throw new Error('Nepodařilo se vygenerovat unikátní VS pohybu');
+}
 // Uloží žádosti náhodný unikátní VS (při kolizi s unikátním indexem zkusí znovu)
 async function assignRandomVs(q, id) {
   for (let i = 0; i < 20; i++) {
@@ -198,9 +206,11 @@ module.exports = function mountVyrovnavaci(app, ctx) {
     const bal = ((await balances([id])).get(id) || {})[cur] || 0;
     const out = { period: per.p, month: per.m, cur, pct: pctOf(u), total: null, pay: null, toBalance: null, balance: bal, requested: 0, available: null };
     // Pohyby vyrovnávacího účtu pro uživatele: každý pohyb se úročí od svého data — u každého úrok do dneška
+    // pohyby bez VS (starší, nebo právě zapsané) dostanou náhodný VS při prvním zobrazení
+    for (const x of (await q('SELECT id FROM balance_entries WHERE supporter_id=$1 AND vs IS NULL AND kind <> $2', [id, 'interest'])).rows) { try { await assignBalanceVs(q, x.id); } catch (e) { console.warn('[bs2] VS pohybu:', e.message); } }
     out.entries = (await q('SELECT * FROM balance_entries WHERE supporter_id=$1 AND currency=$2 ORDER BY COALESCE(value_date, created_at) DESC, id DESC LIMIT 300', [id, cur])).rows.map((e) => ({
       at: e.created_at, from: e.kind === 'interest' ? null : (e.value_date || e.created_at), kind: e.kind, label: KIND[e.kind] || e.kind, period: e.period || null,
-      amount: r2(e.amount), rate: e.kind === 'interest' ? null : Number(e.rate_pa != null ? e.rate_pa : RATE_PA), accrued: r2(accrOf(e)), note: e.note || null, request_id: e.request_id || null, vs: vsBalance(e.id) }));
+      amount: r2(e.amount), rate: e.kind === 'interest' ? null : Number(e.rate_pa != null ? e.rate_pa : RATE_PA), accrued: r2(accrOf(e)), note: e.note || null, request_id: e.request_id || null, vs: e.vs || null }));
     out.min = MIN_PAYOUT[cur];
     // Podíl k výplatě za minulý měsíc — jen když je zadaná jeho návštěvnost
     const has = !!(pr && pr.avg_visits != null);
@@ -242,6 +252,6 @@ module.exports.pctOf = pctOf;
 module.exports.normCzAccount = normCzAccount;
 module.exports.normIban = normIban;
 module.exports.vsFor = vsFor;
-module.exports.vsBalance = vsBalance;
+module.exports.assignBalanceVs = assignBalanceVs;
 module.exports.vsRandom = vsRandom;
 module.exports.assignRandomVs = assignRandomVs;
