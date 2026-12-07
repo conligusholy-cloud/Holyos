@@ -9444,8 +9444,9 @@ function otevriMisto(id) {
 // na kterých nic nestojí.
 var PREPAD_CIL = null;        // { id, nick, firma, znak }
 // Nejvíc míst na jeden kus. Drží ho SERVER (PREPAD_STROP v game-account);
-// tady je jen proto, aby panel nenabízel víc, než se stejně vezme.
-var PREPAD_STROP = 50;
+// tady je jen proto, aby panel nenabízel víc, než se stejně vezme. Skutečná
+// mez je sklad: na každé místo jeden volný stroj.
+var PREPAD_STROP = 100000;
 var PREPAD_SPOTY = [];        // co cíl drží, ze serveru
 // Podmínky smlouvy na převzatých místech. Dřív se braly natvrdo — neurčito a
 // měsíc výpovědi — takže hráč o místo přišel stejně snadno, jak ho vzal.

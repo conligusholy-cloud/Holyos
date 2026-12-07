@@ -3333,7 +3333,7 @@
   "prepad.pozemek": "vlastní pozemek",
   "prepad.preberu": "Přeberu míst",
   "prepad.priplatek": "Příplatek za podmínky",
-  "prepad.strop_veta": "Nejvýš {p1} — na každé místo potřebuješ jeden volný stroj stejného modelu skladem. Víc míst vezme až další kus.",
+  "prepad.strop_veta": "Nejvýš {p1} — na každé místo potřebuješ jeden volný stroj stejného modelu skladem.",
   "prepad.vlastni_pozemky": "Z toho na vlastním pozemku",
   "prepad.volnych_pracek": "Volných praček skladem",
   "prepad.vyber_hrace": "Koho přebrat",

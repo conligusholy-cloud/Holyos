@@ -176,11 +176,14 @@ const OBHLIDKY_KINDS = Object.keys(OBHLIDKY);
 const PREPAD = {
   prepad: { kind: 'prepad', price: 4900, bezBalicku: true },
 };
-// Nejvíc míst na jeden kus. Dokud strop nebyl, rozhodoval o počtu prohlížeč
-// a server bral seznam, jaký dostal — jedním kusem šlo sebrat hráči celou
-// síť naráz (395 míst v jedné akci, 6. 12. 2026). Útok tím nekončí, jen se
-// musí dávkovat po kusech, a napadený má mezi dávkami čas zareagovat.
-const PREPAD_STROP = 50;
+// Nejvíc míst na jeden kus. Není to brzda na sílu útoku — tou je SKLAD: na
+// každé místo musí být volný stroj, a tolik strojů, kolik má hráč, tolik
+// míst vezme. Tohle je jen pojistka proti nesmyslně velké žádosti, aby jedna
+// cesta nezačala přepisovat statisíce záborů v jedné transakci.
+//
+// Bylo tu chvíli 50 a to byla moje přísnost navíc, ne dohoda: hráč s třemi
+// sty pračkami skladem má mít možnost je rozmístit naráz.
+const PREPAD_STROP = 100000;
 const PREPAD_KINDS = Object.keys(PREPAD);
 
 // ─── Dodat všechno z cesty ───────────────────────────────────────────────────

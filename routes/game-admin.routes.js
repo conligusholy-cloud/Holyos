@@ -1394,10 +1394,19 @@ router.get('/players/:id', api(async (req, res) => {
   const def = acct._defaults;
   const cekaHotovost = karty.filter((c) => c.kind === acct._cashCustom && !c.used_at)
     .reduce((a, c) => a + (c.amount || 0), 0);
+  // Název položky je v KATALOGU TEXTŮ, ne v její definici — tam ho nemá ani
+  // jedna z devětatřiceti. Bez tohohle byl celý sloupec „Položka" prázdný a
+  // dárek se vybíral poslepu podle pořadí řádků.
+  const nazevPolozky = (kind) => {
+    if (def[kind] && def[kind].name) return def[kind].name;
+    const klic = 'obchod.' + kind + '.name';
+    const t = TEXTY.t(klic, null, 'cs');
+    return (t && t !== klic) ? t : kind;
+  };
   const polozky = Object.keys(def).map((kind) => {
     const moje = karty.filter((c) => c.kind === kind);
     return {
-      kind, name: def[kind].name, typ: def[kind].laundry ? 'penize' : 'karta',
+      kind, name: nazevPolozky(kind), typ: def[kind].laundry ? 'penize' : 'karta',
       laundry: def[kind].laundry || null,
       nepouzito: moje.filter((c) => !c.used_at).length,
       pouzito: moje.filter((c) => c.used_at).length,

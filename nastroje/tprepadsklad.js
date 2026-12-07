@@ -8,7 +8,8 @@
 //
 // Čemu se tu brání:
 //   • na každé převzaté místo musí být jeden volný stroj TÉHOŽ modelu,
-//   • jedna akce vezme nejvýš PREPAD_STROP míst,
+//   • jedna akce vezme nejvýš PREPAD_STROP míst (pojistka proti nesmyslně
+//     velké žádosti — skutečná mez je sklad),
 //   • kus se nesmí spotřebovat, když není čím obsadit ani jedno místo,
 //   • a hráč se musí dozvědět, proč se vzalo míň, než čekal.
 const fs = require('fs');
@@ -112,8 +113,14 @@ const sk = (o) => Object.keys(o).map((k) => ({ model: k, _count: { _all: o[k] } 
   // ── Jak je to zapojené v routě ──────────────────────────────────────────
   const strop = Number((uct.match(/const PREPAD_STROP = (\d+);/) || [])[1]);
   ok('strop je nastavený', Number.isFinite(strop) && strop > 0, '— ' + strop);
-  ok('a je to číslo, které útok dávkuje, ne pustí celou síť', strop <= 200,
-    '— ' + strop + '; při 395 místech v jedné akci šlo hráče smazat jedním kusem');
+  // Strop není brzda na sílu útoku — tou je sklad. Je to pojistka proti
+  // nesmyslně velké žádosti, aby jedna cesta nezačala přepisovat statisíce
+  // záborů v jedné transakci. Hlídá se tedy jen to, že je konečný a že se
+  // z něj nestane „kolik si kdo napíše".
+  ok('a je konečný', strop <= 1000000,
+    '— ' + strop + '; bez stropu by jedna žádost mohla přepsat celou databázi');
+  ok('ale neškrtí hráče s velkým skladem', strop >= 1000,
+    '— ' + strop + '; kdo má tři sta praček, má je umět rozmístit naráz');
   // Výběr sám chodí přes lze; přebírá se ale jen to, co z něj vyšlo.
   const prebira = prepad.slice(prepad.indexOf('const vzata = [];'));
   ok('přebírá se jen to, co prošlo kontrolou', /for \(const c of berem\) \{/.test(prebira)
