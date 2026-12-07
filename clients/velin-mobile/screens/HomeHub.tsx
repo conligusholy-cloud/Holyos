@@ -49,6 +49,8 @@ const APPS: HubApp[] = [
   { key: 'milionar', title: 'Milionář', icon: '🎮', tint: '#7c5cff', screen: 'MilionarWeb' },
   // Administrace hry (hráči, objednávky, statistiky, záznamy první minuty) — jen Tomáš a Jan Holý
   { key: 'gameAdmin', title: 'Správa hry', icon: '🛠️', tint: '#f5c451', screen: 'GameAdminWeb', adminOnly: true },
+  // Návštěvnost webu bestseries.cz (statistiky z HolyOS → Best Series - WEB) — jen Tomáš a Jan Holý
+  { key: 'webStats', title: 'Návštěvnost', icon: '🌐', tint: '#4fd1ff', screen: 'WebStatsWeb', adminOnly: true },
 ];
 
 function greeting(): string {
