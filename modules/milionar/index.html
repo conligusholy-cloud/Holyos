@@ -1261,6 +1261,7 @@
           + mini(esc(p.profil || '—'), 'Profil')
           + mini(esc(p.sidlo || '—'), 'Sídlo ve hře')
           + mini(p.znalost ? znalostBadge(p.znalost) : '—', 'Kolik o něm víme')
+          + mini(p.sklad ? cz(p.sklad.celkem) : '—', 'Na skladě' + (p.sklad && p.sklad.celkem ? ' (MINI ' + p.sklad.mini + ' · FLEX ' + p.sklad.flex + ' · MAX ' + p.sklad.max + ')' : '') + (p.sklad && p.sklad.na_ceste ? ' · na cestě ' + p.sklad.na_ceste : ''))
           + '</div>'
           + (p.podvod && p.podvod.pct >= 20 ? '<div class="tbl-wrap" style="padding:14px 16px;margin-bottom:18px;border-color:' + (p.podvod.pct >= 70 ? '#f87171' : '#fbbf24') + '">'
               + '<h3 style="font-size:14px;margin:0 0 6px">🚩 Podvodník: ' + podvodBadge(p.podvod) + (p.podvod.zisk ? ' <span class="note">· neoprávněný zisk ≈ ' + cz(p.podvod.zisk) + ' L$</span>' : '') + '</h3>'

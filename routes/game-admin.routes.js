@@ -1397,6 +1397,8 @@ router.get('/players/:id', api(async (req, res) => {
   res.json({ ok: true, player: {
     odchazi: odch,
     splatky_hraci: splatkyHraci, pujcek_hraci: pujcky.length,
+    // Sklad: postavené-nepostavené stroje po modelech (st.stock) + zásilky na cestě
+    sklad: (() => { try { const z = require('../services/game/sklad').zeStavu(st); return { mini: z.skladem.mini, flex: z.skladem.flex, max: z.skladem.max, celkem: z.skladem.mini + z.skladem.flex + z.skladem.max, na_ceste: z.naceste.filter((o) => o.dorazi > Date.now()).length }; } catch (e) { return null; } })(),
     id: p.id, nick: p.nick, email: p.email,
     jmeno: [p.first_name, p.last_name].filter(Boolean).join(' ') || null,
     created_at: p.created_at, last_login_at: p.last_login_at, disabled: p.disabled,
