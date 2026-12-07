@@ -1443,7 +1443,7 @@ function supporterVybery(s, { rows = [], payout = null, msg = '', err = '' } = {
       const carry = payout.carry != null ? payout.carry : 0;
       return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:0 0 10px">
         <div class="card" style="${box}">
-          <div class="small muted">Naspořeno z minulých měsíců</div>
+          <div class="small muted">Nevyplaceno v minulých měsících</div>
           <div style="font-size:20px;font-weight:800;margin:2px 0">${money(carry, cur)}</div>
           <div class="small muted">nevybrané částky z předchozích měsíců</div></div>
         <div class="card" style="${box}">
