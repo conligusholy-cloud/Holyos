@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hra — oprava skladu hráče</title>
+<style>
+  :root{--bg:#06080f;--card:#0d1220;--bd:#1e2940;--tx:#e8edf7;--tx2:#97a3bd;
+    --tx3:#6b7793;--ok:#2fe3a0;--warn:#ffc24b;--err:#ff6b6b;--vio:#7c5cff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,BlinkMacSystemFont,
+    "Segoe UI",Roboto,sans-serif;padding:16px 14px 48px;max-width:760px}
+  h1{font-size:19px;margin:0 0 2px}
+  .pod{margin:0 0 16px;font-size:12.5px;color:var(--tx3)}
+  .karta{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:13px;margin-bottom:12px}
+  label{display:block;font-size:12px;color:var(--tx2);margin:10px 0 4px}
+  input{width:100%;background:#04070f;border:1px solid #2a3550;border-radius:10px;
+    color:var(--tx);padding:10px 12px;font:inherit;font-size:16px;outline:none}
+  input:focus{border-color:var(--vio)}
+  .rada{display:flex;gap:8px}
+  .rada>div{flex:1;min-width:0}
+  button{width:100%;border:0;border-radius:11px;padding:12px;font:inherit;font-weight:700;
+    cursor:pointer;margin-top:12px}
+  .sec{background:#1a2338;color:var(--tx)}
+  .ostro{background:var(--err);color:#140406}
+  pre{white-space:pre-wrap;word-break:break-word;background:#04070f;border:1px solid var(--bd);
+    border-radius:11px;padding:12px;font-size:13px;color:var(--tx);margin:12px 0 0}
+  .fine{font-size:12px;color:var(--tx3);margin:8px 0 0}
+  .varovani{color:var(--warn)}
+</style>
+</head>
+<body>
+<h1>Oprava skladu hráče</h1>
+<p class="pod">Sklad (volné, nepostavené stroje) žije v uložené hře hráče. Tohle ho POSUNE
+o zadaná čísla — nepřepisuje. Záporně se ubírá, kladně přidává. Pod nulu to nejde.</p>
+
+<div class="karta">
+  <label for="hrac">Hráč (id)</label>
+  <input id="hrac" type="number" inputmode="numeric" placeholder="např. 2">
+  <div class="rada">
+    <div><label for="mini">mini</label><input id="mini" type="number" inputmode="numeric" value="0"></div>
+    <div><label for="flex">flex</label><input id="flex" type="number" inputmode="numeric" value="0"></div>
+    <div><label for="max">max</label><input id="max" type="number" inputmode="numeric" value="0"></div>
+  </div>
+  <button class="sec" id="necisto">Spočítat nanečisto</button>
+  <p class="fine">Nanečisto jen ukáže, co by z toho bylo. Nic to nezmění.</p>
+</div>
+
+<div class="karta" id="karta-ostro" style="display:none">
+  <p class="varovani"><b>Tohle sáhne do uložené hry hráče.</b> Projdi si nejdřív tabulku výš.</p>
+  <button class="ostro" id="ostro">Provést doopravdy</button>
+</div>
+
+<pre id="vystup" style="display:none"></pre>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var vystup = $('vystup'), kartaOstro = $('karta-ostro');
+  function adresa() {
+    var q = ['hrac=' + encodeURIComponent($('hrac').value.trim())];
+    ['mini', 'flex', 'max'].forEach(function (m) {
+      var v = parseInt($(m).value, 10) || 0;
+      if (v) q.push(m + '=' + v);
+    });
+    return '/api/game-admin/sklad-hraci?' + q.join('&');
+  }
+  // Cookie se přikládá tady, ne v adresním řádku — proto se to dělá ze stránky.
+  function posli(metoda, tlacitko) {
+    tlacitko.disabled = true;
+    vystup.style.display = 'block';
+    vystup.textContent = 'Počítám…';
+    fetch(adresa(), { method: metoda, credentials: 'same-origin' })
+      .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, t: t }; }); })
+      .then(function (r) {
+        tlacitko.disabled = false;
+        vystup.textContent = r.t;
+        // Ostré tlačítko se nabídne, teprve když nanečisto proběhlo bez chyby.
+        kartaOstro.style.display = (metoda === 'GET' && r.ok && r.t.indexOf('NANEČISTO') >= 0)
+          ? 'block' : 'none';
+      })
+      .catch(function (e) {
+        tlacitko.disabled = false;
+        vystup.textContent = 'Nepovedlo se: ' + (e && e.message);
+      });
+  }
+  $('necisto').onclick = function () { posli('GET', $('necisto')); };
+  $('ostro').onclick = function () {
+    if (!window.confirm('Opravdu posunout sklad hráče? Tohle se zapíše do jeho uložené hry.')) return;
+    posli('POST', $('ostro'));
+  };
+})();
+</script>
+</body>
+</html>

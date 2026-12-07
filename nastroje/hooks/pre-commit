@@ -960,6 +960,16 @@ if git diff --cached --name-only | grep -qE 'routes/game-trade\.routes\.js|route
   fi
 fi
 
+# Stránka na opravu skladu hráče. Endpoint se nedá otevřít z adresního řádku —
+# cookie se přikládá až ze stránky na stejném původu.
+if git diff --cached --name-only | grep -qE 'public/velin/sklad-hraci\.html'; then
+  if ! node nastroje/tskladstranka.js; then
+    echo ""
+    echo "STOP: stránka na opravu skladu nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Prádlomaty z ničeho: záchrana ztracené evidence nesmí brát místa, která
 # teprve čekají na převzetí — stroj za ně ještě nikdo neodepsal ze skladu.
 if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|services/game/sklad-oprava\.js|routes/game-admin\.routes\.js'; then
