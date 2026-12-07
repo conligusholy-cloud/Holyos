@@ -2992,6 +2992,14 @@ router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
       _count: { _all: true },
     }).catch(() => []);
     const skladem = new Map(volne.map((x) => [x.model, x._count._all]));
+    // Evidence skladu na serveru je ZÁMĚRNĚ neúplná: stroje koupené dřív, než
+    // se nákupy začaly zapisovat, v ní nejsou (proto existuje /sklad-doplnit a
+    // proto najdiStroj stavbu jen zapisuje a neodmítá). Odmítat podle ní je
+    // tedy správné teprve tehdy, až to správce zapne přepínačem sklad_povinny.
+    // Do té doby se chybějící stroje jen spočítají a pošlou v odpovědi — strop
+    // na jednu akci platí tak jako tak.
+    const nast = await nastaveni().catch(() => ({}));
+    const skladPovinny = String(nast.sklad_povinny || '0') === '1';
     const berem = [];
     let bezStroje = 0;
     for (const c of lze) {
@@ -2999,8 +3007,8 @@ router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
       // Zábor bez stroje (holé místo) stroj nepotřebuje — není co přestěhovat.
       if (c.model) {
         const mam = skladem.get(c.model) || 0;
-        if (mam <= 0) { bezStroje++; continue; }
-        skladem.set(c.model, mam - 1);
+        if (mam > 0) skladem.set(c.model, mam - 1);
+        else { bezStroje++; if (skladPovinny) continue; }
       }
       berem.push(c);
     }
@@ -3060,7 +3068,7 @@ router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
     res.json({ ok: true, vzato: vzata.length, spoty: vzata,
       preskoceno: rows.length - lze.length,
       // Co se nevzalo a proč — jinak hráč vidí jen menší číslo a neví, čím to je.
-      bez_stroje: bezStroje,
+      bez_stroje: bezStroje, sklad_hlidan: skladPovinny,
       // Podmínky, za kterých místa přešla — hra si podle nich srovná nájem.
       doba_mesicu: doba, vypoved_mesicu: vypoved, koef: Math.round(koef * 1000) / 1000,
       nad_strop: Math.max(0, lze.length - bezStroje - berem.length),

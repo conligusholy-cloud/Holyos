@@ -33,12 +33,17 @@ const usek = uct.slice(uct.indexOf('    const volne = await prisma.gameOrder.gro
 ok('výběr míst se v souboru našel', usek.length > 200);
 const ctx = { Map: Map, Math: Math, Number: Number, console: console };
 vm.createContext(ctx);
-vm.runInContext('this.vyber = async function (lze, sklad, PREPAD_STROP) {\n'
+// Přepínač sklad_povinny rozhoduje, jestli se podle skladu ODMÍTÁ, nebo se
+// chybějící stroje jen počítají. Pouštíme skutečný kód v obou polohách.
+vm.runInContext('this.vyber = async function (lze, sklad, PREPAD_STROP, povinny) {\n'
   + '  const req = { player: { id: 7 } };\n'
   + '  const prisma = { gameOrder: { groupBy: async () => sklad } };\n'
+  + '  const nastaveni = async () => ({ sklad_povinny: povinny ? "1" : "0" });\n'
   + usek
-  + '  return { berem: berem.map((c) => c.spot_id), bezStroje };\n};', ctx);
-const vyber = ctx.vyber;
+  + '  return { berem: berem.map((c) => c.spot_id), bezStroje, skladPovinny };\n};', ctx);
+const vyberSurovy = ctx.vyber;
+// Výchozí poloha testů je „sklad se hlídá" — to je ta přísnější.
+const vyber = (lze, sklad, strop) => vyberSurovy(lze, sklad, strop, true);
 const m = (id, model) => ({ spot_id: id, model: model });
 const sk = (o) => Object.keys(o).map((k) => ({ model: k, _count: { _all: o[k] } }));
 
@@ -82,6 +87,28 @@ const sk = (o) => Object.keys(o).map((k) => ({ model: k, _count: { _all: o[k] } 
       '— výpadek nesmí znamenat „ber všechno"');
   }
 
+  // ── Přepínač sklad_povinny ──────────────────────────────────────────────
+  // Evidence skladu na serveru je záměrně neúplná (stroje koupené dřív, než
+  // se nákupy zapisovaly, v ní nejsou — proto existuje /sklad-doplnit). Odmítat
+  // podle ní je správné teprve tehdy, až to správce zapne. Do té doby se
+  // chybějící stroje jen spočítají; strop na jednu akci platí tak jako tak.
+  {
+    const mista = [{ spot_id: 'a', model: 'max' }, { spot_id: 'b', model: 'max' }];
+    const prisne = await vyberSurovy(mista, sk({}), 50, true);
+    ok('se zapnutým hlídáním se bez stroje nevezme nic', prisne.berem.length === 0,
+      '— vzato ' + prisne.berem.length);
+    const volne = await vyberSurovy(mista, sk({}), 50, false);
+    ok('s vypnutým hlídáním se hráč neblokuje', volne.berem.length === 2,
+      '— neúplná evidence nesmí hráči sebrat zaplacený kus');
+    ok('ale chybějící stroje se spočítají i tak', volne.bezStroje === 2,
+      '— ' + volne.bezStroje + '; jinak by nebylo podle čeho ten přepínač zapnout');
+    const stropVolne = await vyberSurovy(
+      Array.from({ length: 120 }, (_, i) => ({ spot_id: 's' + i, model: 'max' })),
+      sk({}), 50, false);
+    ok('a strop platí i s vypnutým hlídáním', stropVolne.berem.length === 50,
+      '— ' + stropVolne.berem.length + '; strop je ta jistota, sklad jen přísnost navíc');
+  }
+
   // ── Jak je to zapojené v routě ──────────────────────────────────────────
   const strop = Number((uct.match(/const PREPAD_STROP = (\d+);/) || [])[1]);
   ok('strop je nastavený', Number.isFinite(strop) && strop > 0, '— ' + strop);
@@ -109,6 +136,11 @@ const sk = (o) => Object.keys(o).map((k) => ({ model: k, _count: { _all: o[k] } 
     '— stejná definice volného stroje jako v najdiStroj');
   ok('odpověď říká, co se nevzalo a proč',
     /bez_stroje: bezStroje/.test(prepad) && /nad_strop:/.test(prepad) && /strop: PREPAD_STROP/.test(prepad));
+  ok('a jestli se sklad vůbec hlídal', /sklad_hlidan: skladPovinny/.test(prepad),
+    '— bez toho se nepozná, proč se vzalo víc, než má hráč strojů');
+  ok('přísnost se bere z nastavení, ne natvrdo',
+    /String\(nast\.sklad_povinny \|\| '0'\) === '1'/.test(prepad),
+    '— stejný přepínač, jakým se řídí najdiStroj');
 
   // ── Hra ─────────────────────────────────────────────────────────────────
   ok('panel nenabídne víc, než server vezme',
