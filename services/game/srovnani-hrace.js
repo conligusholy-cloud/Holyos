@@ -18,6 +18,8 @@
 // nemá co dělat.
 'use strict';
 
+const TEXTY = require('./texty');
+
 const MODELY = ['mini', 'flex', 'max'];
 const zaklad = (id) => String(id || '').split('#')[0];
 
@@ -25,7 +27,7 @@ async function srovnej(prisma, { hrac, ostro }) {
   const id = parseInt(hrac, 10);
   if (!Number.isFinite(id) || id <= 0) return { chyba: 'Chybí hráč (?hrac=…).' };
   const h = await prisma.gamePlayer.findUnique({
-    where: { id }, select: { id: true, nick: true, company: true, state: true } });
+    where: { id }, select: { id: true, nick: true, company: true, jazyk: true, state: true } });
   if (!h) return { chyba: 'Hráč #' + id + ' neexistuje.' };
   const st = (h.state && typeof h.state === 'object' && !Array.isArray(h.state)) ? h.state : null;
   if (!st) return { chyba: 'Hráč #' + id + ' nemá uloženou hru — není co srovnávat.' };
@@ -41,6 +43,7 @@ async function srovnej(prisma, { hrac, ostro }) {
   const drzi = new Map(claimy.map((c) => [c.spot_id, c]));
 
   const zustane = [];
+  const ztracenaMista = new Set();
   const vraceno = {}; MODELY.forEach((m) => { vraceno[m] = 0; });
   let ztraceno = 0, nahrobku = 0, neznamych = 0, cizichModelu = 0;
   const komu = new Map();
@@ -50,6 +53,7 @@ async function srovnej(prisma, { hrac, ostro }) {
     if (!c) { neznamych++; zustane.push(u); return; }   // o místě nevíme — nesaháme
     if (c.player_id === id) { zustane.push(u); return; }
     ztraceno++;
+    ztracenaMista.add(sid);
     komu.set(c.nick || ('#' + c.player_id), (komu.get(c.nick || ('#' + c.player_id)) || 0) + 1);
     if (prodano[sid]) { nahrobku++; return; }           // o stroj hráč opravdu přišel
     const model = u && u.eco && u.eco.model;
@@ -65,11 +69,28 @@ async function srovnej(prisma, { hrac, ostro }) {
   const vysledek = { id: h.id, nick: h.nick, firma: h.company || null,
     pradlomatu_pred: units.length, pradlomatu_po: zustane.length,
     ztraceno, nahrobku, neznamych, cizichModelu, vraceno, pred, po,
+    uveru_odpojit: Array.isArray(st.loans)
+      ? st.loans.filter((l) => l && ztracenaMista.has(l.spotId)).length : 0,
     komu: Array.from(komu.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8),
     ostro: !!ostro };
   if (!ostro || !ztraceno) return Object.assign(vysledek, { ostro: !!ostro && !!ztraceno });
 
+  // Úvěr vzatý na přípojky zůstává hráči i po ztrátě místa — splácí ho dál —
+  // ale odpojí se od místa, které už není jeho. Dělá to i hra (osirelyUver);
+  // kdyby to tady chybělo, zůstal by viset na cizím záboru a hra už by se
+  // k němu nedostala, protože prádlomat tam nenajde.
+  const jazyk = TEXTY.jazykHrace(h);
+  const znacka = TEXTY.t('hra.misto_zruseno', null, jazyk);
+  const dovetek = TEXTY.t('hra.misto_zruseno_2', null, jazyk);
+  const pujcky = Array.isArray(st.loans) ? st.loans.map((l) => {
+    if (!l || !ztracenaMista.has(l.spotId)) return l;
+    const popis = String(l.popis || TEXTY.t('hra.uver_3', null, jazyk));
+    return Object.assign({}, l, { spotId: null,
+      popis: popis.indexOf(znacka) < 0 ? (popis + ' ' + dovetek) : popis });
+  }) : st.loans;
+
   const novy = Object.assign({}, st, { units: zustane, stock: Object.assign({}, sklad) });
+  if (Array.isArray(pujcky)) novy.loans = pujcky;
   MODELY.forEach((m) => { novy.stock[m] = po[m]; });
   await prisma.gamePlayer.update({ where: { id }, data: { state: novy } });
   return vysledek;
@@ -89,6 +110,7 @@ function tisk(v) {
   if (v.nahrobku) r.push('  z toho prodaných/zabavených (stroj se nevrací): ' + v.nahrobku + '\n');
   if (v.cizichModelu) r.push('  z toho s neznámým modelem (stroj se nevrací): ' + v.cizichModelu + '\n');
   if (v.neznamych) r.push('Míst, o kterých evidence nic neví (necháno):  ' + v.neznamych + '\n');
+  if (v.uveru_odpojit) r.push('Úvěrů na ta místa (odpojí se, splácí se dál): ' + v.uveru_odpojit + '\n');
   if (v.komu.length) {
     r.push('\nKomu to teď patří: ' + v.komu.map((x) => x[0] + ' ' + x[1] + '×').join(', ') + '\n');
   }

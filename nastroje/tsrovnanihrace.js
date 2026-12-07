@@ -29,7 +29,7 @@ const u = (spot, model) => ({ spotId: spot, eco: { model: model } });
 function fake(stav, claimy) {
   const f = { gamePlayer: {
     findUnique: async () => (stav === null ? null
-      : { id: 21, nick: 'bluesky2030', company: 'laundryUNLIMITeD', state: stav }),
+      : { id: 21, nick: 'bluesky2030', company: 'laundryUNLIMITeD', jazyk: 'cs', state: stav }),
     update: async (a) => { f.ulozeno = a.data.state; return a.data; },
   }, gameSpotClaim: { findMany: async () => (claimy || []) } };
   return f;
@@ -107,6 +107,49 @@ const cizi = (spot) => ({ spot_id: spot, player_id: 2, nick: 'ConteDeJure' });
     const v = await S.srovnej(f, { hrac: 21, ostro: true });
     ok('když hra se zábory sedí, nic se neuloží',
       f.ulozeno === undefined && /Není co srovnávat/.test(S.tisk(v)));
+  }
+
+  // ── Úvěr na přípojky ztraceného místa ───────────────────────────────────
+  // Hra ho po ztrátě místa odpojí (osirelyUver) a splácí dál. Kdyby to tady
+  // chybělo, zůstal by viset na cizím záboru — a hra už se k němu nedostane,
+  // protože prádlomat tam nenajde.
+  fake.ulozeno = undefined;
+  {
+    const f = fake({ units: [u('a', 'mini'), u('b', 'max')], stock: {},
+      loans: [{ spotId: 'a', popis: 'Úvěr na přípojky' }, { spotId: 'jine', popis: 'jiný' }] },
+      [cizi('a'), ja('b')]);
+    const v = await S.srovnej(f, { hrac: 21, ostro: false });
+    ok('nanečisto spočítá i úvěry k odpojení', v.uveru_odpojit === 1, '— ' + v.uveru_odpojit);
+    await S.srovnej(f, { hrac: 21, ostro: true });
+    const l = f.ulozeno.loans;
+    ok('úvěr na ztracené místo se odpojí', l[0].spotId === null, '— ' + JSON.stringify(l[0]));
+    ok('a pozná se to na popisu', /místo zrušeno/.test(l[0].popis), '— ' + l[0].popis);
+    ok('úvěr na jiné místo zůstává', l[1].spotId === 'jine' && l[1].popis === 'jiný');
+    ok('a úvěr se nemaže — splácí se dál', l.length === 2, '— ' + l.length);
+  }
+  {
+    // Dvakrát za sebou nesmí přilepit dovětek dvakrát.
+    const stav = { units: [u('a', 'mini')], stock: {},
+      loans: [{ spotId: 'a', popis: 'Úvěr' }] };
+    const f1 = fake(stav, [cizi('a')]);
+    await S.srovnej(f1, { hrac: 21, ostro: true });
+    const prvni = f1.ulozeno;
+    const f2 = fake(Object.assign({}, prvni, { units: [u('a', 'mini')] }), [cizi('a')]);
+    await S.srovnej(f2, { hrac: 21, ostro: true });
+    const popis = f2.ulozeno.loans[0].popis;
+    ok('dovětek se nepřilepí dvakrát',
+      (popis.match(/místo zrušeno/g) || []).length === 1, '— ' + popis);
+  }
+  {
+    // A ani tehdy, když úvěr dovětek už nese a na místě pořád visí — tak ho
+    // nechala hra, než se k srovnání dostal server.
+    const f = fake({ units: [u('a', 'mini')], stock: {},
+      loans: [{ spotId: 'a', popis: 'Úvěr (místo zrušeno)' }] }, [cizi('a')]);
+    await S.srovnej(f, { hrac: 21, ostro: true });
+    const popis = f.ulozeno.loans[0].popis;
+    ok('ani u úvěru, který dovětek už má',
+      (popis.match(/místo zrušeno/g) || []).length === 1, '— ' + popis);
+    ok('ale od místa se odpojí stejně', f.ulozeno.loans[0].spotId === null);
   }
 
   // ── Zapojení ─────────────────────────────────────────────────────────────
