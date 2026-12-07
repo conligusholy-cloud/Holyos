@@ -17,6 +17,21 @@ const TYPY = {
 
 function handle(req, res) {
   // Poptávka z formuláře → HolyOS (Soukromé → Poptávky webu). Přeposílá se na veřejné API, IP návštěvníka jde s sebou.
+  // Statistika návštěvnosti → HolyOS (Best Series - WEB → Návštěvnost). Odpověď hned, přeposlání na pozadí.
+  if (req.method === 'POST' && req.url.split('?')[0] === '/api/stat') {
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > 8000) req.destroy(); });
+    req.on('end', () => {
+      res.writeHead(204, { 'Cache-Control': 'no-store' }); res.end();
+      try {
+        const data = JSON.parse(body || '{}');
+        data.ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+        data.ua = String(req.headers['user-agent'] || '').slice(0, 300);
+        fetch(HOLYOS_URL + '/api/public/bs-web/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), signal: AbortSignal.timeout(8000) }).catch(() => {});
+      } catch (e) { /* neplatná data */ }
+    });
+    return;
+  }
   if (req.method === 'POST' && req.url.split('?')[0] === '/api/poptavka') {
     let body = '';
     req.on('data', (c) => { body += c; if (body.length > 30000) req.destroy(); });

@@ -820,5 +820,16 @@ document.querySelectorAll('[data-model]').forEach(function(a){a.addEventListener
 function eq(){var cards=[].slice.call(g.querySelectorAll('.mod'));sel.forEach(function(q){var els=cards.map(function(c){return c.querySelector(q)}).filter(Boolean);els.forEach(function(e){e.style.minHeight=''});
 var cols=getComputedStyle(g).gridTemplateColumns.split(' ').length;if(cols<2)return;var mx=Math.max.apply(null,els.map(function(e){return e.offsetHeight}));els.forEach(function(e){e.style.minHeight=mx+'px'})})}
 eq();addEventListener('resize',eq);addEventListener('load',eq);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(eq)})();</script>
+<script>/* Statistika návštěvnosti (anonymní, bez cookies třetích stran) → HolyOS */(function(){try{if(navigator.webdriver)return;var ck=function(n){var m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]+)'));return m?m[1]:null};var vid=ck('bs_vid'),nv=0;if(!vid||!/^[a-z0-9]{6,40}$/.test(vid)){vid=Date.now().toString(36)+Math.random().toString(36).slice(2,10);nv=1}document.cookie='bs_vid='+vid+'; Path=/; Max-Age=31536000; SameSite=Lax';var ns=0;try{if(!sessionStorage.getItem('bs_s')){sessionStorage.setItem('bs_s','1');ns=1}}catch(e){}
+var L=(document.documentElement.lang||'cs').slice(0,2),P=location.pathname,q=new URLSearchParams(location.search);var utm=q.get('utm_source')?(q.get('utm_source')+(q.get('utm_campaign')?' / '+q.get('utm_campaign'):'')):(q.get('gclid')?'google / ads':(q.get('fbclid')?'facebook / ads':''));
+function send(o){o.vid=vid;o.path=P;o.lang=L;var b=JSON.stringify(o);try{if(navigator.sendBeacon&&navigator.sendBeacon('/api/stat',new Blob([b],{type:'application/json'})))return}catch(e){}try{fetch('/api/stat',{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true})}catch(e){}}
+var ref='';try{if(document.referrer){var r=new URL(document.referrer);if(r.hostname.replace(/^www\./,'')!==location.hostname.replace(/^www\./,''))ref=r.hostname.replace(/^www\./,'')}}catch(e){}
+var tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+send({t:'pv',nv:nv,ns:ns,ref:ref,utm:utm,w:innerWidth,tz:tz});
+var act=0,last=Date.now(),vis=!document.hidden,done=false;function tick(){var n=Date.now();if(vis&&n-last<30000)act+=n-last;last=n}['mousemove','keydown','scroll','touchstart','click'].forEach(function(t){addEventListener(t,tick,{passive:true})});
+function fin(){if(done)return;tick();done=true;send({t:'time',s:Math.round(act/1000)})}document.addEventListener('visibilitychange',function(){if(document.hidden)fin();else last=Date.now();vis=!document.hidden});addEventListener('pagehide',fin);
+var seen={};if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){var id=e.target.id;if(e.isIntersecting&&!seen[id]){seen[id]=1;send({t:'sec',id:id})}})},{threshold:.3});document.querySelectorAll('section[id]').forEach(function(s){io.observe(s)})}
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a.btn,button.btn,.mnav a,nav.mainnav a,.more-m a,[data-model],.loginbtn');if(!a)return;var lab=a.getAttribute('data-model')?('Poptat '+a.getAttribute('data-model')):(a.classList.contains('loginbtn')?'Přihlášení':(a.textContent||'').replace(/\s+/g,' ').trim());send({t:'cta',label:lab.slice(0,60)})},true);
+}catch(e){}})();</script>
 </body>
 </html>
