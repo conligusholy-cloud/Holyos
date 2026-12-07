@@ -29,7 +29,7 @@ async function oprava(prisma, { hrac, zmeny, ostro }) {
     if (v) z[m] = v;
   });
   const h = await prisma.gamePlayer.findUnique({
-    where: { id }, select: { id: true, nick: true, company: true, state: true } });
+    where: { id }, select: { id: true, nick: true, company: true, state: true, state_rev: true } });
   if (!h) return { chyba: 'Hráč #' + id + ' neexistuje.' };
   const st = stavHrace(h);
   if (!st) return { chyba: 'Hráč #' + id + ' nemá uloženou hru — není co opravovat.' };
@@ -54,7 +54,18 @@ async function oprava(prisma, { hrac, zmeny, ostro }) {
   if (nahled || !ostro) return vysledek;
   const novy = Object.assign({}, st, { stock: Object.assign({}, sklad) });
   MODELY.forEach((m) => { novy.stock[m] = po[m]; });
-  await prisma.gamePlayer.update({ where: { id }, data: { state: novy } });
+  // Verze stavu se MUSÍ zvednout. Jinak hráčova otevřená hra uloží svůj starý
+  // stav se stejnou verzí, server v tom nevidí konflikt a opravu tiše přepíše
+  // (přesně tak se oprava „neodečetla“). Se zvednutou verzí dostane hra 409,
+  // převezme opravený stav ze serveru a jede dál s ním.
+  // Zápis je podmíněný verzí, kterou jsme četli — kdyby hra uložila mezi
+  // čtením a zápisem, oprava se neprovede a je potřeba ji pustit znovu.
+  const rev = Number(h.state_rev || 0);
+  const r = await prisma.gamePlayer.updateMany({
+    where: { id, state_rev: rev },
+    data: { state: novy, state_rev: rev + 1, state_at: new Date() } });
+  if (!r.count) return { chyba: 'Hráč #' + id + ' si hru právě uložil — nic se nezměnilo, pusť opravu znovu.' };
+  vysledek.rev = rev + 1;
   return vysledek;
 }
 
