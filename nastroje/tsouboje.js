@@ -251,6 +251,21 @@ function fakePrisma(nastav) {
   ok('nenačtené souboje se poznají od prázdných',
     /var SOUBOJE = null;/.test(hra) && /if \(SOUBOJE === null\) return/.test(hra),
     '— prázdný objekt by se tvářil jako „nikdo ti nic nevzal"');
+  // Za jeden den padne soubojů několik — bez času je nerozliší.
+  ok('u souboje je vidět datum I čas',
+    /function datumCas\(x\) \{/.test(hra)
+      && /tx\('veta\.souboje_naposledy', \{ p1: datumCas\(x\.posledni\) \}\)/.test(hra),
+    '— samotné „7. 12." nerozliší ranní převzetí od nočního');
+  ok('a u jednotlivých míst taky', /datumCas\(m\.kdy\)/.test(hra));
+  {
+    const telo = hra.slice(hra.indexOf('function datumCas(x) {'),
+      hra.indexOf('var SOUBOJE = null;'));
+    const f = new Function('return ' + telo.slice(telo.indexOf('function datumCas')))();
+    ok('minuta pod deset se píše s nulou', /:05$/.test(f('2026-12-07T09:05:00')),
+      '— ' + f('2026-12-07T09:05:00') + '; jinak z toho je „9:5"');
+    ok('a nesmysl nic neshodí', f('nesmysl') === '');
+  }
+
   ok('a spadlé načtení se hráči řekne',
     /SOUBOJE\.chyba\) return[\s\S]{0,80}souboje\.chyba/.test(hra),
     '— mlčení by vypadalo jako klid');

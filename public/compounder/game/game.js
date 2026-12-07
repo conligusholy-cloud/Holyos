@@ -9218,6 +9218,15 @@ function mistoRadek(r) {
 // Starší převody jsou dopočítané z doručenek: nesou počet, ne která místa to
 // byla, a u přeplaceného nájmu ani to, jestli se nájemce nakonec ubránil.
 // U takové protistrany se to napíše rovnou k ní, ať se číslo nebere jako jisté.
+// Datum i čas. Souboje se dějí po dávkách a za jeden den jich padne několik —
+// samotné „7. 12." pak nerozliší ranní převzetí od nočního.
+function datumCas(x) {
+  var d = new Date(x);
+  if (isNaN(d.getTime())) return '';
+  var m = d.getMinutes();
+  return d.getDate() + '. ' + (d.getMonth() + 1) + '. '
+    + d.getHours() + ':' + (m < 10 ? '0' : '') + m;
+}
 var SOUBOJE = null;        // null = ještě se nenačetlo
 var SOUBOJE_OTEVRENO = {}; // které řádky má hráč rozbalené
 function soubojeNacti(then) {
@@ -9239,7 +9248,7 @@ function soubojeRadek(x, smer) {
       + (x.mista && x.mista.length
         ? '<b>' + esc(tx('souboje.ktera_mista')) + '</b><br>'
           + x.mista.map(function (m) {
-            return esc(m.nazev || m.spot_id) + ' \u00b7 ' + datumKratce(m.kdy)
+            return esc(m.nazev || m.spot_id) + ' \u00b7 ' + datumCas(m.kdy)
               + ' \u00b7 ' + esc(tx(m.duvod === 'prepad' ? 'souboje.duvod_prepad' : 'souboje.duvod_vypoved'));
           }).join('<br>')
         : esc(tx('souboje.mista_neznama')))
@@ -9249,7 +9258,7 @@ function soubojeRadek(x, smer) {
   return '<div class="zeb-row souboj" data-souboj="' + esc(klic) + '">'
     + '<span class="nick">' + esc(x.firma || x.nick)
     + '<i>' + esc(rozpad.join(' \u00b7 ')) + '</i>'
-    + '<i>' + esc(tx('veta.souboje_naposledy', { p1: datumKratce(x.posledni) }))
+    + '<i>' + esc(tx('veta.souboje_naposledy', { p1: datumCas(x.posledni) }))
     + (x.dopocet ? ' \u00b7 ' + esc(tx('souboje.dopocet')) : '') + '</i></span>'
     + '<b class="' + (smer === 'z' ? 'err' : 'ok') + '">' + Math.round(x.pocet) + '</b></div>'
     + detail;
