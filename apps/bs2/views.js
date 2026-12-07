@@ -1402,7 +1402,18 @@ function supporterVybery(s, { rows = [], payout = null, msg = '', err = '' } = {
   const st = { requested: ['invited', 'zpracovává se'], paid: ['active', 'vyplaceno'], rejected: ['blocked', 'zamítnuto'] };
   const MNs = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
   const forMonth = (d) => { if (!d) return '—'; const x = new Date(new Date(d).toLocaleString('en-US', { timeZone: 'Europe/Prague' })); x.setDate(1); x.setMonth(x.getMonth() - 1); return MNs[x.getMonth()] + ' ' + x.getFullYear(); };
-  const hist = rows.length ? `<table class="cards"><thead><tr><th>Podáno</th><th>Za měsíc</th><th>Částka</th><th>VS</th><th>Účet</th><th>Stav</th><th>Vyřízeno</th><th>Poznámka</th></tr></thead><tbody>${rows.map(r => { const S = st[r.status] || st.requested; const paidAmt = r.status === 'paid' && r.paid_amount != null ? r.paid_amount : r.amount;
+  // Do historie patří i pohyby vyrovnávacího účtu (převod podílu na vyrovnávací účet, ruční vklad, výplata z něj).
+  // Převod spojený se žádostí se řadí hned pod ni.
+  const balE = ((payout && payout.entries) || []).filter((e) => e.kind !== 'interest');
+  const reqT = {}; rows.forEach((r) => { reqT[r.id] = new Date(r.requested_at).getTime(); });
+  const items = rows.map((r) => ({ t: reqT[r.id], r })).concat(balE.map((e) => ({ t: e.request_id && reqT[e.request_id] ? reqT[e.request_id] - 1 : new Date(e.at).getTime(), e }))).sort((a, b) => b.t - a.t);
+  const BAL_TXT = { credit: ['Vyplaceno na vyrovnávací účet', 'vyplaceno'], deposit: ['Vyplaceno na vyrovnávací účet', 'vyplaceno'], withdraw: ['Výplata z vyrovnávacího účtu', 'vyplaceno'] };
+  const balRow = (e) => { const T = BAL_TXT[e.kind] || [e.label, 'vyplaceno']; const pm = e.period ? (() => { const [y, m] = e.period.split('-'); return MNs[Number(m) - 1] + ' ' + y; })() : '—';
+    return `<tr style="background:rgba(167,139,250,.06)"><td data-l="Podáno" class="small muted">${fmtDT(e.at)}</td><td data-l="Za měsíc" class="small">${pm}</td>
+    <td data-l="Částka"><b style="white-space:nowrap">${money(Math.abs(e.amount), cur)}</b></td><td data-l="VS" class="small">—</td>
+    <td data-l="Účet" class="small" style="white-space:nowrap">🏦 Vyrovnávací účet</td><td data-l="Stav"><span class="badge active">${T[1]}</span></td>
+    <td data-l="Vyřízeno" class="small muted">${fmtDT(e.at)}</td><td data-l="Poznámka" class="small">${esc(T[0])}${e.rate != null && e.kind !== 'withdraw' ? ' · úročí se ' + String(e.rate).replace('.', ',') + ' % p.a.' : ''}</td></tr>`; };
+  const hist = items.length ? `<table class="cards"><thead><tr><th>Podáno</th><th>Za měsíc</th><th>Částka</th><th>VS</th><th>Účet</th><th>Stav</th><th>Vyřízeno</th><th>Poznámka</th></tr></thead><tbody>${items.map(it => { if (it.e) return balRow(it.e); const r = it.r; const S = st[r.status] || st.requested; const paidAmt = r.status === 'paid' && r.paid_amount != null ? r.paid_amount : r.amount;
     return `<tr><td data-l="Podáno" class="small muted">${fmtDT(r.requested_at)}</td><td data-l="Za měsíc" class="small">${forMonth(r.requested_at)}</td>
     <td data-l="Částka"><b style="white-space:nowrap">${money(paidAmt, r.currency)}</b>${r.status === 'paid' && r.paid_amount != null && Number(r.paid_amount) !== Number(r.amount) ? `<div class="small muted">žádáno ${money(r.amount, r.currency)}</div>` : ''}</td>
     <td data-l="VS" class="small">${r.vs ? `<b>${esc(r.vs)}</b>` : '—'}</td><td data-l="Účet" class="small" style="white-space:nowrap">${esc(r.account || '—')}</td>

@@ -198,7 +198,7 @@ module.exports = function mountVyrovnavaci(app, ctx) {
     // Pohyby vyrovnávacího účtu pro uživatele: každý pohyb se úročí od svého data — u každého úrok do dneška
     out.entries = (await q('SELECT * FROM balance_entries WHERE supporter_id=$1 AND currency=$2 ORDER BY COALESCE(value_date, created_at) DESC, id DESC LIMIT 300', [id, cur])).rows.map((e) => ({
       at: e.created_at, from: e.kind === 'interest' ? null : (e.value_date || e.created_at), kind: e.kind, label: KIND[e.kind] || e.kind, period: e.period || null,
-      amount: r2(e.amount), rate: e.kind === 'interest' ? null : Number(e.rate_pa != null ? e.rate_pa : RATE_PA), accrued: r2(accrOf(e)), note: e.note || null }));
+      amount: r2(e.amount), rate: e.kind === 'interest' ? null : Number(e.rate_pa != null ? e.rate_pa : RATE_PA), accrued: r2(accrOf(e)), note: e.note || null, request_id: e.request_id || null }));
     out.min = MIN_PAYOUT[cur];
     // Podíl k výplatě za minulý měsíc — jen když je zadaná jeho návštěvnost
     const has = !!(pr && pr.avg_visits != null);
