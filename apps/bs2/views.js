@@ -1401,7 +1401,7 @@ function supporterVybery(s, { rows = [], payout = null, msg = '', err = '' } = {
   const money = (v, c) => Number(v).toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' ' + (c === 'EUR' ? '€' : 'Kč');
   const st = { requested: ['invited', 'zpracovává se'], paid: ['active', 'vyplaceno'], rejected: ['blocked', 'zamítnuto'] };
   const MNs = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
-  const forMonth = (d) => { if (!d) return '—'; const x = new Date(new Date(d).toLocaleString('en-US', { timeZone: 'Europe/Prague' })); x.setDate(1); x.setMonth(x.getMonth() - 1); return MNs[x.getMonth()] + ' ' + x.getFullYear(); };
+  const forMonth = (d) => { if (!d) return '—'; const x = new Date(new Date(d).toLocaleString('en-US', { timeZone: 'Europe/Prague' })); x.setDate(x.getDate() - 6); /* výplatní měsíc začíná 7. dne */ x.setDate(1); x.setMonth(x.getMonth() - 1); return MNs[x.getMonth()] + ' ' + x.getFullYear(); };
   // Do historie patří i pohyby vyrovnávacího účtu (převod podílu na vyrovnávací účet, ruční vklad, výplata z něj).
   // Převod spojený se žádostí se řadí hned pod ni.
   const balE = ((payout && payout.entries) || []).filter((e) => e.kind !== 'interest');

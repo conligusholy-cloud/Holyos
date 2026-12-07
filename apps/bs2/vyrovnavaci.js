@@ -12,6 +12,10 @@ const RATE_PA = 5.68;      // zhodnocení vyrovnávacího účtu p.a. v %
 // (ACC_START = null); kdyby se mělo začít později, stačí sem dát 'RRRR-MM'.
 const MIN_PAYOUT = { CZK: 100, EUR: 4 };
 const ACC_START = null;
+// Výplatní den: rozdělení za minulý měsíc se uživatelům ukáže vždy 7. dne v měsíci. Do 6. se ještě ukazuje
+// předchozí výplata (správce mezitím zadá návštěvnost), 7. se stránka přepne a částky se rozdělí.
+const SPLIT_DAY = 7;
+const EFF = `((now() AT TIME ZONE 'Europe/Prague') - interval '${SPLIT_DAY - 1} days')`;
 const nextPeriod = (p) => { const [y, m] = p.split('-').map(Number); return m === 12 ? (y + 1) + '-01' : y + '-' + String(m + 1).padStart(2, '0'); };
 const KIND = { credit: 'Připsáno z výplaty', interest: 'Zhodnocení', deposit: 'Ruční vklad', withdraw: 'Výběr / vyplaceno' };
 const r2 = (v) => Math.round(Number(v) * 100) / 100;
@@ -167,7 +171,7 @@ module.exports = function mountVyrovnavaci(app, ctx) {
   }
   // Zaúčtování po odeslání žádosti o výběr (volá /vybery/request) — za měsíc, za který se vyplácí
   async function bookOnRequest(id, requestId) {
-    const per = (await q(`SELECT to_char((now() AT TIME ZONE 'Europe/Prague') - interval '1 month', 'YYYY-MM') AS p`)).rows[0].p;
+    const per = (await q(`SELECT to_char(${EFF} - interval '1 month', 'YYYY-MM') AS p`)).rows[0].p;
     const pr = (await q('SELECT avg_visits FROM vybery_periods WHERE period=$1', [per])).rows[0];
     if (!pr || pr.avg_visits == null) return null;
     const u = (await q(`SELECT s.id, s.mig_position, s.payout_pct, partner_support->>'std_currency' AS std_currency, partner_support->>'std_total' AS std_total,
@@ -196,7 +200,7 @@ module.exports = function mountVyrovnavaci(app, ctx) {
   // Částka k výplatě pro uživatele (stránka /vybery): za minulý měsíc (vyplácí se v aktuálním),
   // v měně účtu, už po rozdělení výplata / vyrovnávací účet; minus žádosti podané v aktuálním měsíci.
   async function payoutFor(id) {
-    const per = (await q(`SELECT to_char((now() AT TIME ZONE 'Europe/Prague') - interval '1 month', 'YYYY-MM') AS p, to_char(now() AT TIME ZONE 'Europe/Prague','YYYY-MM') AS m`)).rows[0];
+    const per = (await q(`SELECT to_char(${EFF} - interval '1 month', 'YYYY-MM') AS p, to_char(${EFF},'YYYY-MM') AS m`)).rows[0];
     const u = (await q(`SELECT s.id, s.mig_position, s.payout_pct, partner_support->>'std_currency' AS std_currency, partner_support->>'std_total' AS std_total,
       partner_support->>'std_expanze_all' AS std_expanze_all, partner_support->>'exp_invested' AS exp_invested, partner_support->>'position' AS legacy_position, partner_support->>'ov_exrate' AS ov_exrate
       FROM supporters s WHERE s.id=$1`, [id])).rows[0];
@@ -221,7 +225,7 @@ module.exports = function mountVyrovnavaci(app, ctx) {
       out.total = p.total; out.pay = sp.pay; out.toBalance = sp.bal;
     }
     out.requested = r2((await q(`SELECT coalesce(sum(CASE WHEN status='paid' AND paid_amount IS NOT NULL THEN paid_amount ELSE amount END),0) AS s FROM withdrawal_requests
-      WHERE supporter_id=$1 AND status IN ('requested','paid') AND currency=$2 AND to_char(requested_at AT TIME ZONE 'Europe/Prague','YYYY-MM')=$3`, [id, cur, per.m])).rows[0].s);
+      WHERE supporter_id=$1 AND status IN ('requested','paid') AND currency=$2 AND to_char((requested_at AT TIME ZONE 'Europe/Prague') - interval '${SPLIT_DAY - 1} days','YYYY-MM')=$3`, [id, cur, per.m])).rows[0].s);
     // Akumulace: co si uživatel v minulých měsících nevybral, zůstává mu připravené k výběru.
     // K výběru = součet podílů k výplatě za všechny zadané měsíce (od ACC_START, každý se svou návštěvností)
     //            − všechno, o co od té doby požádal (žádost za měsíc se podává až měsíc po něm).
@@ -232,7 +236,7 @@ module.exports = function mountVyrovnavaci(app, ctx) {
     for (const x of pers) { const t = x.period === per.p && p ? p : V.provizeVyplaty(u, { period: x.period, avgVisits: Number(x.avg_visits) }); const s2 = split(t.total, out.pct); if (s2.pay) earned += s2.pay; }
     earned = r2(earned);
     const reqAll = r2((await q(`SELECT coalesce(sum(CASE WHEN status='paid' AND paid_amount IS NOT NULL THEN paid_amount ELSE amount END),0) AS s FROM withdrawal_requests
-      WHERE supporter_id=$1 AND status IN ('requested','paid') AND currency=$2 AND to_char(requested_at AT TIME ZONE 'Europe/Prague','YYYY-MM') >= $3`, [id, cur, nextPeriod(start)])).rows[0].s);
+      WHERE supporter_id=$1 AND status IN ('requested','paid') AND currency=$2 AND to_char((requested_at AT TIME ZONE 'Europe/Prague') - interval '${SPLIT_DAY - 1} days','YYYY-MM') >= $3`, [id, cur, nextPeriod(start)])).rows[0].s);
     out.available = Math.max(0, r2(earned - reqAll));
     // z toho naspořeno z minulých měsíců (co zbývá nad podíl za poslední měsíc)
     out.carry = has ? Math.max(0, r2(out.available - Math.max(0, r2((sp.pay || 0) - out.requested)))) : out.available;
