@@ -8,9 +8,10 @@
 //   - F5 slot-health-score
 
 const express = require('express');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuthOrKiosk } = require('../middleware/auth');
 const router = express.Router();
-router.use(requireAuth); // Plánování výroby: jen přihlášení uživatelé
+// Plánování výroby: jen přihlášení uživatelé; kiosk na hale smí jen nahlásit problém s operací
+router.use(requireAuthOrKiosk((req) => req.method === 'POST' && /^\/batch-operations\/\d+\/problem\/?$/.test(req.path)));
 const { prisma } = require('../config/database');
 const { generateBatchOperationsForBatch } = require('../services/planning/batch-operations');
 const { computeMrpForBatch } = require('../services/planning/mrp');

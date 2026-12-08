@@ -195,6 +195,16 @@
     <p>Seznam kioskových obrazovek pro výrobu. Klikněte na kartu pro otevření obrazovky v novém okně.</p>
   </div>
 
+  <!-- Klíč zařízení pro kiosk na hale: API výroby jsou jen pro přihlášené, tablet bez přihlášení potřebuje klíč -->
+  <div id="kiosk-device" style="margin:0 0 18px;padding:14px 18px;border:1px solid var(--border);border-radius:12px;background:var(--surface);display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+    <div style="font-size:22px">🔑</div>
+    <div style="flex:1;min-width:240px">
+      <div style="font-weight:700">Toto zařízení jako kiosk na hale</div>
+      <div id="kd-txt" style="font-size:13px;color:var(--text2);margin-top:2px">Zjišťuji…</div>
+    </div>
+    <button id="kd-on" class="btn-copy-link" type="button" style="display:none">🔑 Aktivovat jako kiosk (1 rok)</button>
+    <button id="kd-off" class="btn-copy-link" type="button" style="display:none">Zrušit klíč</button>
+  </div>
   <div class="kiosk-grid">
 
     <!-- Docházka -->
@@ -342,6 +352,33 @@
 </div>
 
 <script src="/js/sidebar.js"></script>
+<script>
+// Klíč kiosku: tablet na hale (Operátorský panel) volá API výroby bez přihlášeného uživatele.
+// Admin tady jednou klikne → tablet dostane klíč na 1 rok, který pustí jen na kioskové adresy.
+(function () {
+  var txt = document.getElementById('kd-txt'), on = document.getElementById('kd-on'), off = document.getElementById('kd-off');
+  function load() {
+    fetch('/api/auth/kiosk-device', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.active) {
+        txt.innerHTML = '✅ Aktivní — platí do <b>' + new Date(j.expires_at).toLocaleDateString('cs-CZ') + '</b>' + (j.by ? ' · aktivoval ' + j.by : '') + '. Operátorský panel tu poběží i bez přihlášení.';
+        on.style.display = ''; on.textContent = '↻ Prodloužit o rok'; off.style.display = '';
+      } else {
+        txt.textContent = 'Neaktivní. Na tabletu u stroje sem přijď přihlášený jako admin a klikni na Aktivovat — Operátorský panel pak poběží i po odhlášení.';
+        on.style.display = ''; on.textContent = '🔑 Aktivovat jako kiosk (1 rok)'; off.style.display = 'none';
+      }
+    }).catch(function () { txt.textContent = 'Stav klíče se nepodařilo zjistit.'; });
+  }
+  on.addEventListener('click', function () {
+    fetch('/api/auth/kiosk-device', { method: 'POST', credentials: 'include' }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) { if (!x.ok) { alert(x.j.error || 'Aktivovat může jen admin.'); return; } load(); });
+  });
+  off.addEventListener('click', function () {
+    if (!confirm('Zrušit klíč kiosku na tomto zařízení? Operátorský panel pak bez přihlášení nepoběží.')) return;
+    fetch('/api/auth/kiosk-device', { method: 'DELETE', credentials: 'include' }).then(load);
+  });
+  load();
+})();
+</script>
 <script>renderSidebar('kiosky');</script>
 <script>
 function copyKioskLink(btn, path) {

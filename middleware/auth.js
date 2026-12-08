@@ -186,8 +186,41 @@ async function optionalAuth(req, res, next) {
   next();
 }
 
+// ─── Kiosk zařízení (tablety na hale) ────────────────────────────────────────
+// Kiosk nemá přihlášeného uživatele — pracovník se hlásí čipem. Aby API výroby nemusela
+// zůstat otevřená všem, dostane tablet od admina dlouhodobý klíč (cookie kiosk_token,
+// JWT s kiosk:true, platnost 1 rok). Klíč pustí JEN na vyjmenované kioskové adresy.
+// Zneplatnění všech klíčů najednou: zvýšit env KIOSK_KEY_VERSION (výchozí 1).
+const KIOSK_DAYS = 365;
+const kioskVersion = () => String(process.env.KIOSK_KEY_VERSION || '1');
+function generateKioskToken(by) {
+  return jwt.sign({ kiosk: true, kv: kioskVersion(), by: by || null }, JWT_SECRET, { expiresIn: KIOSK_DAYS + 'd' });
+}
+function peekKiosk(req) {
+  try {
+    const t = req.cookies && req.cookies.kiosk_token;
+    if (!t) return null;
+    const p = jwt.verify(t, JWT_SECRET);
+    return p && p.kiosk && String(p.kv) === kioskVersion() ? p : null;
+  } catch (e) { return null; }
+}
+/**
+ * Middleware — přihlášený uživatel, NEBO kiosk zařízení na povolené adrese.
+ * isKioskPath(req) → true pro adresy, které kiosk smí volat.
+ */
+function requireAuthOrKiosk(isKioskPath) {
+  return function (req, res, next) {
+    if (!peekToken(req) && isKioskPath(req) && peekKiosk(req)) { req.kiosk = true; return next(); }
+    return requireAuth(req, res, next);
+  };
+}
+
 module.exports = {
   generateToken,
+  generateKioskToken,
+  peekKiosk,
+  requireAuthOrKiosk,
+  KIOSK_DAYS,
   peekToken,
   requireAuth,
   requireAuthOrApiKey,

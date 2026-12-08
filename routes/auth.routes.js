@@ -11,7 +11,7 @@ const loginIpLimiter = createLimiter({ windowMs: 15 * 60000, max: 10, message: '
 const loginFailLimiter = createLimiter({ windowMs: 15 * 60000, max: 8 });
 const loginKey = (u) => 'u:' + String(u || '').toLowerCase().slice(0, 100);
 const { prisma } = require('../config/database');
-const { generateToken, requireAuth, requireAdmin } = require('../middleware/auth');
+const { generateToken, requireAuth, requireAdmin, generateKioskToken, peekKiosk, KIOSK_DAYS } = require('../middleware/auth');
 
 // Určí, zda je uživatel "sales-only" (jen obchodní obrazovka, bez HolyOSu).
 // Admin/super-admin NIKDY není sales-only. Sales-only = má sales flag, není admin
@@ -286,6 +286,26 @@ router.post('/users/:id/2fa-reset', requireAuth, async (req, res, next) => {
 });
 
 // POST /api/auth/logout
+// ─── Kiosk zařízení ─────────────────────────────────────────────────────────
+// Admin na tabletu na hale klikne „Aktivovat jako kiosk“ → tablet dostane klíč na 1 rok
+// (cookie kiosk_token, httpOnly). Klíč pustí jen na kioskové adresy API výroby.
+const kioskCookieOpts = () => ({ httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax',
+  ...(process.env.COOKIE_DOMAIN ? { domain: process.env.COOKIE_DOMAIN } : {}) });
+router.get('/kiosk-device', (req, res) => {
+  const p = peekKiosk(req);
+  res.json({ active: !!p, expires_at: p && p.exp ? new Date(p.exp * 1000).toISOString() : null, by: p ? p.by : null });
+});
+router.post('/kiosk-device', requireAuth, requireAdmin, (req, res) => {
+  const by = (req.user && (req.user.display_name || req.user.username)) || null;
+  res.cookie('kiosk_token', generateKioskToken(by), { ...kioskCookieOpts(), maxAge: KIOSK_DAYS * 864e5 });
+  console.log('[kiosk] zařízení aktivováno jako kiosk — ' + (by || '?'));
+  res.json({ ok: true, days: KIOSK_DAYS });
+});
+router.delete('/kiosk-device', (req, res) => {
+  res.clearCookie('kiosk_token', kioskCookieOpts());
+  res.json({ ok: true });
+});
+
 router.post('/logout', (req, res) => {
   res.clearCookie('token', process.env.COOKIE_DOMAIN ? { domain: process.env.COOKIE_DOMAIN } : {});
   res.json({ ok: true });

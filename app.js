@@ -894,7 +894,11 @@ app.use('/api/ai', voiceRoutes);  // stt-check, transcribe, voice (bez auth)
 app.use('/api/ai', chatRoutes);   // chat endpoint (bez auth — pro panel)
 app.use('/api/ai', aiRoutes);     // asistenti, konverzace (s auth)
 app.use('/api/storage', storageRoutes);
-app.use('/api/production', productionRoutes);
+// API výroby: jen přihlášení. Kiosk pracoviště na hale (kiosky/pracoviště, bez přihlášení
+// uživatele) smí s klíčem zařízení jen: seznam pracovišť, zásobník a práci pracoviště, start/hotovo operace.
+const PROD_KIOSK_PATH = (req) => (req.method === 'GET' && /^\/workstations(\/\d+\/(buffer|available-work))?\/?$/.test(req.path))
+  || (req.method === 'POST' && /^\/batch-operations\/\d+\/(start|done)\/?$/.test(req.path));
+app.use('/api/production', require('./middleware/auth').requireAuthOrKiosk(PROD_KIOSK_PATH), productionRoutes);
 app.use('/api/planning', planningRoutes);
 app.use('/api/slots', slotsRoutes);
 app.use('/api/slot-schemes', slotSchemesRoutes);
