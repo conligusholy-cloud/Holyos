@@ -2341,7 +2341,7 @@ app.get('/admin/vybery/bic', requireAdmin, async (req, res) => {
     res.json({ bic });
   } catch (e) { res.json({ bic: '' }); }
 });
-const VYBERY_PAY_SQL =`SELECT w.*, s.mig_status, s.email, s.nick, s.first_name, s.last_name, to_char(w.requested_at AT TIME ZONE 'Europe/Prague','YYYY-MM') AS req_month, to_char(w.paid_at AT TIME ZONE 'Europe/Prague','YYYY-MM') AS paid_month, s.partner_support->>'std_total' AS st_total, s.partner_support->>'std_expanze_all' AS ex_total, s.partner_support->>'std_currency' AS st_cur, s.partner_support->>'ov_exrate' AS ov_exrate, (SELECT pv.avg_visits FROM vybery_periods pv WHERE pv.period = to_char((w.requested_at AT TIME ZONE 'Europe/Prague') - interval '1 month','YYYY-MM')) AS per_avg, coalesce(nullif(s.partner_support->>'ov_pos',''), nullif(s.partner_support->>'position',''), nullif(s.mig_position,'')) AS pos, (SELECT coalesce(sum(coalesce(w2.paid_amount, w2.amount)),0) FROM withdrawal_requests w2 WHERE w2.supporter_id = w.supporter_id AND w2.status = 'paid' AND w2.currency = w.currency) AS paid_sum FROM withdrawal_requests w JOIN supporters s ON s.id = w.supporter_id`;
+const VYBERY_PAY_SQL =`SELECT w.*, s.mig_status, s.email, s.nick, s.first_name, s.last_name, to_char(w.requested_at AT TIME ZONE 'Europe/Prague','YYYY-MM') AS req_month, to_char(w.paid_at AT TIME ZONE 'Europe/Prague','YYYY-MM') AS paid_month, s.partner_support->>'std_total' AS st_total, s.partner_support->>'std_expanze_all' AS ex_total, s.partner_support->>'std_currency' AS st_cur, s.partner_support->>'ov_exrate' AS ov_exrate, partner_support->>'ov_minvis' AS ov_minvis, (SELECT pv.avg_visits FROM vybery_periods pv WHERE pv.period = to_char((w.requested_at AT TIME ZONE 'Europe/Prague') - interval '1 month','YYYY-MM')) AS per_avg, coalesce(nullif(s.partner_support->>'ov_pos',''), nullif(s.partner_support->>'position',''), nullif(s.mig_position,'')) AS pos, (SELECT coalesce(sum(coalesce(w2.paid_amount, w2.amount)),0) FROM withdrawal_requests w2 WHERE w2.supporter_id = w.supporter_id AND w2.status = 'paid' AND w2.currency = w.currency) AS paid_sum FROM withdrawal_requests w JOIN supporters s ON s.id = w.supporter_id`;
 async function vyberyPayoutRows(tab, m) {
   const curM = (await q(`SELECT to_char(now() AT TIME ZONE 'Europe/Prague','YYYY-MM') AS m`)).rows[0].m;
   const month = /^\d{4}(-\d{2})?$/.test(m || '') ? m : (m === 'all' ? 'all' : (tab === 'vyplata' ? curM : 'all'));
@@ -2354,7 +2354,7 @@ async function vyberyPayoutRows(tab, m) {
 // Koeficient K: plná výplata při V = 1 pro každé ø (1,0–10,0) z reálných podporovatelů, kteří prošli kontrolou (účty v Kč)
 async function koefCurve() {
   const us = (await q(`SELECT s.id, s.mig_position, partner_support->>'std_currency' AS std_currency, partner_support->>'std_total' AS std_total, partner_support->>'std_expanze_all' AS std_expanze_all, partner_support->>'exp_invested' AS exp_invested,
-      partner_support->>'position' AS legacy_position, partner_support->>'ov_exrate' AS ov_exrate, partner_support->>'ov_pos' AS ov_pos
+      partner_support->>'position' AS legacy_position, partner_support->>'ov_exrate' AS ov_exrate, partner_support->>'ov_minvis' AS ov_minvis, partner_support->>'ov_pos' AS ov_pos
       FROM supporters s WHERE s.mig_status IN ('ok','reviewed') LIMIT 5000`)).rows.filter((u) => u.std_currency !== 'EUR');
   const curve = [];
   for (let i = 0; i < 91; i++) { const a = Math.round((1 + i / 10) * 10) / 10; let sum = 0; us.forEach((u) => { const pp = V.provizeVyplaty(u, { period: '2026-01', avgVisits: a }); if (pp && pp.total != null && isFinite(pp.total)) sum += pp.total; }); curve.push({ a, S: Math.round(sum) }); }
@@ -2405,7 +2405,7 @@ app.get('/admin/vybery', requireAdmin, wrap(async (req, res, next) => {
     try { await VYB_CHECK.recheckStale(false); } catch (e) { /* přepočet nevadí */ }
     verified = (await q(`SELECT s.id, s.email, s.nick, s.first_name, s.last_name, s.mig_status, s.mig_at, s.mig_reviewed_by, s.mig_reviewed_at, s.mig_position, s.payout_pct,
       partner_support->>'std_currency' AS std_currency, partner_support->>'std_mixed' AS std_mixed, partner_support->>'std_total' AS std_total, partner_support->>'std_expanze_all' AS std_expanze_all, partner_support->>'exp_invested' AS exp_invested,
-      partner_support->>'exp_rate' AS exp_rate, partner_support->>'exp_limit_from' AS exp_limit_from, partner_support->>'piv_total' AS piv_total, partner_support->>'piv_currency' AS piv_currency, partner_support->>'piv_rate' AS piv_rate, partner_support->>'piv_tier_visits' AS piv_tier_visits, partner_support->>'position' AS legacy_position, partner_support->>'ov_exrate' AS ov_exrate, partner_support->>'ov_exrate_by' AS ov_exrate_by, partner_support->>'ov_exrate_at' AS ov_exrate_at, partner_support->>'ov_st' AS ov_st, partner_support->>'ov_ex' AS ov_ex, partner_support->>'ov_pos' AS ov_pos, partner_support->>'man_checked' AS man_checked, partner_support->>'man_note' AS man_note,
+      partner_support->>'exp_rate' AS exp_rate, partner_support->>'exp_limit_from' AS exp_limit_from, partner_support->>'piv_total' AS piv_total, partner_support->>'piv_currency' AS piv_currency, partner_support->>'piv_rate' AS piv_rate, partner_support->>'piv_tier_visits' AS piv_tier_visits, partner_support->>'position' AS legacy_position, partner_support->>'ov_exrate' AS ov_exrate, partner_support->>'ov_minvis' AS ov_minvis, partner_support->>'ov_exrate_by' AS ov_exrate_by, partner_support->>'ov_exrate_at' AS ov_exrate_at, partner_support->>'ov_st' AS ov_st, partner_support->>'ov_ex' AS ov_ex, partner_support->>'ov_pos' AS ov_pos, partner_support->>'man_checked' AS man_checked, partner_support->>'man_note' AS man_note,
       (SELECT count(*)::int FROM withdrawal_requests w WHERE w.supporter_id = s.id AND w.status = 'requested') AS pending
       FROM supporters s WHERE s.mig_status IN ('ok','reviewed') ORDER BY coalesce(s.mig_reviewed_at, s.mig_at) DESC LIMIT 2000`)).rows;
     try { const bm = await VYR.balances(verified.map((v) => v.id)); verified.forEach((v) => { v.balance = bm.get(v.id) || {}; }); } catch (e) { /* tabulka ještě není */ }
@@ -2432,12 +2432,24 @@ app.post('/admin/vybery/override/:id(\\d+)', requireAdmin, wrap(async (req, res)
     if (b.exrate === '' || b.exrate === null) {
       await q(`UPDATE supporters SET partner_support = coalesce(partner_support,'{}'::jsonb) - 'ov_exrate' - 'ov_exrate_by' - 'ov_exrate_at' WHERE id=$1`, [id]);
       await log(req.admin, 'vybery_exrate_clear', { id });
-      if (b.ex == null && b.st == null && b.pos === undefined && b.checked === undefined && b.note === undefined) return res.json({ ok: true });
+      if (b.minvis === undefined && b.ex == null && b.st == null && b.pos === undefined && b.checked === undefined && b.note === undefined) return res.json({ ok: true });
     } else {
       const x = num(b.exrate);
       if (x == null || x < 0 || x > 20) return res.status(400).json({ ok: false, error: 'Zadejte % zhodnocení expanze p.m. (0 – 20).' });
       patch.ov_exrate = x; patch.ov_exrate_by = who; patch.ov_exrate_at = new Date().toISOString();
       await log(req.admin, 'vybery_exrate', { id, rate: x });
+    }
+  }
+  if (b.minvis !== undefined) { // ruční min. ø návštěvnost pro expanzi; prázdné = zpět na tabulku podle objemu
+    if (b.minvis === '' || b.minvis === null) {
+      await q(`UPDATE supporters SET partner_support = coalesce(partner_support,'{}'::jsonb) - 'ov_minvis' - 'ov_minvis_by' - 'ov_minvis_at' WHERE id=$1`, [id]);
+      await log(req.admin, 'vybery_minvis_clear', { id });
+      if (b.exrate === undefined && b.ex == null && b.st == null && b.pos === undefined && b.checked === undefined && b.note === undefined) return res.json({ ok: true });
+    } else {
+      const x = num(b.minvis);
+      if (x == null || x < 0 || x > 20) return res.status(400).json({ ok: false, error: 'Zadejte min. ø návštěvnost (0 – 20), např. 3,6.' });
+      patch.ov_minvis = x; patch.ov_minvis_by = who; patch.ov_minvis_at = new Date().toISOString();
+      await log(req.admin, 'vybery_minvis', { id, min: x });
     }
   }
   if (b.ex != null || b.st != null) {
@@ -2624,7 +2636,7 @@ app.get('/admin/vybery', requireAdmin, wrap(async (req, res) => {
   if (onlyEur) where.push(`(partner_support->>'std_currency' = 'EUR' OR partner_support->>'currency' = 'EUR' OR partner_support->>'std_mixed' = 'true' OR partner_support->>'std_cur_mismatch' = 'true')`);
   if (qs) { params.push('%' + qs.toLowerCase() + '%'); where.push(`(lower(email) LIKE $1 OR lower(coalesce(first_name,'')) LIKE $1 OR lower(coalesce(last_name,'')) LIKE $1 OR lower(coalesce(nick,'')) LIKE $1)`); }
   const rows = (await q(`SELECT id,email,first_name,last_name,nick,mig_status,mig_diff,mig_at,mig_palety_czk,mig_palety_eur,mig_expanze_czk,mig_expanze_eur,mig_balicky_czk,mig_balicky_eur,mig_opakovacky_czk,mig_opakovacky_eur,mig_position,mig_reviewed_by,mig_reviewed_at, partner_support->>'std_mixed' AS std_mixed,
-    partner_support->>'position' AS legacy_position, partner_support->>'ov_pos' AS ov_pos, partner_support->>'ov_exrate' AS ov_exrate, partner_support->>'ov_exrate_by' AS ov_exrate_by, partner_support->>'ov_exrate_at' AS ov_exrate_at, partner_support->>'piv_total' AS piv_total, partner_support->>'piv_currency' AS piv_currency, partner_support->>'piv_rate' AS piv_rate, partner_support->>'piv_tier_visits' AS piv_tier_visits,
+    partner_support->>'position' AS legacy_position, partner_support->>'ov_pos' AS ov_pos, partner_support->>'ov_exrate' AS ov_exrate, partner_support->>'ov_minvis' AS ov_minvis, partner_support->>'ov_exrate_by' AS ov_exrate_by, partner_support->>'ov_exrate_at' AS ov_exrate_at, partner_support->>'piv_total' AS piv_total, partner_support->>'piv_currency' AS piv_currency, partner_support->>'piv_rate' AS piv_rate, partner_support->>'piv_tier_visits' AS piv_tier_visits,
     partner_support->>'exp_invested' AS exp_invested, partner_support->>'exp_currency' AS exp_currency, partner_support->>'exp_rate' AS exp_rate, partner_support->>'exp_limit_from' AS exp_limit_from, partner_support->>'exp_eligible' AS exp_eligible,
     ${EX_CZK} AS ex_czk, partner_support->>'std_total_czk' AS std_total_czk,
     partner_support->>'std_total' AS std_total, partner_support->>'std_currency' AS std_currency, partner_support->>'std_palety_all' AS std_palety_all, partner_support->>'std_opakovacky_all' AS std_opakovacky_all, partner_support->>'std_expanze_all' AS std_expanze_all, partner_support->'std_check'->>'ok' AS std_check_ok, partner_support->'std_check'->>'bad' AS std_check_bad, partner_support->>'std_cur_mismatch' AS std_cur_mismatch, partner_support->>'std_cur_flags' AS std_cur_flags, partner_support->>'ov_ex' AS ov_ex, partner_support->>'ov_st' AS ov_st, partner_support->>'ov_cur' AS ov_cur, partner_support->>'man_checked' AS man_checked, partner_support->>'man_checked_at' AS man_checked_at, partner_support->>'man_note' AS man_note,
