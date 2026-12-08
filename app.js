@@ -1338,6 +1338,42 @@ app.use((req, res, next) => {
 
 app.use(express.static(path.join(__dirname, 'public'), staticOpts));
 
+// ─── Brána stránek: interní HTML jen pro přihlášené (server-side) ──────────────
+// Dřív hlídal přihlášení jen JavaScript v prohlížeči (sidebar.js → přesměrování na login).
+// Kdo to přesměrování zastavil, viděl stránku a mohl volat API, která nechtějí roli.
+// Teď server stránku bez platného tokenu vůbec nepošle a rovnou přesměruje na login.
+// Hlídají se jen stránky, které samy počítají s přihlášením (obsahují sidebar.js nebo
+// odkaz na login.html) — kioskové stránky na hale (čipový login) a veřejné reporty dál běží.
+// Nouzový vypínač: env PAGE_GATE_OFF=1.
+const _pageGateCache = new Map(); // soubor → { mtime, chraneno }
+function _pageNeedsLogin(file) {
+  try {
+    const st = fs.statSync(file);
+    const c = _pageGateCache.get(file);
+    if (c && c.mtime === st.mtimeMs) return c.chraneno;
+    const chraneno = /sidebar\.js|login\.html/.test(fs.readFileSync(file, 'utf8'));
+    _pageGateCache.set(file, { mtime: st.mtimeMs, chraneno });
+    return chraneno;
+  } catch (_) { return false; } // neexistuje → ať to vyřeší static / 404
+}
+function pageGate(req, res, next) {
+  if (process.env.PAGE_GATE_OFF === '1') return next();
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  if (peekToken(req)) return next();
+  let rel;
+  try { rel = decodeURIComponent(req.path).replace(/^\/+/, ''); } catch (_) { return next(); }
+  if (rel.indexOf('..') >= 0) return next();
+  if (rel === '' || rel === 'index.html') rel = 'index.html';
+  else if (rel.endsWith('/')) rel += 'index.html';
+  const file = path.join(__dirname, rel);
+  if (!file.startsWith(__dirname)) return next();
+  if (!_pageNeedsLogin(file)) return next();
+  res.set('Cache-Control', 'no-store');
+  return res.redirect(302, '/login.html?redirect=' + encodeURIComponent(req.originalUrl || req.url));
+}
+app.get(/^\/modules\/.*(\.html|\/)$/, pageGate);
+app.get(['/', '/index.html'], pageGate);
+
 // Automatická injekce hlídače nové verze do VŠECH interních stránek pod /modules/
 // (i budoucích). Zákaznické stránky v public/ se nedotýkají. Zcela defenzivní:
 // při jakékoli chybě propadne na běžné statické servírování (nic nerozbije).
@@ -1411,6 +1447,8 @@ app.get('/pwa/*', (req, res, next) => {
 // SPA fallback — pro stávající frontend (jen root a modules)
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api/')) return next();
+  // dashboard (index.html) jen pro přihlášené — viz pageGate výš
+  if (process.env.PAGE_GATE_OFF !== '1' && !peekToken(req)) { res.set('Cache-Control', 'no-store'); return res.redirect(302, '/login.html?redirect=' + encodeURIComponent(req.originalUrl || req.url)); }
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
