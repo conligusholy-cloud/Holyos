@@ -17,7 +17,7 @@ const HRA_URL = (zdroj) => HRA_ZAKLAD + '?zdroj=' + encodeURIComponent(zdroj);
 // a leží na laundromats.eu, takže se načte hned a nezávisí na cizí doméně.
 // Pozvánka ze hry (/game/pozvanka.png) sem nepatří — je to kartička pro náhled
 // odkazu na sociálních sítích a má v sobě vlastní text, který se tu ořízne.
-const HRA_OBRAZEK = '/media/hra-mapa.svg';
+const HRA_OBRAZEK = '/media/hra-logo.webp'; // logo hry Laundromat Tycoon
 
 const T = {
   cs: {
@@ -267,10 +267,10 @@ h3{font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
 .ghra .gpts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 26px;padding:0;list-style:none}
 .ghra .gpts li{padding:7px 14px;border-radius:99px;background:rgba(255,255,255,.04);border:1px solid var(--line2);font-size:13.5px;font-weight:600}
 .ghra .gnote{margin:16px 0 0;font-size:13px;color:var(--tx2)}
-.ghra .gim{position:relative;min-height:320px;background:#070b14}
-.ghra .gim img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left center;display:block}
-.ghra .gim:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,18,34,.92),transparent 42%)}
-@media (max-width:900px){.ghra{grid-template-columns:1fr}.ghra .gtx{padding:34px 22px;order:2}.ghra .gim{order:1;min-height:200px}.ghra .gim:after{background:linear-gradient(180deg,transparent 40%,rgba(10,18,34,.92))}}
+.ghra .gim{position:relative;min-height:320px;background:radial-gradient(circle at 50% 50%,#1e4fb8 0%,#0b2a6b 55%,#070b14 100%);display:flex;align-items:center;justify-content:center;padding:26px}
+.ghra .gim img{position:relative;width:100%;max-width:420px;height:auto;aspect-ratio:1/1;object-fit:contain;display:block;border-radius:50%;filter:drop-shadow(0 18px 40px rgba(0,0,0,.45));transition:transform .3s}.ghra:hover .gim img{transform:scale(1.03) rotate(-1deg)}
+.ghra .gim:after{content:none}
+@media (max-width:900px){.ghra{grid-template-columns:1fr}.ghra .gtx{padding:34px 22px;order:2}.ghra .gim{order:1;min-height:0;padding:22px}.ghra .gim img{max-width:260px}}
 /* kroky */
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:56px;counter-reset:s;position:relative}
 .steps:before{content:"";position:absolute;left:4%;right:4%;top:27px;height:1px;background:linear-gradient(90deg,var(--az),var(--vi));opacity:.35}
