@@ -74,6 +74,29 @@
     .dleg { flex:1; min-width:220px; font-size:13px; }
     .dleg div { display:flex; justify-content:space-between; gap:10px; padding:3px 0; border-bottom:1px solid rgba(255,255,255,.04); }
     .dleg i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:7px; vertical-align:-1px; }
+    .ai-open { margin-left:auto; background:linear-gradient(135deg,#7c5cff,#22c55e); border:0; color:#fff; font-weight:700; padding:9px 16px; }
+    .ai-open:hover { filter:brightness(1.1); background:linear-gradient(135deg,#7c5cff,#22c55e); }
+    #ai-panel { position:fixed; top:0; right:0; bottom:0; width:min(560px,100vw); background:var(--surface); border-left:1px solid var(--border); box-shadow:-20px 0 60px rgba(0,0,0,.45); z-index:1000; display:none; flex-direction:column; }
+    #ai-panel.on { display:flex; }
+    #ai-panel .hd { display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--border); }
+    #ai-panel .hd b { font-size:15px; }
+    #ai-msgs { flex:1; overflow:auto; padding:14px 16px; display:flex; flex-direction:column; gap:12px; }
+    .ai-m { border-radius:12px; padding:10px 13px; font-size:13.5px; line-height:1.55; max-width:100%; overflow-x:auto; }
+    .ai-m.u { background:#7c5cff22; border:1px solid #7c5cff55; align-self:flex-end; max-width:90%; }
+    .ai-m.a { background:var(--surface2); border:1px solid var(--border); }
+    .ai-m h4 { margin:10px 0 4px; font-size:13.5px; }
+    .ai-m table { border-collapse:collapse; font-size:12px; margin:6px 0; }
+    .ai-m td, .ai-m th { border:1px solid var(--border); padding:4px 7px; text-align:left; }
+    .ai-m ul, .ai-m ol { margin:4px 0; padding-left:20px; }
+    .ai-quick { display:flex; flex-wrap:wrap; gap:6px; padding:0 16px 10px; }
+    .ai-quick button { font-size:12px; padding:6px 10px; border-radius:999px; border:1px solid var(--border); background:var(--surface2); color:var(--text); cursor:pointer; }
+    .ai-in { display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--border); }
+    .ai-in textarea { flex:1; resize:none; height:58px; background:var(--surface2); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:8px 10px; font:inherit; font-size:13px; }
+    .ai-prop { border:1px solid #22c55e66; background:#22c55e0f; border-radius:12px; padding:10px 12px; font-size:13px; }
+    .ai-prop table { width:100%; border-collapse:collapse; font-size:12.5px; margin:6px 0; }
+    .ai-prop td { padding:3px 4px; border-bottom:1px solid rgba(255,255,255,.05); }
+    .ai-dots::after { content:'…'; animation:aid 1.2s infinite; }
+    @keyframes aid { 0%{opacity:.2} 50%{opacity:1} 100%{opacity:.2} }
     .reco { border:1px solid #22c55e66; background:#22c55e10; border-radius:12px; padding:12px 14px; font-size:13.5px; line-height:1.55; }
     .formula { font-family:ui-monospace,Consolas,monospace; font-size:12px; background:var(--surface2); padding:10px 12px; border-radius:8px; white-space:pre-wrap; line-height:1.6; }
     @media (max-width:760px) { .content { padding:0 12px 30px; } .tabs { padding:0 8px; } .inrow { grid-template-columns:1fr 110px 48px; } .grid2 { grid-template-columns:1fr; } }
@@ -85,6 +108,7 @@
     <div class="page-header">
       <h1>📈 Akciovka <span style="font-weight:400;color:var(--text2);font-size:14px">· kalkulačka Prádlomatu, dividend a ceny akcie</span></h1>
       <span class="sub">Jeden kiosek Prádlomat Flex. Modelový výpočet, ne slib výnosu ani daňové či právní posouzení.</span>
+      <button class="btn ai-open" id="ai-open" type="button">🤖 AI stratég</button>
     </div>
     <div class="tabs" id="tabs">
       <button class="tab-btn active" data-tab="investor">⭐ Pro investora</button>
@@ -118,7 +142,20 @@
     </div>
   </div>
 
-  <script src="modules/akciovka/model.js?v=2"></script>
+  <div id="ai-panel" aria-label="AI stratég">
+    <div class="hd"><span style="font-size:22px">🤖</span><div><b>AI stratég akcie a dividend</b><div class="muted" style="font-size:11.5px">Každou variantu si přepočítá v kalkulačce, než ji doporučí.</div></div><button class="btn" id="ai-close" style="margin-left:auto">✕</button></div>
+    <div id="ai-msgs"><div class="ai-m a">Dobrý den. Navrhnu emisi a dividendovou politiku tak, aby akcie byla pro akcionáře co nejzajímavější a projekt přitom rostl — včetně toho, kdy a jak napákovat další kiosek bankou. Vyberte otázku níž nebo napište vlastní.<div class="muted" style="font-size:11.5px;margin-top:6px">Modelové scénáře z odhadů provozovatele, ne slib výnosu ani daňová či právní rada.</div></div></div>
+    <div class="ai-quick">
+      <button data-q="Navrhni nejlepší nastavení emise a dividendové politiky, aby akcie byla pro akcionáře co nejatraktivnější a projekt zároveň rostl. Porovnej několik variant.">⭐ Nejlepší strategie</button>
+      <button data-q="Kdy a jak napákovat bankovním úvěrem další kiosek, aby to akcionářům přineslo nejvíc a firma nezůstala bez hotovosti?">🏦 Kdy napákovat bankou</button>
+      <button data-q="Jakou cenu akcie a počet akcií zvolit, aby emise pokryla potřebu, výnos byl srozumitelný a akcie byla dostupná i pro drobné investory?">💰 Cena a počet akcií</button>
+      <button data-q="Jaká je nejlepší dividendová politika — koeficient, termín výplaty, nerozdělený zisk — aby byl výnos stabilní už od začátku?">📅 Dividendová politika</button>
+      <button data-q="Co jsou největší rizika pro akcionáře a jak je v nastavení zmírnit? Otestuj citlivost na nižší návštěvnost.">⚠️ Rizika</button>
+    </div>
+    <div class="ai-in"><textarea id="ai-q" placeholder="Zeptejte se stratéga… (Enter odešle, Shift+Enter nový řádek)"></textarea><button class="btn on" id="ai-send" style="align-self:stretch">Odeslat</button></div>
+  </div>
+
+  <script src="modules/akciovka/model.js?v=3"></script>
   <script>
   (function () {
     var M = window.AkcModel, KEY = 'holyos.akciovka.v1';
@@ -437,6 +474,68 @@
         R[v].months.slice(0, 24).forEach(function (m) { rows.push([m.t, m.ramp, m.gross, m.net, m.items.energie, m.items.servis, m.items.plat, m.items.najem, m.items.internet, m.items.dily, m.op, m.dep, m.interest, m.taxExp, m.netProfit, m.principal, m.fundIn, m.cash, m.free]); }); rows.push([]); });
       download('akciovka-mesicni.csv', csv(rows.concat(assumptionsRows())), 'text/csv');
     });
+
+    // ─── AI stratég ───
+    var aiHist = [], aiBusy = false, aiUndo = null;
+    var panel = document.getElementById('ai-panel'), msgs = document.getElementById('ai-msgs');
+    document.getElementById('ai-open').addEventListener('click', function () { panel.classList.add('on'); document.getElementById('ai-q').focus(); });
+    document.getElementById('ai-close').addEventListener('click', function () { panel.classList.remove('on'); });
+    function md(t) {
+      var lines = esc(t).split('\n'), out = [], inT = false, list = null;
+      function closeList() { if (list) { out.push('</' + list + '>'); list = null; } }
+      lines.forEach(function (ln) {
+        var l = ln.trim();
+        if (/^\|.*\|$/.test(l)) { closeList(); if (/^\|[\s:\-|]+\|$/.test(l)) return; if (!inT) { out.push('<table>'); inT = true; } out.push('<tr>' + l.slice(1, -1).split('|').map(function (c) { return '<td>' + c.trim() + '</td>'; }).join('') + '</tr>'); return; }
+        if (inT) { out.push('</table>'); inT = false; }
+        var m;
+        if ((m = l.match(/^#{1,4}\s+(.*)/))) { closeList(); out.push('<h4>' + m[1] + '</h4>'); return; }
+        if ((m = l.match(/^[-*•]\s+(.*)/))) { if (list !== 'ul') { closeList(); out.push('<ul>'); list = 'ul'; } out.push('<li>' + m[1] + '</li>'); return; }
+        if ((m = l.match(/^\d+[.)]\s+(.*)/))) { if (list !== 'ol') { closeList(); out.push('<ol>'); list = 'ol'; } out.push('<li>' + m[1] + '</li>'); return; }
+        closeList();
+        out.push(l ? '<p style="margin:4px 0">' + l + '</p>' : '');
+      });
+      closeList(); if (inT) out.push('</table>');
+      return out.join('').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    }
+    function addMsg(cls, html) { var d = document.createElement('div'); d.className = 'ai-m ' + cls; d.innerHTML = html; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d; }
+    function propHtml(n) {
+      var keys = Object.keys(n.zmeny || {});
+      var lbl = function (k) { var i = M.INPUTS.find(function (x) { return x.k === k; }); return i ? i.l : k; };
+      var h = '<div class="ai-prop"><b>Návrh nastavení</b>';
+      if (keys.length) h += '<table>' + keys.map(function (k) { return '<tr><td>' + esc(lbl(k)) + '</td><td class="muted" style="text-align:right">' + esc(STATE[k] == null ? '—' : fm(STATE[k], 2)) + '</td><td style="text-align:center">→</td><td style="text-align:right"><b>' + esc(n.zmeny[k] == null ? '—' : fm(n.zmeny[k], 2)) + '</b></td></tr>'; }).join('') + '</table>';
+      else h += '<div class="muted">Beze změny vstupů.</div>';
+      if (n.vysledek) { var v = n.vysledek; h += '<div class="muted" style="font-size:12px">Po použití: výnos 2.–5. rok ' + pc(v.vynos_pct.prumer_2_5, 1) + ' · návrat rok ' + (v.investor.navrat_rok || '—') + ' · IRR ' + pc(v.investor.irr_pct, 1) + (v.paka_druhy_kiosek.nejlepsi ? ' · páka po ' + v.paka_druhy_kiosek.nejlepsi.po_roce + '. roce' : '') + '</div>'; }
+      if (n.paka_po_roce) h += '<div style="font-size:12.5px;margin-top:4px">🏦 Doporučení: druhý kiosek na úvěr po <b>' + n.paka_po_roce + '. roce</b> (viz záložka Pro investora).</div>';
+      if (keys.length) h += '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn on" data-ai-apply>Použít návrh</button></div>';
+      return h + '</div>';
+    }
+    function aiSend(q) {
+      if (aiBusy || !q.trim()) return;
+      aiBusy = true; addMsg('u', esc(q)); aiHist.push({ role: 'user', content: q });
+      var wait = addMsg('a', '<span class="ai-dots">Přepočítávám varianty v kalkulačce</span>');
+      document.getElementById('ai-q').value = '';
+      fetch('/api/akciovka/agent', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inputs: STATE, messages: aiHist }) })
+        .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Chyba ' + r.status }; }); })
+        .then(function (j) {
+          wait.remove();
+          if (!j.ok) { addMsg('a', '<span class="neg">' + esc(j.error || 'AI neodpověděla.') + '</span>'); aiHist.pop(); return; }
+          aiHist.push({ role: 'assistant', content: j.text + (j.navrh ? '\n(Návrh změn: ' + JSON.stringify(j.navrh.zmeny) + ')' : '') });
+          var el = addMsg('a', md(j.text) + (j.tested && j.tested.length ? '<div class="muted" style="font-size:11.5px;margin-top:6px">Přepočítáno variant: ' + j.tested.length + '</div>' : ''));
+          if (j.navrh) { var pe = addMsg('a', propHtml(j.navrh)); pe.style.background = 'transparent'; pe.style.border = '0'; pe.style.padding = '0';
+            var b = pe.querySelector('[data-ai-apply]');
+            if (b) b.addEventListener('click', function () {
+              aiUndo = Object.assign({}, STATE); Object.assign(STATE, j.navrh.zmeny); save(); renderInputs(); compute();
+              b.outerHTML = '<span class="pos">✓ Použito</span> <button class="btn" data-ai-undo>↶ Vrátit</button>';
+              pe.querySelector('[data-ai-undo]').addEventListener('click', function (e) { if (aiUndo) { STATE = aiUndo; aiUndo = null; save(); renderInputs(); compute(); } e.target.parentNode.innerHTML = '<span class="muted">Vráceno na předchozí nastavení.</span>'; });
+            });
+          }
+        })
+        .catch(function () { wait.remove(); aiHist.pop(); addMsg('a', '<span class="neg">Spojení se nezdařilo.</span>'); })
+        .then(function () { aiBusy = false; });
+    }
+    document.getElementById('ai-send').addEventListener('click', function () { aiSend(document.getElementById('ai-q').value); });
+    document.getElementById('ai-q').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); aiSend(this.value); } });
+    panel.querySelector('.ai-quick').addEventListener('click', function (e) { var b = e.target.closest('[data-q]'); if (b) aiSend(b.dataset.q); });
 
     renderInputs();
     compute();

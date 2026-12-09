@@ -739,6 +739,7 @@ app.use('/api/public/inquiry', purchaseInquiriesRoutes.publicRouter);
 const bsWebRoutes = require('./routes/bs-web.routes');
 app.use('/api/public/bs-web', bsWebRoutes.publicRouter);
 app.use('/api/bs-web', bsWebRoutes.adminRouter);
+app.use('/api/akciovka', require('./routes/akciovka.routes')); // Akciovka — AI stratég dividendové politiky (Soukromé)
 app.get('/poptavka/:token', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'inquiry.html'));
 });
