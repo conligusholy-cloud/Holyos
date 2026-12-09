@@ -75,6 +75,23 @@
     body.mobil .st-grid { grid-template-columns:1fr; }
     body.mobil .chart { height:130px; gap:2px; }
     body.mobil .st-row .v { flex-basis:52px; }
+    /* Poptávky na telefonu: řádky tabulky jako karty */
+    body.mobil .data-table thead { display:none; }
+    body.mobil .data-table, body.mobil .data-table tbody, body.mobil .data-table tr, body.mobil .data-table td { display:block; width:100%; box-sizing:border-box; }
+    body.mobil .data-table tr.row { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin:0 0 8px; position:relative; }
+    body.mobil .data-table tr.row td { padding:2px 0; border:0; background:none !important; }
+    body.mobil .data-table tr.row td:nth-child(1) { font-size:11.5px; color:var(--text2); }
+    body.mobil .data-table tr.row td:nth-child(2) { position:absolute; top:9px; right:10px; width:auto; }
+    body.mobil .data-table tr.row td:nth-child(3) { font-size:15px; padding-right:90px; }
+    body.mobil .data-table tr.row td:nth-child(5)::before { content:'Model: '; color:var(--text2); }
+    body.mobil .data-table tr.row td:nth-child(6) { display:none; }
+    body.mobil .data-table tr.row td:nth-child(8) { display:none; }
+    body.mobil .msg { max-width:none; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+    body.mobil .data-table tr.st-new td:first-child { box-shadow:none; }
+    body.mobil .data-table tr.st-new { border-left:3px solid #38bdf8; }
+    body.mobil tr.det { margin:-6px 0 10px; }
+    body.mobil tr.det td { padding:12px; background:var(--surface2); border-radius:0 0 12px 12px; }
+    body.mobil .detg a { font-size:15px; }
     .chart-x { display:flex; justify-content:space-between; font-size:11px; color:var(--text2); margin-top:4px; }
   </style>
 </head>

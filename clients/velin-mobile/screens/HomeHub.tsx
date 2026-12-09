@@ -11,7 +11,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import * as Updates from 'expo-updates';
 import * as Application from 'expo-application';
 import { loadAuth } from '../lib/auth';
-import { api } from '../lib/api';
+import { api, apiBase } from '../lib/api';
 import { useSupportAllowed } from '../lib/support';
 
 // Paleta Best Series 2.0 (shodná s webem bestseries2.cz)
@@ -50,6 +50,8 @@ const APPS: HubApp[] = [
   // Administrace hry (hráči, objednávky, statistiky, záznamy první minuty) — jen Tomáš a Jan Holý
   { key: 'gameAdmin', title: 'Správa hry', icon: '🛠️', tint: '#f5c451', screen: 'GameAdminWeb', adminOnly: true },
   // Návštěvnost webu bestseries.cz (statistiky z HolyOS → Best Series - WEB) — jen Tomáš a Jan Holý
+  // Poptávky z webu bestseries.cz (formulář „Poptejte Prádlomat“) — odznak = počet nových; jen Tomáš a Jan Holý
+  { key: 'webInq', title: 'Poptávky', icon: '📥', tint: '#38bdf8', screen: 'WebInquiriesWeb', adminOnly: true },
   { key: 'webStats', title: 'Návštěvnost', icon: '🌐', tint: '#4fd1ff', screen: 'WebStatsWeb', adminOnly: true },
 ];
 
@@ -106,6 +108,11 @@ export default function HomeHub() {
         const r = await api.myAssistantCalls(auth.jwt);
         const n = typeof r.unread === 'number' ? r.unread : (r.calls || []).filter((c) => !c.read).length; // nepřečtené vzkazy
         setBadges((b) => ({ ...b, assistant: n }));
+      } catch (_) { /* bez odznaku */ }
+      // Odznak u „Poptávky" = nové poptávky z webu (server pustí jen oprávněné, ostatním nic)
+      try {
+        const r = await fetch(apiBase.replace(/\/$/, '') + '/api/bs-web/inquiries', { headers: { Authorization: 'Bearer ' + auth.jwt } });
+        if (r.ok) { const j = await r.json(); const n = (j.items || []).filter((x: any) => x.status === 'new').length; setBadges((b) => ({ ...b, webInq: n })); }
       } catch (_) { /* bez odznaku */ }
     } catch (_) { /* nic */ }
   }, []);
