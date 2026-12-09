@@ -24,7 +24,7 @@ const MAX_ROUNDS = 8;
 // Páky, které smí agent navrhnout. Provozní fakta (návštěvnost, ceny, náklady, investice) jsou
 // odhady provozovatele — agent je smí jen otestovat jako „co kdyby“, ne navrhnout jako změnu.
 const NAVRH_KLICE = ['akcie_pocet', 'akcie_cena', 'akcie_jmenovita', 'podil_investoru', 'div_koef', 'div_mesic', 'div_nerozdeleny', 'rezerva',
-  'banka_pct', 'splatnost_mes', 'vklad_zakladatele', 'dalsi_zdroje', 'odpis_mes', 'odpis_dan_mes', 'odpis_zaklad', 'cil_rok', 'cil_vynos', 'kupuji_akcii', 'horizont', 'tempo', 'strategie'];
+  'banka_pct', 'splatnost_mes', 'vklad_zakladatele', 'dalsi_zdroje', 'odpis_mes', 'odpis_dan_mes', 'odpis_zaklad', 'cil_rok', 'cil_vynos', 'kupuji_akcii', 'horizont', 'tempo', 'strategie', 'zakl_ks', 'zakl_cena', 'k2_rok', 'k2_castka', 'k2_nasobek', 'k2_sleva', 'ipo_rok', 'ipo_castka', 'ipo_nasobek', 'ipo_sleva'];
 
 const r2 = (x) => (x == null || !isFinite(x) ? null : Math.round(x * 100) / 100);
 
@@ -37,6 +37,10 @@ function vyhodnot(inputs) {
   const dps = S.years.map((y) => r2(y.dpsDeclared));
   const avg = (a, b) => { const s = S.years.slice(a - 1, b); return s.length ? s.reduce((t, y) => t + y.dpsDeclared, 0) / s.length : 0; };
   const idle5 = A.years[Math.min(4, A.years.length - 1)];
+  const RP = M.roundsPlan(p, NW);
+  const kola = { kola: RP.rounds.map((r) => r.error ? { kolo: r.name, rok: r.year, chyba: r.error } : { kolo: r.name, rok: r.year, akcii: r.shares, cena: r2(r.price), vybrano: r2(r.raised), oceneni_pred: r2(r.preMoney), kiosku: r.kiosks }),
+    investor_1_kola: { cena_k2: r2(RP.investor1.k2Price), cena_ipo: r2(RP.investor1.ipoPrice), nasobek_pri_ipo: r2(RP.investor1.multipleAtIpo), irr_prodej_ipo_pct: RP.investor1.irrIpo != null ? r2(RP.investor1.irrIpo * 100) : null, irr_drzeni_pct: RP.investor1.irrHold != null ? r2(RP.investor1.irrHold * 100) : null, vynos_k_cene_ipo_pct: r2(RP.investor1.yieldAtIpoPrice) },
+    hotovost_lezici_rok_ipo: r2(RP.years[Math.max(0, Math.round(p.ipo_rok) - 1)] ? RP.years[Math.max(0, Math.round(p.ipo_rok) - 1)].cash : null), kiosku_rok_ipo: RP.years[Math.max(0, Math.round(p.ipo_rok) - 1)] ? RP.years[Math.max(0, Math.round(p.ipo_rok) - 1)].active : null };
   const sit = {
     kapital_k_proinvestovani: r2(NW.capital), vlastni_na_kiosek_bez_uveru: r2(NW.K.ownE), vlastni_na_kiosek_s_uverem: r2(NW.K.ownB), uver_na_kiosek: r2(NW.K.loanB),
     zvolena_strategie: NW.chosen.id, automaticky: NW.auto, nejlepsi_strategie: NW.best.id,
@@ -46,6 +50,7 @@ function vyhodnot(inputs) {
   };
   return {
     SIT_CELA_EMISE: sit,
+    PLAN_KOL_DO_BURZY: kola,
     emise: { akcii: N, cena: price, vybrano: r2(N * price), potreba: r2(A.need), mezera_plus_chybi_minus_prebytek: r2(A.gap), min_cena_pro_financovani: r2(S.minPriceFin), jmenovity_kapital: r2(S.nominalCapital), azio: r2(S.agio) },
     dividenda_na_akcii_podle_roku_zisku: dps.slice(0, Math.min(dps.length, 20)),
     vynos_pct: { rok1: r2(S.yieldOf(S.years[0].dpsDeclared)), prumer_2_5: r2(price > 0 ? avg(2, 5) / price * 100 : null), prumer_1_10: r2(price > 0 ? avg(1, 10) / price * 100 : null), rok6_po_odpisech: r2(S.years[5] ? S.yieldOf(S.years[5].dpsDeclared) : null), referencni_rok: r2(ref.yieldPct) },
@@ -83,6 +88,7 @@ JAK PRACUJEŠ
 - Hodnoť z pohledu akcionáře: stabilní a předvídatelný výnos od 1.–2. roku, rychlý návrat, IRR, kumulované dividendy za horizont, žádná nevyužitá hotovost ani přebytek kapitálu. Zároveň z pohledu firmy: dost hotovosti na fond obnovy, rezervu a vlastní podíl dalšího kiosku.
 - Klíčový mechanismus modelu: dividendu omezuje účetní zisk (po odpisech) i volná hotovost. V letech odpisování proto ve firmě zůstává hotovost z odpisů — nejlepší využití je obvykle vlastní podíl dalšího kiosku na úvěr (páka). Ukaž, kdy je páka proveditelná a co přinese.
 - Hlavní rozhodnutí je strategie sítě (strategie 1 jen akcionáři, 2 banka, 3 akcionáři + reinvestice, 4 banka + reinvestice; 0 = automaticky nejlepší) a tempo výstavby. Porovnej výnos v prvních letech, kumulaci, IRR, výši úvěrů a minimální volnou hotovost. Upozorni na reálnost: kapacitu výroby a míst (tempo, max_kiosku) a ochotu banky půjčit (max_uver) — ty jsou fakta, která musí potvrdit Tomáš.
+- Plán kol (PLAN_KOL_DO_BURZY): zakladatelské akcie s hlasovacím právem bez dividend, 1. kolo investorů, 2. kolo a vstup na burzu (IPO). Optimalizuj roky a objemy kol, násobky ocenění a slevy tak, aby investor 1. kola měl co nejlepší zhodnocení, kola byla up-round a peníze nečekaly nevyužité (objem kola ≈ kapacita výstavby). Upozorni, že prioritní akcie bez hlasovacího práva a IPO (trh START BCPP) musí potvrdit právník a burzovní poradce.
 - Emise: velikost emise určuje velikost sítě; část kapitálu, která nestačí na další kiosek, zůstane neproinvestovaná. Cena akcie má dávat srozumitelný výnos (např. 8–12 %); zvaž dostupnost pro drobné investory (nižší cena, víc akcií — procentní výnos se tím nemění).
 - Odpisy (odpis_mes, odpis_dan_mes) mění rozdělitelný zisk; navrhuj je jen s upozorněním, že skutečné zařazení majetku musí potvrdit účetní.
 - Provozní fakta (návštěvnost, ceny, náklady, investice) neměň — smíš je jen otestovat jako citlivost a riziko.

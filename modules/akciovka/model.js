@@ -64,6 +64,17 @@
     { g: 'sit', k: 'tempo', l: 'Tempo výstavby (nových kiosků za měsíc)', u: 'ks/měs.', d: 4, t: 'p', n: 'Kapacita výroby, míst a montáže' },
     { g: 'sit', k: 'max_uver', l: 'Limit bankovních úvěrů celkem (prázdné = bez limitu)', u: 'Kč', d: null, t: 'p', n: 'Nad limit se staví jen z vlastních peněz' },
     { g: 'sit', k: 'max_kiosku', l: 'Maximální počet kiosků (trh, místa; prázdné = bez limitu)', u: 'ks', d: null, t: 'p' },
+    // Kola financování až po vstup na burzu
+    { g: 'kola', k: 'zakl_ks', l: 'Zakladatelské akcie — počet (hlasovací, bez dividend)', u: 'ks', d: 100, t: 'z' },
+    { g: 'kola', k: 'zakl_cena', l: 'Zakladatelské akcie — cena za kus', u: 'Kč', d: 20000, t: 'z' },
+    { g: 'kola', k: 'k2_rok', l: '2. kolo — na konci roku', u: 'rok', d: 3, t: 'p', n: 'Po 2 letech provozu prvních kiosků (doložená historie)' },
+    { g: 'kola', k: 'k2_castka', l: '2. kolo — objem', u: 'Kč', d: 100000000, t: 'p' },
+    { g: 'kola', k: 'k2_nasobek', l: '2. kolo — ocenění: násobek provozního přebytku (EBITDA)', u: '×', d: 6, t: 'p', step: 0.5 },
+    { g: 'kola', k: 'k2_sleva', l: '2. kolo — sleva pro investory', u: '%', d: 20, t: 'p' },
+    { g: 'kola', k: 'ipo_rok', l: 'Vstup na burzu (IPO) — na konci roku', u: 'rok', d: 6, t: 'p', n: 'Po dokončení odpisů prvních kiosků — skok zisku a dividend' },
+    { g: 'kola', k: 'ipo_castka', l: 'IPO — objem nových akcií', u: 'Kč', d: 250000000, t: 'p' },
+    { g: 'kola', k: 'ipo_nasobek', l: 'IPO — ocenění: násobek EBITDA', u: '×', d: 8, t: 'p', step: 0.5 },
+    { g: 'kola', k: 'ipo_sleva', l: 'IPO — sleva (IPO discount)', u: '%', d: 15, t: 'p' },
     { g: 'sit', k: 'strategie', l: 'Zvolená strategie (0 = automaticky nejlepší, 1–4 podle tabulky)', u: '0–4', d: 0, t: 'p' },
     // Odpisy a daň
     { g: 'dan', k: 'odpis_zaklad', l: 'Odpisovaný základ (prázdné = celá investice)', u: 'Kč', d: null, t: 'p' },
@@ -528,8 +539,19 @@
       }
       return o;
     };
+    const inj = {}; (opts.injections || []).forEach((x) => { inj[x.t] = (inj[x.t] || 0) + x.amount; });
+    let extra = 0;
+    const injectAt = (t, amount, a) => { // nové peníze z kola → další kiosky do fronty výstavby
+      extra += amount; let avail = amount;
+      while (built + queue.length < maxK) {
+        const useBank = opts.bank && ((a ? a.loan : 0) + loanNew + K.loanB <= cap);
+        const u = useBank ? K.ownB : K.ownE; if (avail < u) break;
+        queue.push(useBank ? 'b' : 'e'); committed += u; if (useBank) loanNew += K.loanB; avail -= u;
+      }
+    };
     schedule(0);
     for (let t = 1; t <= T; t++) {
+      if (inj[t]) injectAt(t, inj[t], agg(t - 1));
       schedule(t);
       const y = Math.ceil(t / 12);
       if ((t - 1) % 12 === 0) ya = { y, gross: 0, op: 0, dep: 0, interest: 0, principal: 0, tax: 0, netProfit: 0, repl: 0, newKiosks: 0 };
@@ -539,7 +561,7 @@
       yBase += base; yAcc += acc;
       ya.gross += a.gross; ya.op += a.op; ya.dep += a.dep; ya.interest += a.interest; ya.principal += a.principal; ya.repl += a.repl;
       if (taxDue[t]) { taxPaid += taxDue[t]; taxPayable = Math.max(0, taxPayable - taxDue[t]); }
-      let cash = capital + a.cash - taxPaid - paid;
+      let cash = capital + extra + a.cash - taxPaid - paid;
       if (opts.dividends !== false && unpaid > 0 && t > 12 && (t - 12 - p.div_mesic) % 12 === 0) {
         const pay = Math.min(unpaid, Math.max(0, cash - a.fund - reserve - taxPayable - committed));
         paid += pay; unpaid -= pay; cash -= pay;
@@ -574,7 +596,7 @@
             }
           }
         }
-        years.push(Object.assign(ya, { declared, active: a.active, loanBal: a.loan, fund: a.fund, cash, free: cash - a.fund - reserve - taxPayable - unpaid - committed, paid: ya.paid || 0 }));
+        years.push(Object.assign(ya, { injected: extra, declared, active: a.active, loanBal: a.loan, fund: a.fund, cash, free: cash - a.fund - reserve - taxPayable - unpaid - committed, paid: ya.paid || 0 }));
         yBase = 0; yAcc = 0;
       }
     }
@@ -618,7 +640,68 @@
     return { capital, K: { ownE: K.ownE, ownB: K.ownB, loanB: K.loanB }, strategies: res, best, chosen, auto: !(p.strategie >= 1 && p.strategie <= 4) };
   }
 
-  const api = { INPUTS, defaults, normalize, derived, rampFactor, annuity, loanSchedule, referenceMonth, simulate, runVariant, shares, irr, sensitivity, leverage, network, networkRun, kioskStreams };
+  // ─── Plán kol až po vstup na burzu ─────────────────────────────────────────
+  // Zakladatelské akcie: hlasovací právo, bez dividend (celý dividendový fond patří investorským akciím).
+  // Kolo 1 = emise ze vstupů (akcie_pocet × akcie_cena). Kolo 2 a IPO: peníze se proinvestují do dalších
+  // kiosků zvolenou strategií; cena akcie = (EBITDA posledních 12 m × násobek − úvěry + hotovost)
+  // / dosavadní investorské akcie × (1 − sleva). Jde o modelové ocenění, ne tržní cenu.
+  function roundsPlan(raw, NWin) {
+    const p = normalize(raw), K = kioskStreams(p);
+    const NW = NWin || network(p), st = NW.chosen;
+    const founders = p.zakl_ks * p.zakl_cena;
+    const capital0 = p.akcie_pocet * p.akcie_cena + founders + p.dalsi_zdroje - p.naklady_emise - p.nezahrnute - p.start_hotovost;
+    const H = p.horizont;
+    const r2y = Math.round(p.k2_rok), ipoY = Math.round(p.ipo_rok);
+    const injections = [];
+    if (r2y >= 1 && r2y < H && p.k2_castka > 0) injections.push({ t: r2y * 12, amount: p.k2_castka });
+    if (ipoY >= 1 && ipoY < H && p.ipo_castka > 0) injections.push({ t: ipoY * 12, amount: p.ipo_castka });
+    const plan = planFor(p, K, capital0, st.bank);
+    const run = networkRun(p, K, capital0, plan, { bank: st.bank, reinvest: st.reinvest, injections });
+    const nom1 = p.akcie_jmenovita;
+    const rounds = [
+      { key: 'zakl', name: 'Zakladatelé', year: 0, shares: p.zakl_ks, price: p.zakl_cena, raised: founders, voting: true, dividends: false },
+      { key: 'k1', name: '1. kolo — investoři', year: 0, shares: p.akcie_pocet, price: p.akcie_cena, raised: p.akcie_pocet * p.akcie_cena, nominal: nom1, voting: false, dividends: true },
+    ];
+    let invShares = p.akcie_pocet;
+    const priceAt = (y, mult, disc) => {
+      const Y = run.years[y - 1]; if (!Y) return null;
+      const equity = Y.op * mult - Y.loanBal + Y.cash;
+      return { ebitda: Y.op, debt: Y.loanBal, cash: Y.cash, equity, perShare: invShares > 0 ? equity / invShares : null, price: invShares > 0 ? Math.max(0, equity / invShares * (1 - disc / 100)) : null, kiosks: Y.active };
+    };
+    [[r2y, p.k2_castka, p.k2_nasobek, p.k2_sleva, 'k2', '2. kolo — růst'], [ipoY, p.ipo_castka, p.ipo_nasobek, p.ipo_sleva, 'ipo', 'Vstup na burzu (IPO)']].forEach(([y, amt, mult, disc, key, name]) => {
+      if (!(y >= 1 && y < H && amt > 0)) return;
+      const v = priceAt(y, mult, disc);
+      if (!v || !(v.price > 0)) { rounds.push({ key, name, year: y, error: 'Ocenění vychází nulové nebo záporné — kolo za těchto podmínek nedává smysl.' }); return; }
+      const sh = Math.round(amt / v.price);
+      rounds.push({ key, name, year: y, shares: sh, price: v.price, raised: sh * v.price, preMoney: v.equity, postMoney: v.equity + sh * v.price, ebitda: v.ebitda, debt: v.debt, cash: v.cash, kiosks: v.kiosks, mult, disc, voting: false, dividends: true, sharesBefore: invShares });
+      invShares += sh;
+    });
+    // investorské akcie v čase (kolo platí od měsíce po svém konci roku)
+    const sharesInYear = (y) => rounds.filter((r) => r.dividends && !r.error && r.year < y + 0 || (r.dividends && r.year === 0)).reduce((s2, r) => s2 + (r.shares || 0), 0);
+    const sharesAt = (y) => rounds.filter((r) => r.dividends && !r.error && (r.year === 0 || r.year < y)).reduce((s2, r) => s2 + r.shares, 0);
+    const years = run.years.map((Y) => {
+      const shDecl = sharesAt(Y.y + 1) - rounds.filter((r) => r.dividends && !r.error && r.year === Y.y).reduce((s2, r) => s2 + r.shares, 0); // přiznání na konci roku Y = akcie platné v roce Y
+      const shPaid = sharesAt(Y.y);
+      return Object.assign({}, Y, { invShares: shDecl, dpsDecl: shDecl > 0 ? Y.declared / shDecl : 0, dpsPaid: shPaid > 0 ? Y.paid / shPaid : 0 });
+    });
+    // Investor 1. kola: dividendy + hodnota akcie
+    const ipo = rounds.find((r) => r.key === 'ipo' && !r.error), k2 = rounds.find((r) => r.key === 'k2' && !r.error);
+    const p1 = p.akcie_cena;
+    const flowsHold = [-p1].concat(years.map((y) => y.dpsPaid));
+    let flowsIpo = null, cumToIpo = null;
+    if (ipo) { flowsIpo = [-p1].concat(years.slice(0, ipo.year).map((y) => y.dpsPaid)); flowsIpo[ipo.year] += ipo.price; cumToIpo = years.slice(0, ipo.year).reduce((s2, y) => s2 + y.dpsPaid, 0); }
+    const irrHold = irr(flowsHold), irrIpo = flowsIpo ? irr(flowsIpo) : null;
+    const totalShares = p.zakl_ks + invShares;
+    return {
+      strategy: st, rounds, years, invShares, totalShares, founders, capital0,
+      foundersVoting: p.zakl_ks > 0 ? 100 : 0,
+      nominalK1: nom1 != null ? p.akcie_pocet * nom1 : null, agioK1: nom1 != null ? p.akcie_pocet * (p.akcie_cena - nom1) : null,
+      investor1: { price: p1, cumDiv: years.reduce((s2, y) => s2 + y.dpsPaid, 0), ipoPrice: ipo ? ipo.price : null, k2Price: k2 ? k2.price : null, cumToIpo, multipleAtIpo: ipo ? (cumToIpo + ipo.price) / p1 : null,
+        irrHold: irrHold.ok ? irrHold.r : null, irrIpo: irrIpo && irrIpo.ok ? irrIpo.r : null, yieldAtIpoPrice: ipo && years[ipo.year] ? years[ipo.year].dpsDecl / ipo.price * 100 : null },
+    };
+  }
+
+  const api = { INPUTS, defaults, normalize, derived, rampFactor, annuity, loanSchedule, referenceMonth, simulate, runVariant, shares, irr, sensitivity, leverage, network, networkRun, kioskStreams, roundsPlan };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AkcModel = api;
 })(typeof window !== 'undefined' ? window : globalThis);
