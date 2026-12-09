@@ -17,7 +17,7 @@ app.set('trust proxy', true);
 // Jazykový prefix: /en/cesta → req.lang='en' + req.url='/cesta'. Musí být dřív než cokoli,
 // co se podle adresy rozhoduje (přesměrování, ACC.attach, routy).
 // Cesty, které se jazykem neřeší (API, administrace, soubory, média).
-const BEZ_JAZYKA = /^\/(api|admin|media|img|favicon|robots\.txt|sso|r\/)/;
+const BEZ_JAZYKA = /^\/(api|admin|media|img|favicon|robots\.txt|sitemap\.xml|sso|r\/)/;
 const LANG_CK = 'lm_lang';
 app.use((req, res, next) => {
   const I = require('./i18n');
@@ -131,6 +131,7 @@ const shell = (html, lang) => (String(html).replace('@@LHDR@@', LH.header({ lang
 // zbytek adresy obslouží běžné routy a odpověď se na konci přeloží (i18n.js).
 // Chybějící překlad = text zůstane česky, stránka se nikdy nerozbije.
 const I18N = require('./i18n');
+const SEO = require('./seo');   // sitemap, canonical, JSON-LD — co web říká vyhledávačům
 // Nové texty bez překladu se automaticky přeloží přes HolyOS (Claude) — viz i18n-auto.js
 const I18N_AUTO = require('./i18n-auto')({ HOLYOS_URL, LM_SECRET });
 const trAuto = (html, lang, req, js) => { const miss = new Set(); const out = js ? I18N.applyJs(html, lang, miss) : I18N.apply(html, lang, miss); const a = req && req.account; I18N_AUTO.collect(lang, miss, a ? [a.name, a.email, a.phone, a.company] : []); return out; };
@@ -140,7 +141,21 @@ const send = (res, html, req) => {
   // Odkazy na ostatní jazykové verze téže stránky — kvůli vyhledávačům, aby
   // nebraly překlady jako duplicitní obsah a aby každému nabídly tu jeho.
   if (req && !BEZ_JAZYKA.test(req.path) && out.indexOf('</head>') > 0 && out.indexOf('rel="alternate" hreflang=') === -1) {
-    out = out.replace('</head>', I18N.hreflangTags(req.path, PUBLIC_URL) + '</head>');
+    // Hreflang, canonical a vizitka firmy — všechno na jednom místě, ať se na ně
+    // u nové stránky nedá zapomenout. Stránka, která si canonical nese vlastní,
+    // si ho drží; sem se dopisuje jen tomu, kdo ho nemá.
+    let hlava = I18N.hreflangTags(req.path, PUBLIC_URL);
+    if (out.indexOf('rel="canonical"') === -1) hlava += SEO.canonical(req.path, PUBLIC_URL, lang);
+    // Co není v sitemapě, nemá být ani ve vyhledávání. Přihlašovací a účtové
+    // stránky tohle neřeší — ty zakazuje robots.txt, takže si je robot ani
+    // nestáhne a žádnou značku by stejně nepřečetl. Tohle je pro stránky, které
+    // robot stáhnout smí, ale do indexu nepatří.
+    if (!SEO.vIndexu(req.path) && out.indexOf('name="robots"') === -1) {
+      hlava += '<meta name="robots" content="noindex,follow">';
+    } else if (out.indexOf('application/ld+json') === -1) {
+      hlava += SEO.organizationJsonLd(PUBLIC_URL);
+    }
+    out = out.replace('</head>', hlava + '</head>');
   }
   return res.set('Cache-Control', 'no-cache').set('Vary', 'Accept-Language, Cookie').type('html').send(out);
 };
@@ -192,7 +207,10 @@ app.use((req, res, next) => {
   return ACC.requireAccount(req, res, next);
 });
 app.get('/api/health', (req, res) => res.json({ ok: true }));
-app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /api/\n'));
+app.get('/robots.txt', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('text/plain').send(SEO.robots(PUBLIC_URL)));
+// Seznam stránek pro vyhledávače, včetně jazykových verzí. Skládá se při každém
+// dotazu — je to pár desítek řádků a nemůže se rozejít se skutečností.
+app.get('/sitemap.xml', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('application/xml').send(SEO.sitemap(PUBLIC_URL)));
 // Úvodní stránka značky (home-page.js). Náhled vždy na /uvod; na / až s LM_HOME_LIVE=1 (do té doby / → /cesta jako dřív).
 // Jedinečné odkazy ze SMS / e-mailu (?t= / ?l=) vedou dál na /cesta, ať funel zůstane beze změny.
 const HP = require('./home-page');
