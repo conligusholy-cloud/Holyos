@@ -163,7 +163,7 @@
     var M = window.AkcModel, KEY = 'holyos.akciovka.v1';
     var STATE = load();
     var R = null; // poslední výsledky
-    var tableVariant = 'A';
+    var tableVariant = 'NET';
 
     function load() { try { var j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && typeof j === 'object') return Object.assign(M.defaults(), j); } catch (e) {} return M.defaults(); }
     function save() { try { localStorage.setItem(KEY, JSON.stringify(STATE)); } catch (e) {} }
@@ -420,11 +420,21 @@
       document.getElementById('s-akcie').innerHTML = h;
     }
 
+    // Roční tabulka celé firmy (síť kiosků podle zvolené strategie + kola do burzy)
+    function netTable() {
+      var p = R.p, P = R.rounds, v = 1 + p.dph / 100, cumY = 0;
+      return '<div class="card"><h3>Celá firma — síť kiosků (' + esc(P.strategy.label) + ', včetně 2. kola a IPO) — ' + p.horizont + ' let</h3><div class="tw"><table class="t"><thead><tr><th>Rok</th><th>Událost</th><th>Kiosků v provozu</th><th>Nových z reinvestice</th><th>Tržby s DPH</th><th>Tržby bez DPH</th><th>Provozní náklady</th><th>Provozní přebytek</th><th>Odpisy</th><th>Úrok</th><th>Daň</th><th>Čistý zisk</th><th>Splátky jistiny</th><th>Zůstatek úvěrů</th><th>Výměny strojů</th><th>Fond obnovy</th><th>Celková hotovost</th><th>Volná hotovost</th><th>Investorských akcií</th><th>Přiznaná div. za rok</th><th>Vyplaceno v roce</th><th>Na akcii (přiznáno)</th><th>Výnos k ceně 1. kola</th><th>Kumul. vyplaceno na akcii</th></tr></thead><tbody>' +
+        P.years.map(function (y) { var net = y.gross / v, ev = P.rounds.filter(function (r) { return r.year === y.y && !r.error && r.year > 0; }).map(function (r) { return r.name; }).join(', '); cumY += y.dpsPaid;
+          return '<tr' + (ev ? ' class="hl"' : '') + '><td>' + y.y + '</td><td style="text-align:left">' + esc(ev) + '</td><td><b>' + fm(y.active) + '</b></td><td>' + (y.newKiosks || '—') + '</td><td>' + kc(y.gross) + '</td><td>' + kc(net) + '</td><td>' + kc(net - y.op) + '</td><td>' + kc(y.op) + '</td><td>' + kc(y.dep) + '</td><td>' + kc(y.interest) + '</td><td>' + kc(y.tax) + '</td><td class="' + cls(y.netProfit) + '">' + kc(y.netProfit) + '</td><td>' + kc(y.principal) + '</td><td>' + kc(y.loanBal) + '</td><td>' + (y.repl ? kc(y.repl) : '—') + '</td><td>' + kc(y.fund) + '</td><td class="' + cls(y.cash) + '">' + kc(y.cash) + '</td><td class="' + cls(y.free) + '">' + kc(y.free) + '</td><td>' + fm(y.invShares) + '</td><td>' + kc(y.declared) + '</td><td>' + kc(y.paid) + '</td><td>' + kc(y.dpsDecl, 2) + '</td><td>' + pc(y.dpsDecl / p.akcie_cena * 100, 1) + '</td><td>' + kc(cumY, 0) + '</td></tr>'; }).join('') +
+        '</tbody></table></div><p class="note">Součet stejných kiosků spouštěných tempem ' + fm(p.tempo) + '/měs.; daň a dividendy za celou firmu. Peníze z kol se proinvestují do dalších kiosků. Měsíční detail a splátkový kalendář níž jsou pro jeden kiosek.</p></div>';
+    }
     function renderTables() {
-      var sim = tableVariant === 'A' ? R.A : R.B, S = tableVariant === 'A' ? R.SA : R.SB, p = R.p;
-      var h = '<div class="toolbar"><button class="btn' + (tableVariant === 'A' ? ' on' : '') + '" data-tv="A">Varianta A</button><button class="btn' + (tableVariant === 'B' ? ' on' : '') + '" data-tv="B">Varianta B</button></div>';
+      var p = R.p, isNet = tableVariant === 'NET';
+      var sim = tableVariant === 'B' ? R.B : R.A, S = tableVariant === 'B' ? R.SB : R.SA;
+      var h = '<div class="toolbar"><button class="btn' + (isNet ? ' on' : '') + '" data-tv="NET">Celá firma (síť kiosků)</button><button class="btn' + (tableVariant === 'A' ? ' on' : '') + '" data-tv="A">Jeden kiosek — A bez úvěru</button><button class="btn' + (tableVariant === 'B' ? ' on' : '') + '" data-tv="B">Jeden kiosek — B s úvěrem</button></div>';
+      if (isNet) { document.getElementById('s-tabulky').innerHTML = h + netTable(); return; }
       var cum = 0;
-      h += '<div class="card"><h3>Roční tabulka — celý horizont (' + p.horizont + ' let)</h3><div class="tw"><table class="t"><thead><tr><th>Rok</th><th>Tržby s DPH</th><th>Tržby bez DPH</th><th>Provozní náklady</th><th>Provozní přebytek</th><th>Odpisy</th><th>Úrok</th><th>Daň</th><th>Čistý zisk</th><th>Splátka jistiny</th><th>Zůstatek úvěru</th><th>Výměny strojů</th><th>Fond obnovy</th><th>Celková hotovost</th><th>Volná hotovost</th><th>Přiznaná div. za rok</th><th>Vyplaceno v roce</th><th>Příjem na akcii</th><th>Kumul. návratnost</th></tr></thead><tbody>' +
+      h += '<div class="card"><h3>Jeden kiosek, varianta ' + tableVariant + ' — roční tabulka (' + p.horizont + ' let)</h3><div class="tw"><table class="t"><thead><tr><th>Rok</th><th>Tržby s DPH</th><th>Tržby bez DPH</th><th>Provozní náklady</th><th>Provozní přebytek</th><th>Odpisy</th><th>Úrok</th><th>Daň</th><th>Čistý zisk</th><th>Splátka jistiny</th><th>Zůstatek úvěru</th><th>Výměny strojů</th><th>Fond obnovy</th><th>Celková hotovost</th><th>Volná hotovost</th><th>Přiznaná div. za rok</th><th>Vyplaceno v roce</th><th>Příjem na akcii</th><th>Kumul. návratnost</th></tr></thead><tbody>' +
         sim.years.map(function (y) { var dps = S.years[y.y - 1].dpsPaid; cum += dps; return '<tr><td>' + y.y + '</td><td>' + kc(y.gross) + '</td><td>' + kc(y.net) + '</td><td>' + kc(y.opex) + '</td><td>' + kc(y.op) + '</td><td>' + kc(y.dep) + '</td><td>' + kc(y.interest) + '</td><td>' + kc(y.tax) + '</td><td class="' + cls(y.netProfit) + '">' + kc(y.netProfit) + '</td><td>' + kc(y.principal) + '</td><td>' + kc(y.loanBal) + '</td><td>' + (y.capexRepl ? kc(y.capexRepl) : '—') + '</td><td>' + kc(y.fundTotal) + '</td><td class="' + cls(y.cash) + '">' + kc(y.cash) + '</td><td class="' + cls(y.free) + '">' + kc(y.free) + '</td><td>' + kc(y.declared) + '</td><td>' + kc(y.paidInYear) + '</td><td>' + kc(dps, 2) + '</td><td>' + pc(cum / p.akcie_cena * 100, 1) + '</td></tr>'; }).join('') +
         '</tbody></table></div></div>';
       h += '<div class="card" style="margin-top:14px"><h3>Měsíční tabulka — první 2 roky</h3><div class="tw"><table class="t"><thead><tr><th>Měsíc</th><th>Náběh</th><th>Tržby s DPH</th><th>Tržby bez DPH</th><th>Energie</th><th>Servis</th><th>Platby</th><th>Nájem</th><th>Díly</th><th>Provozní přebytek</th><th>Odpisy</th><th>Úrok</th><th>Daň (odhad/dorovnání)</th><th>Čistý zisk</th><th>Jistina</th><th>Do fondu</th><th>Hotovost</th><th>Volná hotovost</th></tr></thead><tbody>' +
@@ -530,7 +540,11 @@
       rd.readAsText(f); e.target.value = '';
     });
     document.getElementById('b-csv-y').addEventListener('click', function () {
-      var rows = [];
+      var rows = [], P = R.rounds, v = 1 + R.p.dph / 100;
+      rows.push(['Celá firma — síť kiosků (' + P.strategy.label + ', včetně kol do burzy)']);
+      rows.push(['Rok', 'Kiosků v provozu', 'Nových z reinvestice', 'Tržby s DPH', 'Tržby bez DPH', 'Provozní náklady', 'Provozní přebytek', 'Odpisy', 'Úrok', 'Daň', 'Čistý zisk', 'Splátky jistiny', 'Zůstatek úvěrů', 'Výměny strojů', 'Fond obnovy', 'Celková hotovost', 'Volná hotovost', 'Investorských akcií', 'Přiznaná dividenda', 'Vyplaceno v roce', 'Dividenda na akcii']);
+      P.years.forEach(function (y) { rows.push([y.y, y.active, y.newKiosks || 0, y.gross, y.gross / v, y.gross / v - y.op, y.op, y.dep, y.interest, y.tax, y.netProfit, y.principal, y.loanBal, y.repl, y.fund, y.cash, y.free, y.invShares, y.declared, y.paid, y.dpsDecl]); });
+      rows.push([]);
       ['A', 'B'].forEach(function (v) { var sim = R[v], S = R['S' + v]; rows.push(['Varianta ' + v]); rows.push(['Rok', 'Tržby s DPH', 'Tržby bez DPH', 'Provozní náklady', 'Provozní přebytek', 'Odpisy', 'Úrok', 'Daň', 'Čistý zisk', 'Splátka jistiny', 'Zůstatek úvěru', 'Výměny strojů', 'Fond obnovy', 'Celková hotovost', 'Volná hotovost', 'Přiznaná dividenda za rok', 'Vyplaceno v roce', 'Příjem na akcii']);
         sim.years.forEach(function (y) { rows.push([y.y, y.gross, y.net, y.opex, y.op, y.dep, y.interest, y.tax, y.netProfit, y.principal, y.loanBal, y.capexRepl, y.fundTotal, y.cash, y.free, y.declared, y.paidInYear, S.years[y.y - 1].dpsPaid]); }); rows.push([]); });
       download('akciovka-rocni.csv', csv(rows.concat(assumptionsRows())), 'text/csv');
