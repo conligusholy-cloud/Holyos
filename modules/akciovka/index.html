@@ -34,10 +34,13 @@
     .kv b { white-space:nowrap; }
     .kv .m { color:var(--text2); }
     table.t { width:100%; border-collapse:collapse; font-size:12.5px; }
-    table.t th { position:sticky; top:0; background:var(--surface2); color:var(--text2); font-size:11px; text-transform:uppercase; letter-spacing:.3px; text-align:right; padding:7px 8px; white-space:nowrap; border-bottom:1px solid var(--border); }
+    table.t th { position:sticky; top:0; background:var(--surface2); color:var(--text2); font-size:11px; text-transform:uppercase; letter-spacing:.3px; text-align:right; padding:7px 8px; white-space:normal; line-height:1.25; vertical-align:bottom; border-bottom:1px solid var(--border); }
     table.t th:first-child, table.t td:first-child { text-align:left; }
     table.t td { padding:6px 8px; text-align:right; white-space:nowrap; border-bottom:1px solid rgba(255,255,255,.04); }
     table.t tr.hl td { background:rgba(34,197,94,.07); }
+    .tx { overflow-x:auto; max-width:100%; }
+    .grid-wide { display:grid; grid-template-columns:repeat(auto-fit,minmax(460px,1fr)); gap:14px; }
+    @media (max-width:760px) { .grid-wide { grid-template-columns:1fr; } }
     .tw { overflow:auto; max-height:70vh; border:1px solid var(--border); border-radius:10px; }
     .neg { color:#f87171; }
     .pos { color:#4ade80; }
@@ -220,7 +223,7 @@
     function renderShares() {
       var p = R.p, S = R.SA, A = R.A, Y = S.sel.y;
       var hasTax = p.dan_prijemce != null;
-      var h = '<div class="grid2"><div class="card"><h2>Režim A — zadaná cena a počet akcií</h2>' +
+      var h = '<div class="grid-wide"><div class="card"><h2>Režim A — zadaná cena a počet akcií</h2>' +
         kv('Investorských akcií', fm(S.N) + ' ks') + kv('Emisní cena', kc(S.price)) + kv('Vybraný kapitál', kc(S.raised)) +
         kv('Kapitál požadovaný od investorů', kc(A.fromInvestorsNeed), '(potřeba − zakladatel − další zdroje)') +
         kv(A.gap > 0 ? 'Chybí — bez identifikovaného zdroje nefinancovatelné' : 'Přebytek (sám nezvyšuje výnos kiosku)', '<span class="' + (A.gap > 0 ? 'neg' : 'pos') + '">' + kc(Math.abs(A.gap)) + '</span>') +
@@ -235,8 +238,8 @@
         kv('Cena podle 1. roku (náběh)', kc(S.priceY1, 2)) + kv('Cena podle průměru let 1–5', kc(S.price5, 2)) + kv('Cena podle průměru let 1–10', kc(S.price10, 2)) +
         kv('Minimální emisní cena pro financování', kc(S.minPriceFin, 2), '(' + kc(A.fromInvestorsNeed) + ' / ' + fm(S.N) + ' akcií)') +
         '<p class="note" style="margin:8px 0">' + (S.priceSel != null && S.minPriceFin != null ? (S.priceSel >= S.minPriceFin ? '✓ Za cenu odpovídající cílovému výnosu emise financování pokryje.' : '✗ Za cenu odpovídající cílovému výnosu emise financování NEpokryje — chybí ' + kc((S.minPriceFin - S.priceSel) * S.N) + '.') : '') + ' Cena odvozená z výnosu je scénář, ne tržní hodnota celé společnosti. Rok po skončení odpisů dává vyšší zisk — proto jsou vedle i průměry.</p>' +
-        '<table class="t"><thead><tr><th>Cílový výnos</th><th>Cena akcie</th><th>Kapitál při ' + fm(S.N) + ' akciích</th><th>Chybí do potřeby</th></tr></thead><tbody>' +
-        S.targets.map(function (t) { return '<tr><td>' + t.tg + ' %</td><td>' + kc(t.price, 2) + '</td><td>' + kc(t.capital) + '</td><td class="' + (t.missing > 0 ? 'neg' : 'pos') + '">' + (t.missing > 0 ? kc(t.missing) : 'pokryto') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+        '<div class="tx"><table class="t"><thead><tr><th>Cílový výnos</th><th>Cena akcie</th><th>Kapitál při ' + fm(S.N) + ' akciích</th><th>Chybí do potřeby</th></tr></thead><tbody>' +
+        S.targets.map(function (t) { return '<tr><td>' + t.tg + ' %</td><td>' + kc(t.price, 2) + '</td><td>' + kc(t.capital) + '</td><td class="' + (t.missing > 0 ? 'neg' : 'pos') + '">' + (t.missing > 0 ? kc(t.missing) : 'pokryto') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
       // Investor
       h += '<div class="card"><h2>Investor kupuje ' + fm(S.k) + ' akcií</h2>' + kv('Zaplaceno', kc(S.inv)) +
         kv('Splacení investice z dividend', S.payback ? 'v roce ' + S.payback + ' (podle data výplaty)' : '<span class="neg">V tomto horizontu se z dividend nevrátí</span>') +
@@ -246,9 +249,9 @@
         S.cumRows.map(function (r) { return '<tr' + (r.y === S.payback ? ' class="hl"' : '') + '><td>' + r.y + '</td><td>' + kc(r.income, 2) + '</td><td>' + kc(r.cum, 2) + '</td><td>' + pc(r.ratio != null ? r.ratio * 100 : null, 1) + '</td></tr>'; }).join('') +
         '</tbody></table></div><p class="note">Zbytková hodnota firmy se do dividendové návratnosti nepřidává.</p></div>';
       // Podíly
-      h += '<div class="card"><h2>Ekonomický podíl investorů</h2><table class="t"><thead><tr><th>Varianta</th><th>Div./akcii rok ' + Y + '</th><th>Výnos</th><th>Splacení</th></tr></thead><tbody>' +
+      h += '<div class="card"><h2>Ekonomický podíl investorů</h2><div class="tx"><table class="t"><thead><tr><th>Varianta</th><th>Div./akcii rok ' + Y + '</th><th>Výnos</th><th>Splacení</th></tr></thead><tbody>' +
         R.sens.share.map(function (s) { return '<tr><td>' + esc(s.label) + '</td><td>' + kc(s.dps, 2) + '</td><td>' + pc(s.yield) + '</td><td>' + (s.payback ? 'rok ' + s.payback : 'nevrátí se') + '</td></tr>'; }).join('') +
-        '</tbody></table><p class="note">Hlasovací podíl je jiný údaj a ekonomický podíl automaticky nemění. Výpočet se týká nové primární emise (peníze dostane a.s.), ne prodeje existujících akcií ani ocenění celé společnosti.</p></div></div>';
+        '</tbody></table></div><p class="note">Hlasovací podíl je jiný údaj a ekonomický podíl automaticky nemění. Výpočet se týká nové primární emise (peníze dostane a.s.), ne prodeje existujících akcií ani ocenění celé společnosti.</p></div></div>';
       document.getElementById('s-akcie').innerHTML = h;
     }
 
@@ -306,8 +309,8 @@
 
     function renderSens() {
       var s = R.sens, Y = Math.round(R.p.cil_rok);
-      function tbl(t, rows) { return '<div class="card"><h3>' + t + '</h3><table class="t"><thead><tr><th>Scénář</th><th>Tržby s DPH r. ' + Y + '</th><th>Provozní přebytek</th><th>Čistý zisk</th><th>Rozpočet dividend</th><th>Div./akcii</th><th>Výnos r. ' + Y + '</th><th>Výnos ref. rok</th><th>Potřeba kapitálu</th><th>Splacení</th></tr></thead><tbody>' +
-        rows.map(function (r) { return '<tr' + (r.label === 'Základ' || r.label.indexOf('5 500') >= 0 ? ' class="hl"' : '') + '><td>' + esc(r.label) + '</td><td>' + kc(r.revenue) + '</td><td>' + kc(r.op) + '</td><td class="' + cls(r.netProfit) + '">' + kc(r.netProfit) + '</td><td>' + kc(r.declared) + '</td><td>' + kc(r.dps, 2) + '</td><td>' + pc(r.yield) + '</td><td>' + pc(r.refYield) + '</td><td>' + kc(r.need) + '</td><td>' + (r.payback ? 'rok ' + r.payback : 'nevrátí se') + '</td></tr>'; }).join('') + '</tbody></table></div>'; }
+      function tbl(t, rows) { return '<div class="card"><h3>' + t + '</h3><div class="tx"><table class="t"><thead><tr><th>Scénář</th><th>Tržby s DPH r. ' + Y + '</th><th>Provozní přebytek</th><th>Čistý zisk</th><th>Rozpočet dividend</th><th>Div./akcii</th><th>Výnos r. ' + Y + '</th><th>Výnos ref. rok</th><th>Potřeba kapitálu</th><th>Splacení</th></tr></thead><tbody>' +
+        rows.map(function (r) { return '<tr' + (r.label === 'Základ' || r.label.indexOf('5 500') >= 0 ? ' class="hl"' : '') + '><td>' + esc(r.label) + '</td><td>' + kc(r.revenue) + '</td><td>' + kc(r.op) + '</td><td class="' + cls(r.netProfit) + '">' + kc(r.netProfit) + '</td><td>' + kc(r.declared) + '</td><td>' + kc(r.dps, 2) + '</td><td>' + pc(r.yield) + '</td><td>' + pc(r.refYield) + '</td><td>' + kc(r.need) + '</td><td>' + (r.payback ? 'rok ' + r.payback : 'nevrátí se') + '</td></tr>'; }).join('') + '</tbody></table></div></div>'; }
       document.getElementById('s-citlivost').innerHTML = '<div class="grid2" style="grid-template-columns:1fr">' + tbl('Návštěvnost — pracovní citlivost (ne ověřené intervaly provozu)', s.visits) + tbl('Nájem (Kč/měsíc bez DPH)', s.rent) + '</div><p class="note">Varianta A, emise ' + fm(R.p.akcie_pocet) + ' × ' + kc(R.p.akcie_cena) + '. „Výnos ref. rok“ = stabilizovaný referenční rok (365 dní, po záruce, během odpisů, bez úvěru).</p>';
     }
 
