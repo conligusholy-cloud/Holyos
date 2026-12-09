@@ -113,11 +113,11 @@
     <div class="tabs" id="tabs">
       <button class="tab-btn active" data-tab="investor">⭐ Pro investora</button>
       <button class="tab-btn" data-tab="burza">🚀 Plán do burzy</button>
-      <button class="tab-btn" data-tab="prehled">Přehled variant</button>
+      <button class="tab-btn" data-tab="prehled">1 kiosek (A/B)</button>
       <button class="tab-btn" data-tab="vstupy">Vstupy</button>
       <button class="tab-btn" data-tab="akcie">Akcie a výnos</button>
       <button class="tab-btn" data-tab="tabulky">Tabulky</button>
-      <button class="tab-btn" data-tab="grafy">Grafy</button>
+      <button class="tab-btn" data-tab="grafy">Grafy 1 kiosku</button>
       <button class="tab-btn" data-tab="citlivost">Citlivost</button>
       <button class="tab-btn" data-tab="kontrola">Kontrola a předpoklady</button>
     </div>
@@ -157,7 +157,7 @@
     <div class="ai-in"><textarea id="ai-q" placeholder="Zeptejte se stratéga… (Enter odešle, Shift+Enter nový řádek)"></textarea><button class="btn on" id="ai-send" style="align-self:stretch">Odeslat</button></div>
   </div>
 
-  <script src="modules/akciovka/model.js?v=5"></script>
+  <script src="modules/akciovka/model.js?v=6"></script>
   <script>
   (function () {
     var M = window.AkcModel, KEY = 'holyos.akciovka.v1';
@@ -215,7 +215,7 @@
       var p = M.normalize(STATE);
       var A = M.runVariant(p, 'A'), B = M.runVariant(p, 'B');
       R = { p: p, A: A, B: B, SA: M.shares(A, p), SB: M.shares(B, p), ref: M.referenceMonth(p), sens: M.sensitivity(p, Math.round(p.cil_rok)), lev: M.leverage(p), net: M.network(p) };
-      R.rounds = M.roundsPlan(p, R.net);
+      R.rounds = M.roundsPlan(p, R.net); R.pm = M.planMetrics(R.rounds, p); R.sensNet = M.sensitivityNet(p);
       renderWarn(); renderInvestor(); renderBurza(); renderOverview(); renderShares(); renderTables(); renderCharts(); renderSens(); renderCheck();
     }
 
@@ -243,7 +243,7 @@
     }
     function renderInvestor() {
       var p = R.p, NW = R.net, C = NW.chosen, H = p.horizont, k = Math.max(1, p.kupuji_akcii), inv = k * p.akcie_cena;
-      var cumC = C.cumPerShare * k;
+      var PM = R.pm, cumC = PM.cumPerShare * k; // velká čísla = celý plán (síť + 2. kolo + IPO), stejně jako záložka Akcie a výnos
       var h = '<div class="card" style="margin-bottom:12px;border-color:#22c55e55"><div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center"><div><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.4px">Emise</div><div class="big">' + kc(p.akcie_pocet * p.akcie_cena) + '</div><div class="muted" style="font-size:12.5px">' + fm(p.akcie_pocet) + ' akcií × ' + kc(p.akcie_cena) + '</div></div>' +
         '<div style="font-size:26px;color:var(--text2)">→</div><div><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.4px">Proinvestuje se do</div><div class="big" style="color:#4ade80">' + fm(C.startKiosks) + ' kiosků</div><div class="muted" style="font-size:12.5px">' + (C.bank ? fm(C.plan.b) + ' s úvěrem ' + fm(p.banka_pct) + ' %' + (C.plan.e ? ' + ' + fm(C.plan.e) + ' bez úvěru' : '') : 'bez úvěru') + ' · tempo ' + fm(p.tempo) + '/měs.</div></div>' +
         (C.reinvest ? '<div style="font-size:26px;color:var(--text2)">→</div><div><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.4px">Za ' + H + ' let s reinvesticí</div><div class="big" style="color:#4ade80">' + fm(C.endKiosks) + ' kiosků</div><div class="muted" style="font-size:12.5px">další stavěné z volné hotovosti</div></div>' : '') +
@@ -251,9 +251,9 @@
       if (C.startKiosks === 0) h += '<div class="reco" style="border-color:#ef444466;background:#ef444414;margin-bottom:12px">Emise nestačí ani na jeden kiosek. Jeden kiosek bez úvěru potřebuje ' + kc(NW.K.ownE) + ' (investice + rozjezd), s úvěrem ' + fm(p.banka_pct) + ' % vlastních ' + kc(NW.K.ownB) + '.</div>';
       h += '<div class="hero">' +
         '<div class="card"><div class="l">Vložíte</div><div class="v">' + kc(inv) + '</div><div class="s">' + fm(k) + ' akcií × ' + kc(p.akcie_cena) + '</div></div>' +
-        '<div class="card"><div class="l">Průměrný roční výnos (roky 2–5)</div><div class="v g">' + pc(C.avgYield25, 1) + '</div><div class="s">1. rok ' + pc(C.yield1, 1) + ' (výstavba a náběh)</div></div>' +
+        '<div class="card"><div class="l">Průměrný roční výnos (roky 2–5)</div><div class="v g">' + pc(PM.yield25, 1) + '</div><div class="s">1. rok ' + pc(PM.yield1, 1) + ' (výstavba a náběh)</div></div>' +
         '<div class="card"><div class="l">Za ' + H + ' let dostanete</div><div class="v g">' + kc(cumC) + '</div><div class="s">' + fm(cumC / inv, 1) + '× vložené částky</div></div>' +
-        '<div class="card"><div class="l">Návrat investice / IRR</div><div class="v">' + (C.payback ? 'rok ' + C.payback : '—') + '</div><div class="s">' + (C.irr != null ? 'IRR ' + pc(C.irr * 100, 1) + ' jen z dividend' : esc(C.irrWhy || '')) + '</div></div></div>';
+        '<div class="card"><div class="l">Návrat investice / IRR</div><div class="v">' + (PM.payback ? 'rok ' + PM.payback : '—') + '</div><div class="s">' + (PM.irr != null ? 'IRR ' + pc(PM.irr * 100, 1) + ' z dividend' : esc(PM.irrWhy || '')) + (PM.irrIpo != null ? ' · ' + pc(PM.irrIpo * 100, 1) + ' při prodeji v IPO' : '') + '</div></div></div><p class="note" style="margin:-6px 0 12px">Velká čísla zahrnují celý plán včetně 2. kola a IPO (ředění i další kiosky). Tabulka strategií níž porovnává jen 1. emisi bez dalších kol.</p>';
       // Srovnání strategií
       h += '<div class="card"><h2>Banka, nebo jen peníze akcionářů? Srovnání strategií pro celou emisi</h2><p class="note" style="margin:-6px 0 10px">Jeden kiosek bez úvěru potřebuje ' + kc(NW.K.ownE) + ', s úvěrem ' + fm(p.banka_pct) + ' % jen ' + kc(NW.K.ownB) + ' vlastních peněz (úvěr ' + kc(NW.K.loanB) + ' / kiosek, ' + fm(p.urok, 1) + ' %, ' + fm(p.splatnost_mes) + ' měs.). Reinvestice = z hotovosti, kterou nejde vyplatit (odpisy), se staví další kiosky. Klikněte na řádek pro výběr strategie.</p>' +
         '<div class="tx"><table class="t"><thead><tr><th>Strategie</th><th>Kiosků na startu</th><th>Kiosků za ' + H + ' let</th><th>Max. úvěry</th><th>Výnos 1. rok</th><th>Výnos roky 2–5</th><th>Dividendy na akcii za ' + H + ' let</th><th>Násobek ceny</th><th>Návrat</th><th>IRR</th></tr></thead><tbody>' +
@@ -290,7 +290,8 @@
       var p = R.p, P = R.rounds, I = P.investor1, H = p.horizont, NW = R.net;
       var ok = P.rounds.filter(function (r) { return !r.error; });
       var capYear = Math.max(1, Math.round(p.tempo)) * 12 * (P.strategy.bank ? NW.K.ownB : NW.K.ownE);
-      var h = '<div class="card" style="margin-bottom:12px"><h2>Cesta od zakladatelů po burzu — doporučený plán</h2><p class="note" style="margin:-6px 0 10px">Strategie sítě: <b>' + esc(P.strategy.label) + '</b>. Peníze z každého kola se proinvestují do dalších kiosků. Cena v dalších kolech = (provozní přebytek posledních 12 měsíců × násobek − úvěry + hotovost) / dosavadní investorské akcie, po slevě pro nové investory. Modelové ocenění, ne tržní cena.</p>' +
+      var h = '<div class="toolbar" style="margin-top:0"><button class="btn on" id="b-opt">🔍 Najít nejlepší načasování kol</button><span class="muted" style="font-size:12px" id="opt-out">Projde roky 2. kola a IPO a vybere nejvyšší IRR investora 1. kola.</span></div>' +
+        '<div class="card" style="margin-bottom:12px"><h2>Cesta od zakladatelů po burzu — doporučený plán</h2><p class="note" style="margin:-6px 0 10px">Strategie sítě: <b>' + esc(P.strategy.label) + '</b>. Peníze z každého kola se proinvestují do dalších kiosků. Cena v dalších kolech = (provozní přebytek posledních 12 měsíců × násobek − úvěry + hotovost) / dosavadní investorské akcie, po slevě pro nové investory. Modelové ocenění, ne tržní cena.</p>' +
         '<div class="hero" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">' +
         P.rounds.map(function (r) {
           if (r.error) return '<div class="card"><div class="l">' + esc(r.name) + ' · rok ' + r.year + '</div><div class="neg" style="margin-top:6px">' + esc(r.error) + '</div></div>';
@@ -341,6 +342,15 @@
         '<div class="card"><h2>Na co si dát pozor</h2><ul class="note" style="padding-left:18px;margin:0;font-size:13px;line-height:1.6">' + (warns.length ? warns.map(function (w) { return '<li style="color:#fcd34d">' + w + '</li>'; }).join('') : '<li>Objemy kol odpovídají kapacitě výstavby.</li>') +
         '<li>Ocenění násobkem provozního přebytku (EBITDA) je předpoklad — skutečnou cenu určí poptávka investorů a trh.</li><li>Model počítá stejné kiosky se stejnou návštěvností; s rychlým růstem bude těžší najít stejně dobrá místa.</li><li>Dividendy jsou modelové; schvaluje je valná hromada. Nejde o právní, daňové ani investiční doporučení.</li></ul></div></div>';
       document.getElementById('s-burza').innerHTML = h;
+      document.getElementById('b-opt').addEventListener('click', function () {
+        var out = document.getElementById('opt-out'); out.textContent = 'Počítám…';
+        setTimeout(function () {
+          var O = M.optimizeRounds(STATE);
+          if (!O.best) { out.textContent = 'Nenašla se žádná proveditelná kombinace.'; return; }
+          out.innerHTML = 'Nejlepší: 2. kolo konec roku <b>' + O.best.k2_rok + '</b>, IPO konec roku <b>' + O.best.ipo_rok + '</b> → IRR investora 1. kola <b class="pos">' + pc(O.best.irrIpo * 100, 1) + '</b> (' + fm(O.best.multiple, 1) + '×). Další: ' + O.list.slice(1, 4).map(function (x) { return x.k2_rok + '/' + x.ipo_rok + ' (' + pc(x.irrIpo * 100, 1) + ')'; }).join(', ') + ' <button class="btn on" id="b-opt-apply">Použít</button>';
+          document.getElementById('b-opt-apply').addEventListener('click', function () { STATE.k2_rok = O.best.k2_rok; STATE.ipo_rok = O.best.ipo_rok; save(); renderInputs(); compute(); });
+        }, 30);
+      });
     }
 
     function yr(sim, y) { return sim.years[Math.max(1, Math.min(sim.years.length, y)) - 1]; }
@@ -386,37 +396,46 @@
     }
 
     function renderShares() {
-      var p = R.p, S = R.SA, A = R.A, Y = S.sel.y;
-      var hasTax = p.dan_prijemce != null;
-      var h = '<div class="grid-wide"><div class="card"><h2>Režim A — zadaná cena a počet akcií</h2>' +
-        kv('Investorských akcií', fm(S.N) + ' ks') + kv('Emisní cena', kc(S.price)) + kv('Vybraný kapitál', kc(S.raised)) +
-        kv('Kapitál požadovaný od investorů', kc(A.fromInvestorsNeed), '(potřeba − zakladatel − další zdroje)') +
-        kv(A.gap > 0 ? 'Chybí — bez identifikovaného zdroje nefinancovatelné' : 'Přebytek (sám nezvyšuje výnos kiosku)', '<span class="' + (A.gap > 0 ? 'neg' : 'pos') + '">' + kc(Math.abs(A.gap)) + '</span>') +
-        (S.nominalCapital != null ? kv('Jmenovitý kapitál emise', kc(S.nominalCapital)) + kv('Emisní ážio', '<span class="' + cls(S.agio) + '">' + kc(S.agio) + '</span>') : kv('Jmenovitá hodnota', 'nezadána')) +
-        kv('Ekonomický podíl investorů', pc(p.podil_investoru, 0)) + (p.podil_hlasovaci != null ? kv('Hlasovací podíl (jiný údaj)', pc(p.podil_hlasovaci, 0)) : '') +
-        '<div class="tw" style="margin-top:10px;max-height:300px"><table class="t"><thead><tr><th>Rok zisku</th><th>Rozpočet dividend</th><th>Hrubá div./akcii</th><th>Výnos</th>' + (hasTax ? '<th>Čistá div./akcii</th>' : '') + '<th>Vyplaceno v roce</th></tr></thead><tbody>' +
-        S.years.map(function (r) { return '<tr' + (r.y === Y ? ' class="hl"' : '') + '><td>' + r.y + '</td><td>' + kc(R.A.years[r.y - 1].declared) + '</td><td>' + kc(r.dpsDeclared, 2) + '</td><td>' + pc(S.yieldOf(r.dpsDeclared)) + '</td>' + (hasTax ? '<td>' + kc(r.dpsDeclared * (1 - p.dan_prijemce / 100), 2) + '</td>' : '') + '<td>' + kc(r.dpsPaid, 2) + '</td></tr>'; }).join('') +
-        '</tbody></table></div><p class="note">Dividenda za rok N se pracovně vyplácí v ' + fm(p.div_mesic) + '. měsíci roku N+1. ' + (hasTax ? 'Čistá dividenda po srážkové dani ' + pc(p.dan_prijemce, 0) + ' — zdanění příjemce není další náklad a.s.' : 'Zobrazeny HRUBÉ dividendy; sazba zdanění příjemce není zvolena.') + '</p></div>';
+      var p = R.p, P = R.rounds, PM = R.pm, NW = R.net, C = P.strategy, H = p.horizont, N = p.akcie_pocet, price = p.akcie_cena;
+      var hasTax = p.dan_prijemce != null, Y = Math.max(1, Math.min(H, Math.round(p.cil_rok))), target = p.cil_vynos / 100;
+      var unit = C.bank ? NW.K.ownB : NW.K.ownE;
+      var used = C.plan.b * NW.K.ownB + C.plan.e * NW.K.ownE;
+      var dpsSel = PM.dps[Y - 1] || 0;
+      var pr = function (d) { return target > 0 ? d / target : null; };
+      var h = '<p class="note" style="margin:0 0 10px">Vše přepočteno pro celou 1. emisi ' + kc(N * price) + ' proinvestovanou do sítě kiosků (' + esc(C.label) + (NW.auto ? ', automaticky nejlepší strategie' : '') + ') včetně 2. kola a vstupu na burzu ze záložky 🚀. Dividenda na akcii zohledňuje i ředění novými koly.</p>';
+      h += '<div class="grid-wide"><div class="card"><h2>Režim A — zadaná cena a počet akcií</h2>' +
+        kv('Investorských akcií (1. kolo)', fm(N) + ' ks') + kv('Emisní cena', kc(price)) + kv('Vybraný kapitál', kc(N * price)) +
+        kv('Proinvestuje se do', '<b class="pos">' + fm(C.startKiosks) + ' kiosků</b>', '(' + (C.bank ? fm(C.plan.b) + ' s úvěrem' + (C.plan.e ? ' + ' + fm(C.plan.e) + ' bez' : '') : 'bez úvěru') + ', ' + kc(unit) + ' vlastních / kiosek)') +
+        kv('Neproinvestováno (méně než na další kiosek)', kc(Math.max(0, NW.capital - used))) +
+        (P.nominalK1 != null ? kv('Jmenovitý kapitál emise', kc(P.nominalK1)) + kv('Emisní ážio', kc(P.agioK1)) : kv('Jmenovitá hodnota', 'nezadána')) +
+        kv('Zakladatelské akcie', fm(p.zakl_ks) + ' ks × ' + kc(p.zakl_cena) + ' · hlasovací, bez dividend') +
+        kv('Ekonomický podíl investorských akcií', pc(p.podil_investoru, 0)) +
+        '<div class="tw" style="margin-top:10px;max-height:330px"><table class="t"><thead><tr><th>Rok zisku</th><th>Kiosků</th><th>Akcií</th><th>Dividenda celkem</th><th>Hrubá div./akcii</th><th>Výnos</th>' + (hasTax ? '<th>Čistá div./akcii</th>' : '') + '<th>Vyplaceno v roce / akcii</th></tr></thead><tbody>' +
+        P.years.map(function (y, i) { var ev = P.rounds.some(function (r) { return r.year === y.y && r.year > 0 && !r.error; }); return '<tr' + (y.y === Y ? ' class="hl"' : '') + '><td>' + y.y + (ev ? ' •' : '') + '</td><td>' + fm(y.active) + '</td><td>' + fm(y.invShares) + '</td><td>' + kc(y.declared) + '</td><td>' + kc(y.dpsDecl, 2) + '</td><td>' + pc(y.dpsDecl / price * 100) + '</td>' + (hasTax ? '<td>' + kc(y.dpsDecl * (1 - p.dan_prijemce / 100), 2) + '</td>' : '') + '<td>' + kc(y.dpsPaid, 2) + '</td></tr>'; }).join('') +
+        '</tbody></table></div><p class="note">• = rok s novým kolem (víc akcií). Dividenda za rok N se vyplácí v ' + fm(p.div_mesic) + '. měsíci roku N+1. ' + (hasTax ? 'Čistá po srážkové dani ' + pc(p.dan_prijemce, 0) + '.' : 'Hrubé dividendy; zdanění příjemce není zvoleno.') + '</p></div>';
       // Režim B
       h += '<div class="card"><h2>Režim B — cílový dividendový výnos ' + pc(p.cil_vynos, 1) + '</h2>' +
-        kv('Cena podle dividendy roku ' + Y, kc(S.priceSel, 2), '(div. ' + kc(S.sel.dpsDeclared, 2) + ')') +
-        kv('Cena podle 1. roku (náběh)', kc(S.priceY1, 2)) + kv('Cena podle průměru let 1–5', kc(S.price5, 2)) + kv('Cena podle průměru let 1–10', kc(S.price10, 2)) +
-        kv('Minimální emisní cena pro financování', kc(S.minPriceFin, 2), '(' + kc(A.fromInvestorsNeed) + ' / ' + fm(S.N) + ' akcií)') +
-        '<p class="note" style="margin:8px 0">' + (S.priceSel != null && S.minPriceFin != null ? (S.priceSel >= S.minPriceFin ? '✓ Za cenu odpovídající cílovému výnosu emise financování pokryje.' : '✗ Za cenu odpovídající cílovému výnosu emise financování NEpokryje — chybí ' + kc((S.minPriceFin - S.priceSel) * S.N) + '.') : '') + ' Cena odvozená z výnosu je scénář, ne tržní hodnota celé společnosti. Rok po skončení odpisů dává vyšší zisk — proto jsou vedle i průměry.</p>' +
-        '<div class="tx"><table class="t"><thead><tr><th>Cílový výnos</th><th>Cena akcie</th><th>Kapitál při ' + fm(S.N) + ' akciích</th><th>Chybí do potřeby</th></tr></thead><tbody>' +
-        S.targets.map(function (t) { return '<tr><td>' + t.tg + ' %</td><td>' + kc(t.price, 2) + '</td><td>' + kc(t.capital) + '</td><td class="' + (t.missing > 0 ? 'neg' : 'pos') + '">' + (t.missing > 0 ? kc(t.missing) : 'pokryto') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+        kv('Cena podle dividendy roku ' + Y, kc(pr(dpsSel), 0), '(div. ' + kc(dpsSel, 2) + ')') +
+        kv('Cena podle 1. roku (výstavba)', kc(pr(PM.dps[0]), 0)) + kv('Cena podle průměru let 1–5', kc(pr(PM.avg15), 0)) + kv('Cena podle průměru let 1–10', kc(pr(PM.avg110), 0)) +
+        kv('Modelová cena ve 2. kole / při IPO', (P.investor1.k2Price ? kc(P.investor1.k2Price) : '—') + ' / ' + (P.investor1.ipoPrice ? kc(P.investor1.ipoPrice) : '—')) +
+        '<p class="note" style="margin:8px 0">Cena z cílového výnosu je scénář, ne tržní hodnota. Síť se staví postupně, proto jsou první roky slabší a průměry let 1–10 vyšší.</p>' +
+        '<div class="tx"><table class="t"><thead><tr><th>Cílový výnos</th><th>Cena podle průměru let 1–10</th><th>Emise při ' + fm(N) + ' akciích</th><th>≈ kiosků na startu</th></tr></thead><tbody>' +
+        [8, 10, 12, 15].map(function (tg) { var pp = PM.avg110 / (tg / 100), cap = pp * N; return '<tr><td>' + tg + ' %</td><td>' + kc(pp, 0) + '</td><td>' + kc(cap) + '</td><td>' + fm(Math.floor(cap / Math.max(1, unit))) + '</td></tr>'; }).join('') +
+        '</tbody></table></div><p class="note">Počet kiosků je orientační (emise ÷ vlastní peníze na kiosek při zvolené strategii).</p></div>';
       // Investor
-      h += '<div class="card"><h2>Investor kupuje ' + fm(S.k) + ' akcií</h2>' + kv('Zaplaceno', kc(S.inv)) +
-        kv('Splacení investice z dividend', S.payback ? 'v roce ' + S.payback + ' (podle data výplaty)' : '<span class="neg">V tomto horizontu se z dividend nevrátí</span>') +
-        kv('IRR jen z dividend (bez prodeje)', S.irrDiv.ok ? pc(S.irrDiv.r * 100) : '<span class="muted" style="white-space:normal">' + esc(S.irrDiv.why) + '</span>') +
-        (S.irrSale ? kv('IRR s hypotetickým prodejem za ' + kc(p.prodej_cena) + '/akcii (odhad)', S.irrSale.ok ? pc(S.irrSale.r * 100) : esc(S.irrSale.why)) : '') +
+      var k = Math.max(1, p.kupuji_akcii), inv = k * price, cum = 0;
+      h += '<div class="card"><h2>Investor kupuje ' + fm(k) + ' akcií</h2>' + kv('Zaplaceno', kc(inv)) +
+        kv('Splacení investice z dividend', PM.payback ? 'v roce ' + PM.payback : '<span class="neg">V tomto horizontu se z dividend nevrátí</span>') +
+        kv('IRR jen z dividend (drží ' + H + ' let)', PM.irr != null ? pc(PM.irr * 100) : '<span class="muted" style="white-space:normal">' + esc(PM.irrWhy || '') + '</span>') +
+        kv('IRR při prodeji při IPO', PM.irrIpo != null ? '<span class="pos">' + pc(PM.irrIpo * 100) + '</span>' : '—') +
+        kv('Hodnota jeho akcií při IPO', PM.ipoPrice ? kc(PM.ipoPrice * k) : '—') +
         '<div class="tw" style="margin-top:10px;max-height:260px"><table class="t"><thead><tr><th>Rok výplaty</th><th>Příjem</th><th>Kumulativně</th><th>Návratnost</th></tr></thead><tbody>' +
-        S.cumRows.map(function (r) { return '<tr' + (r.y === S.payback ? ' class="hl"' : '') + '><td>' + r.y + '</td><td>' + kc(r.income, 2) + '</td><td>' + kc(r.cum, 2) + '</td><td>' + pc(r.ratio != null ? r.ratio * 100 : null, 1) + '</td></tr>'; }).join('') +
-        '</tbody></table></div><p class="note">Zbytková hodnota firmy se do dividendové návratnosti nepřidává.</p></div>';
+        PM.paid.map(function (d, i) { cum += d * k; return '<tr' + (i + 1 === PM.payback ? ' class="hl"' : '') + '><td>' + (i + 1) + '</td><td>' + kc(d * k, 2) + '</td><td>' + kc(cum, 2) + '</td><td>' + pc(cum / inv * 100, 1) + '</td></tr>'; }).join('') +
+        '</tbody></table></div></div>';
       // Podíly
-      h += '<div class="card"><h2>Ekonomický podíl investorů</h2><div class="tx"><table class="t"><thead><tr><th>Varianta</th><th>Div./akcii rok ' + Y + '</th><th>Výnos</th><th>Splacení</th></tr></thead><tbody>' +
-        R.sens.share.map(function (s) { return '<tr><td>' + esc(s.label) + '</td><td>' + kc(s.dps, 2) + '</td><td>' + pc(s.yield) + '</td><td>' + (s.payback ? 'rok ' + s.payback : 'nevrátí se') + '</td></tr>'; }).join('') +
-        '</tbody></table></div><p class="note">Hlasovací podíl je jiný údaj a ekonomický podíl automaticky nemění. Výpočet se týká nové primární emise (peníze dostane a.s.), ne prodeje existujících akcií ani ocenění celé společnosti.</p></div></div>';
+      h += '<div class="card"><h2>Ekonomický podíl investorských akcií</h2><div class="tx"><table class="t"><thead><tr><th>Podíl</th><th>Div./akcii rok ' + Y + '</th><th>Výnos roky 2–5</th><th>Za ' + H + ' let na akcii</th></tr></thead><tbody>' +
+        [80, 99, 100].map(function (sh) { var f = sh / Math.max(1e-9, p.podil_investoru); return '<tr' + (sh === p.podil_investoru ? ' class="hl"' : '') + '><td>' + sh + ' %</td><td>' + kc(dpsSel * f, 2) + '</td><td>' + pc(PM.yield25 * f, 1) + '</td><td>' + kc(PM.cumPerShare * f, 0) + '</td></tr>'; }).join('') +
+        '</tbody></table></div><p class="note">Zakladatelské akcie mají hlasovací právo a dividendu nedostávají. Hlasovací podíl ekonomický podíl nemění.</p></div></div>';
       document.getElementById('s-akcie').innerHTML = h;
     }
 
@@ -483,10 +502,10 @@
     }
 
     function renderSens() {
-      var s = R.sens, Y = Math.round(R.p.cil_rok);
-      function tbl(t, rows) { return '<div class="card"><h3>' + t + '</h3><div class="tx"><table class="t"><thead><tr><th>Scénář</th><th>Tržby s DPH r. ' + Y + '</th><th>Provozní přebytek</th><th>Čistý zisk</th><th>Rozpočet dividend</th><th>Div./akcii</th><th>Výnos r. ' + Y + '</th><th>Výnos ref. rok</th><th>Potřeba kapitálu</th><th>Splacení</th></tr></thead><tbody>' +
-        rows.map(function (r) { return '<tr' + (r.label === 'Základ' || r.label.indexOf('5 500') >= 0 ? ' class="hl"' : '') + '><td>' + esc(r.label) + '</td><td>' + kc(r.revenue) + '</td><td>' + kc(r.op) + '</td><td class="' + cls(r.netProfit) + '">' + kc(r.netProfit) + '</td><td>' + kc(r.declared) + '</td><td>' + kc(r.dps, 2) + '</td><td>' + pc(r.yield) + '</td><td>' + pc(r.refYield) + '</td><td>' + kc(r.need) + '</td><td>' + (r.payback ? 'rok ' + r.payback : 'nevrátí se') + '</td></tr>'; }).join('') + '</tbody></table></div></div>'; }
-      document.getElementById('s-citlivost').innerHTML = '<div class="grid2" style="grid-template-columns:1fr">' + tbl('Návštěvnost — pracovní citlivost (ne ověřené intervaly provozu)', s.visits) + tbl('Nájem (Kč/měsíc bez DPH)', s.rent) + '</div><p class="note">Varianta A, emise ' + fm(R.p.akcie_pocet) + ' × ' + kc(R.p.akcie_cena) + '. „Výnos ref. rok“ = stabilizovaný referenční rok (365 dní, po záruce, během odpisů, bez úvěru).</p>';
+      var s2 = R.sensNet, H = R.p.horizont;
+      function tbl(t, rows) { return '<div class="card"><h3>' + t + '</h3><div class="tx"><table class="t"><thead><tr><th>Scénář</th><th>Strategie</th><th>Kiosků na startu</th><th>Kiosků za ' + H + ' let</th><th>Čistý zisk firmy rok 5</th><th>Výnos 1. rok</th><th>Výnos roky 2–5</th><th>Na akcii za ' + H + ' let</th><th>Návrat</th><th>IRR (držení)</th><th>IRR (prodej v IPO)</th></tr></thead><tbody>' +
+        rows.map(function (r) { return '<tr' + (r.label === 'Základ' || r.label.indexOf('5 500') >= 0 ? ' class="hl"' : '') + '><td>' + esc(r.label) + '</td><td style="text-align:left">' + esc(r.strategy) + '</td><td>' + fm(r.kiosks) + '</td><td>' + fm(r.kiosksEnd) + '</td><td class="' + cls(r.profit5) + '">' + kc(r.profit5) + '</td><td>' + pc(r.yield1, 1) + '</td><td>' + pc(r.yield25, 1) + '</td><td>' + kc(r.cum, 0) + '</td><td>' + (r.payback ? 'rok ' + r.payback : 'nevrátí se') + '</td><td>' + (r.irr != null ? pc(r.irr * 100, 1) : '—') + '</td><td>' + (r.irrIpo != null ? pc(r.irrIpo * 100, 1) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div></div>'; }
+      document.getElementById('s-citlivost').innerHTML = '<div class="grid2" style="grid-template-columns:1fr">' + tbl('Návštěvnost — pracovní citlivost celé sítě (ne ověřené intervaly provozu)', s2.visits) + tbl('Nájem (Kč/měsíc bez DPH, každý kiosek)', s2.rent) + '</div><p class="note">Celá 1. emise ' + kc(R.p.akcie_pocet * R.p.akcie_cena) + ' proinvestovaná do sítě, včetně 2. kola a IPO. U každého scénáře se znovu vybírá nejlepší strategie (banka / akcionáři / reinvestice).</p>';
     }
 
     function renderCheck() {

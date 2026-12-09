@@ -701,7 +701,43 @@
     };
   }
 
-  const api = { INPUTS, defaults, normalize, derived, rampFactor, annuity, loanSchedule, referenceMonth, simulate, runVariant, shares, irr, sensitivity, leverage, network, networkRun, kioskStreams, roundsPlan };
+  // ─── Metriky investora z plánu kol (celá emise → síť) ─────────────────────
+  function planMetrics(P, p) {
+    const price = p.akcie_cena, k = Math.max(1, p.kupuji_akcii), inv = k * price;
+    const dps = P.years.map((y) => y.dpsDecl), paid = P.years.map((y) => y.dpsPaid);
+    let cum = 0, payback = null; const flows = [-inv];
+    paid.forEach((d, i) => { cum += d * k; flows.push(d * k); if (payback === null && cum >= inv - 1e-6) payback = i + 1; });
+    const ir = irr(flows);
+    const avg = (a, b) => { const x = dps.slice(a - 1, b); return x.length ? x.reduce((s2, d) => s2 + d, 0) / x.length : 0; };
+    return { dps, paid, payback, irr: ir.ok ? ir.r : null, irrWhy: ir.ok ? null : ir.why, cumPerShare: paid.reduce((s2, d) => s2 + d, 0), avg25: avg(2, 5), avg15: avg(1, 5), avg110: avg(1, 10),
+      yield25: price > 0 ? avg(2, 5) / price * 100 : null, yield1: price > 0 ? dps[0] / price * 100 : null, irrIpo: P.investor1.irrIpo, ipoPrice: P.investor1.ipoPrice };
+  }
+  // Citlivost celé firmy (emise → síť → kola): návštěvnost ±20 %, nájem 3 000 / 5 500 / 8 000
+  function sensitivityNet(raw) {
+    const p = normalize(raw);
+    const one = (over, label) => { const q = Object.assign({}, p, over); const P = roundsPlan(q); const m = planMetrics(P, q); const y5 = P.years[Math.min(4, P.years.length - 1)];
+      return { label, strategy: P.strategy.label, kiosks: P.strategy.startKiosks, kiosksEnd: P.years[P.years.length - 1].active, profit5: y5.netProfit, yield1: m.yield1, yield25: m.yield25, cum: m.cumPerShare, payback: m.payback, irr: m.irr, irrIpo: m.irrIpo, ipoPrice: m.ipoPrice }; };
+    return {
+      visits: [one({ zm_navst: p.zm_navst - 20 }, 'Návštěvnost −20 %'), one({}, 'Základ'), one({ zm_navst: p.zm_navst + 20 }, 'Návštěvnost +20 %')],
+      rent: [3000, 5500, 8000].map((n) => one({ najem: n }, 'Nájem ' + n.toLocaleString('cs-CZ') + ' Kč')),
+    };
+  }
+  // Optimalizace načasování kol: projde roky 2. kola a IPO a seřadí podle IRR investora 1. kola (prodej v IPO)
+  function optimizeRounds(raw) {
+    const p = normalize(raw), H = p.horizont, NW = network(p), out = [];
+    for (let k2 = 2; k2 <= Math.min(6, H - 3); k2++) {
+      for (let ipo = k2 + 2; ipo <= Math.min(10, H - 2); ipo++) {
+        const q = Object.assign({}, p, { k2_rok: k2, ipo_rok: ipo });
+        const P = roundsPlan(q, NW), m = planMetrics(P, q);
+        if (m.irrIpo == null) continue;
+        out.push({ k2_rok: k2, ipo_rok: ipo, irrIpo: m.irrIpo, multiple: P.investor1.multipleAtIpo, ipoPrice: P.investor1.ipoPrice, k2Price: P.investor1.k2Price, irrHold: P.investor1.irrHold, cum: m.cumPerShare });
+      }
+    }
+    out.sort((a, b) => b.irrIpo - a.irrIpo);
+    return { best: out[0] || null, list: out };
+  }
+
+  const api = { INPUTS, defaults, normalize, derived, rampFactor, annuity, loanSchedule, referenceMonth, simulate, runVariant, shares, irr, sensitivity, leverage, network, networkRun, kioskStreams, roundsPlan, planMetrics, sensitivityNet, optimizeRounds };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AkcModel = api;
 })(typeof window !== 'undefined' ? window : globalThis);
