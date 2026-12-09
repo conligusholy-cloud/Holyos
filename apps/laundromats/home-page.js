@@ -86,8 +86,8 @@ const T = {
     game: {
       kicker: 'Vyzkoušejte si to nanečisto',
       h: 'Postavte si síť prádlomatů ve hře.',
-      lead: 'Laundromat Tycoon je bezplatná hra, ve které vybíráte místa na skutečné mapě, počítáte nájem, energie a servis a sledujete, jestli se vám provozovna vyplatí. Je to totéž rozhodování, které s vámi jinak probereme na schůzce — jen bez rizika a hned teď.',
-      points: ['Skutečná místa na mapě', 'Nájem, energie i servis', 'Zdarma, bez instalace'],
+      lead: 'Vyzkoušejte si podnikání s prádlomaty nanečisto — dřív, než do něj dáte vlastní peníze. V bezplatné hře Laundromat Tycoon vybíráte místa na skutečné mapě, počítáte nájem, energie a servis a sledujete, jestli se vám provozovna vyplatí. Je to totéž rozhodování, které s vámi jinak probereme na schůzce: tady si ho ale osaháte sami, bez rizika a hned teď.',
+      points: ['Nanečisto, bez rizika', 'Skutečná místa na mapě', 'Nájem, energie i servis', 'Zdarma, bez instalace'],
       cta: 'Spustit hru',
       note: 'Otevře se v nové záložce na pradlomaty.info. Účet si založíte jménem, bez e-mailu a hesla.',
       alt: 'Laundromat Tycoon — hra o budování sítě prádlomatů',
