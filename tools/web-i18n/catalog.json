@@ -76,6 +76,14 @@
   "cs": "Kempy"
  },
  {
+  "id": "tb0144306",
+  "cs": "Maríny"
+ },
+ {
+  "id": "t4b2bbfa7",
+  "cs": "Rekreační letoviska"
+ },
+ {
   "id": "tb32b38e6",
   "cs": "Samostatné provozy"
  },
@@ -86,6 +94,18 @@
  {
   "id": "tfe6f46b6",
   "cs": "Sídliště"
+ },
+ {
+  "id": "tb5c4303f",
+  "cs": "Parkoviště pro karavany"
+ },
+ {
+  "id": "t878cace0",
+  "cs": "Sportoviště"
+ },
+ {
+  "id": "t3fde6fa1",
+  "cs": "Kamionová parkoviště"
  },
  {
   "id": "t75b4f365",
@@ -600,6 +620,42 @@
   "cs": "<b>7</b> zemí · centrála <b style=\"color:#a78bfa\">Česká republika</b>"
  },
  {
+  "id": "t97b27ec8",
+  "cs": "Vyzkoušejte si to nanečisto"
+ },
+ {
+  "id": "tb07287f7",
+  "cs": "Postavte si síť prádlomatů ve hře."
+ },
+ {
+  "id": "t6b059390",
+  "cs": "Než do Prádlomatu investujete, vyzkoušejte si podnikání nanečisto. V bezplatné hře Laundromat Tycoon vybíráte místa na skutečné mapě, počítáte nájem, energie a servis a sledujete, jestli se provozovna vyplatí."
+ },
+ {
+  "id": "td8d9bbcd",
+  "cs": "Nanečisto, bez rizika"
+ },
+ {
+  "id": "t2049a208",
+  "cs": "Skutečná místa na mapě"
+ },
+ {
+  "id": "t8028b418",
+  "cs": "Nájem, energie i servis"
+ },
+ {
+  "id": "td9bc2fcf",
+  "cs": "Zdarma, bez instalace"
+ },
+ {
+  "id": "t90f9891d",
+  "cs": "Spustit hru"
+ },
+ {
+  "id": "t76ec8934",
+  "cs": "Otevře se v nové záložce na pradlomaty.info. Účet si založíte jménem, bez e-mailu a hesla."
+ },
+ {
   "id": "t2e4c54f0",
   "cs": "Poptávka"
  },
@@ -750,6 +806,10 @@
  {
   "id": "tc7c66804",
   "cs": "Země, ve kterých působíme"
+ },
+ {
+  "id": "td3bef5a2",
+  "cs": "Laundromat Tycoon — hra o budování sítě prádlomatů"
  },
  {
   "id": "t8e0efbf4",

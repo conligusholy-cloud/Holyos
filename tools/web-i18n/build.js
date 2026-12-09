@@ -129,6 +129,8 @@ function build() {
       out = out.split('>' + cs + '</p>').join('>' + esc(t, "'") + '</p>');
     });
     out = out.split("toLocaleString('cs-CZ')").join("toLocaleString('" + L.locale + "')");
+    // odkaz do hry: každá jazyková verze má vlastní zdroj ve statistikách hry
+    out = out.split('zdroj=bestseries-cz"').join('zdroj=bestseries-cz-' + lang + '"');
     out = out.split('(x.j&&x.j.error)||').join('');
     // Kontrola: každý inline skript musí jít přeložit (jinak by na stránce přestaly fungovat grafy, mapa, formulář…)
     const vm = require('vm');

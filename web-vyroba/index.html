@@ -19,6 +19,17 @@
 <!--/LANG-HEAD-->
 <style>
 .places{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-6px 0 26px}.places .pl-k{width:100%;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--st);margin-bottom:2px}.places .pl{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--ln);background:var(--k2);color:var(--tx);font-size:14px;font-weight:600;border-radius:999px}.places .pl svg{width:18px;height:18px;color:var(--or)}
+.game{display:grid;grid-template-columns:1.15fr .85fr;border:1px solid var(--ln);background:linear-gradient(135deg,var(--k2),var(--k) 70%);text-decoration:none;color:inherit;position:relative;overflow:hidden;transition:border-color .2s}
+.game:hover{border-color:var(--or)}.game:before{content:"";position:absolute;left:0;top:0;width:4px;height:100%;background:var(--or)}
+.game .g-tx{padding:56px 52px}.game h2{color:#fff}.game .sub{color:#a7b2be}
+.game .g-pts{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 30px}
+.game .g-pts li{padding:8px 14px;border:1px solid var(--ln);background:var(--k3);font-size:13.5px;font-weight:700;color:var(--tx)}
+.game .g-pts li:before{content:"✓";color:var(--or);font-weight:900;margin-right:8px}
+.game .g-note{font-size:13px;color:var(--st);margin-top:14px}
+.game .g-im{display:flex;align-items:center;justify-content:center;padding:36px;background:radial-gradient(circle at 50% 50%,rgba(47,109,246,.45),rgba(13,16,19,0) 68%)}
+.game .g-im img{width:100%;max-width:400px;height:auto;border-radius:50%;filter:drop-shadow(0 20px 44px rgba(0,0,0,.55));transition:transform .3s}
+.game:hover .g-im img{transform:scale(1.03) rotate(-1deg)}
+@media (max-width:920px){.game{grid-template-columns:1fr}.game .g-im{order:-1;padding:28px 20px 0}.game .g-im img{max-width:240px}.game .g-tx{padding:30px 22px 34px}}
 :root{--k:#0d1013;--k2:#14181d;--k3:#1c2229;--ln:#2a323b;--st:#8b97a5;--tx:#e9eef3;--or:#2f6df6;--or2:#1f55d6;--w:#f4f5f6;--w2:#e6e9ec;--ink:#14181d;--ink2:#4a5561;--lw:#d4d9de}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
@@ -737,6 +748,23 @@ if('IntersectionObserver' in window){var L=[].slice.call(h.querySelectorAll('.ma
   </div>
 </section>
 
+<!-- HRA — Laundromat Tycoon (odkaz s ?zdroj= pro statistiky hry; jazykové verze dostanou vlastní zdroj) -->
+<section id="hra">
+  <div class="wrap">
+    <a class="game" href="https://pradlomaty.info/game?zdroj=bestseries-cz" target="_blank" rel="noopener" data-cta="hra">
+      <div class="g-tx">
+        <div class="sec-n">Vyzkoušejte si to nanečisto</div>
+        <h2>Postavte si síť prádlomatů ve hře.</h2>
+        <p class="sub">Než do Prádlomatu investujete, vyzkoušejte si podnikání nanečisto. V bezplatné hře Laundromat Tycoon vybíráte místa na skutečné mapě, počítáte nájem, energie a servis a sledujete, jestli se provozovna vyplatí.</p>
+        <ul class="g-pts"><li>Nanečisto, bez rizika</li><li>Skutečná místa na mapě</li><li>Nájem, energie i servis</li><li>Zdarma, bez instalace</li></ul>
+        <span class="btn p">Spustit hru <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        <p class="g-note">Otevře se v nové záložce na pradlomaty.info. Účet si založíte jménem, bez e-mailu a hesla.</p>
+      </div>
+      <div class="g-im"><img src="img/hra-logo.webp" alt="Laundromat Tycoon — hra o budování sítě prádlomatů" loading="lazy" width="900" height="900"></div>
+    </a>
+  </div>
+</section>
+
 <!-- KONTAKT -->
 <section id="kontakt">
   <div class="wrap contact">
@@ -829,7 +857,7 @@ send({t:'pv',nv:nv,ns:ns,ref:ref,utm:utm,w:innerWidth,tz:tz});
 var act=0,last=Date.now(),vis=!document.hidden,done=false;function tick(){var n=Date.now();if(vis&&n-last<30000)act+=n-last;last=n}['mousemove','keydown','scroll','touchstart','click'].forEach(function(t){addEventListener(t,tick,{passive:true})});
 function fin(){if(done)return;tick();done=true;send({t:'time',s:Math.round(act/1000)})}document.addEventListener('visibilitychange',function(){if(document.hidden)fin();else last=Date.now();vis=!document.hidden});addEventListener('pagehide',fin);
 var seen={};if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){var id=e.target.id;if(e.isIntersecting&&!seen[id]){seen[id]=1;send({t:'sec',id:id})}})},{threshold:.3});document.querySelectorAll('section[id]').forEach(function(s){io.observe(s)})}
-document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a.btn,button.btn,.mnav a,nav.mainnav a,.more-m a,[data-model],.loginbtn');if(!a)return;var lab=a.getAttribute('data-model')?('Poptat '+a.getAttribute('data-model')):(a.classList.contains('loginbtn')?'Přihlášení':(a.textContent||'').replace(/\s+/g,' ').trim());send({t:'cta',label:lab.slice(0,60)})},true);
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a.game,a.btn,button.btn,.mnav a,nav.mainnav a,.more-m a,[data-model],.loginbtn');if(!a)return;var lab=a.classList.contains('game')?'Hra Laundromat Tycoon':a.getAttribute('data-model')?('Poptat '+a.getAttribute('data-model')):(a.classList.contains('loginbtn')?'Přihlášení':(a.textContent||'').replace(/\s+/g,' ').trim());send({t:'cta',label:lab.slice(0,60)})},true);
 }catch(e){}})();</script>
 </body>
 </html>

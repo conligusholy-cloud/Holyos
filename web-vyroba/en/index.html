@@ -17,6 +17,17 @@
 <!--/LANG-HEAD-->
 <style>
 .places{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-6px 0 26px}.places .pl-k{width:100%;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--st);margin-bottom:2px}.places .pl{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--ln);background:var(--k2);color:var(--tx);font-size:14px;font-weight:600;border-radius:999px}.places .pl svg{width:18px;height:18px;color:var(--or)}
+.game{display:grid;grid-template-columns:1.15fr .85fr;border:1px solid var(--ln);background:linear-gradient(135deg,var(--k2),var(--k) 70%);text-decoration:none;color:inherit;position:relative;overflow:hidden;transition:border-color .2s}
+.game:hover{border-color:var(--or)}.game:before{content:"";position:absolute;left:0;top:0;width:4px;height:100%;background:var(--or)}
+.game .g-tx{padding:56px 52px}.game h2{color:#fff}.game .sub{color:#a7b2be}
+.game .g-pts{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 30px}
+.game .g-pts li{padding:8px 14px;border:1px solid var(--ln);background:var(--k3);font-size:13.5px;font-weight:700;color:var(--tx)}
+.game .g-pts li:before{content:"✓";color:var(--or);font-weight:900;margin-right:8px}
+.game .g-note{font-size:13px;color:var(--st);margin-top:14px}
+.game .g-im{display:flex;align-items:center;justify-content:center;padding:36px;background:radial-gradient(circle at 50% 50%,rgba(47,109,246,.45),rgba(13,16,19,0) 68%)}
+.game .g-im img{width:100%;max-width:400px;height:auto;border-radius:50%;filter:drop-shadow(0 20px 44px rgba(0,0,0,.55));transition:transform .3s}
+.game:hover .g-im img{transform:scale(1.03) rotate(-1deg)}
+@media (max-width:920px){.game{grid-template-columns:1fr}.game .g-im{order:-1;padding:28px 20px 0}.game .g-im img{max-width:240px}.game .g-tx{padding:30px 22px 34px}}
 :root{--k:#0d1013;--k2:#14181d;--k3:#1c2229;--ln:#2a323b;--st:#8b97a5;--tx:#e9eef3;--or:#2f6df6;--or2:#1f55d6;--w:#f4f5f6;--w2:#e6e9ec;--ink:#14181d;--ink2:#4a5561;--lw:#d4d9de}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
@@ -456,7 +467,7 @@ if('IntersectionObserver' in window){var L=[].slice.call(h.querySelectorAll('.ma
       <div class="kick up">Designed and made in the Czech Republic</div>
       <h1 style="font-size:clamp(30px,4.2vw,54px);hyphens:auto;-webkit-hyphens:auto">The future of <em>self-service laundry.</em></h1>
       <p class="lead">Czech self-service laundries for your business. In-house manufacturing, remote monitoring and your own branding.</p>
-      <div class="places"><span class="pl-k">Suitable locations</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16"></path><path d="M3 21h13"></path><path d="M7 7h5"></path><path d="M15 9h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"></path></svg>Petrol stations</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"></path><path d="M9 7V5a3 3 0 0 1 6 0v2"></path></svg>Shopping centres</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"></path><path d="M12 4 4 20"></path><path d="M12 4l8 16"></path><path d="M12 13l-3 7h6z"></path></svg>Campsites</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"></path><path d="M5 21V8l7-5 7 5v13"></path><path d="M10 21v-6h4v6"></path></svg>Standalone sites</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14"></path><path d="M6 17V12l2-4h8l2 4v5"></path><circle cx="8" cy="17" r="1.6"></circle><circle cx="16" cy="17" r="1.6"></circle><path d="M9 4v1M12 3v2M15 4v1"></path></svg>Self-service car washes</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="7" height="12"></rect><rect x="14" y="4" width="7" height="17"></rect><path d="M6 12h1M6 15h1M17 7h1M17 10h1M17 13h1M17 16h1"></path></svg>Housing estates</span></div>
+      <div class="places"><span class="pl-k">Suitable locations</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16"></path><path d="M3 21h13"></path><path d="M7 7h5"></path><path d="M15 9h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"></path></svg>Petrol stations</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"></path><path d="M9 7V5a3 3 0 0 1 6 0v2"></path></svg>Shopping centres</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"></path><path d="M12 4 4 20"></path><path d="M12 4l8 16"></path><path d="M12 13l-3 7h6z"></path></svg>Campsites</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="M12 4l6 9h-6"></path><path d="M3 16h18l-2.5 4h-13z"></path></svg>Marinas</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="3.5"></circle><path d="M12 2.5v1.5M12 14v1.5M5.5 9H4M20 9h-1.5M7.4 4.4l1 1M15.6 4.4l-1 1"></path><path d="M2 19c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.6 5-.8"></path></svg>Holiday resorts</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"></path><path d="M5 21V8l7-5 7 5v13"></path><path d="M10 21v-6h4v6"></path></svg>Standalone sites</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14"></path><path d="M6 17V12l2-4h8l2 4v5"></path><circle cx="8" cy="17" r="1.6"></circle><circle cx="16" cy="17" r="1.6"></circle><path d="M9 4v1M12 3v2M15 4v1"></path></svg>Self-service car washes</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="7" height="12"></rect><rect x="14" y="4" width="7" height="17"></rect><path d="M6 12h1M6 15h1M17 7h1M17 10h1M17 13h1M17 16h1"></path></svg>Housing estates</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="15" height="10" rx="2"></rect><path d="M5 9h4v3H5z"></path><path d="M17 13h3l2 3"></path><circle cx="8" cy="17.5" r="1.8"></circle></svg>Caravan parks</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7l4.3 3.1-1.6 5h-5.4l-1.6-5z"></path><path d="M12 3v4M21 10.3l-4.7-.2M17.5 19.5l-2.8-4.4M6.5 19.5l2.8-4.4M3 10.3l4.7-.2"></path></svg>Sports grounds</span><span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h11v10H2z"></path><path d="M13 9h4l4 4v3h-8"></path><circle cx="6" cy="17.5" r="1.8"></circle><circle cx="17" cy="17.5" r="1.8"></circle></svg>Truck stops</span></div>
       <div class="cta"><a class="btn p" href="#modely">Choose a model</a><a class="btn s" href="#kontakt">Get a quote</a></div>
       <div class="origin"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="10" fill="#fff"></rect><rect y="10" width="30" height="10" fill="#d7141a"></rect><path d="M0 0l15 10L0 20z" fill="#11457e"></path></svg><span>Laundromat manufacturer · 4,500 m² of in-house production</span></div>
     </div>
@@ -735,6 +746,23 @@ if('IntersectionObserver' in window){var L=[].slice.call(h.querySelectorAll('.ma
   </div>
 </section>
 
+<!-- HRA — Laundromat Tycoon (odkaz s ?zdroj= pro statistiky hry; jazykové verze dostanou vlastní zdroj) -->
+<section id="hra">
+  <div class="wrap">
+    <a class="game" href="https://pradlomaty.info/game?zdroj=bestseries-cz-en" target="_blank" rel="noopener" data-cta="hra">
+      <div class="g-tx">
+        <div class="sec-n">Try it risk-free</div>
+        <h2>Build a laundromat network in the game.</h2>
+        <p class="sub">Before you invest in a Prádlomat, try the business risk-free. In the free game Laundromat Tycoon you choose locations on a real map, calculate rent, energy and service, and see whether your laundromat pays off.</p>
+        <ul class="g-pts"><li>Risk-free practice</li><li>Real locations on the map</li><li>Rent, energy and service</li><li>Free, no installation</li></ul>
+        <span class="btn p">Start the game <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
+        <p class="g-note">Opens in a new tab on pradlomaty.info. Create an account with just a name — no e-mail or password.</p>
+      </div>
+      <div class="g-im"><img src="/img/hra-logo.webp" alt="Laundromat Tycoon — a game about building a laundromat network" loading="lazy" width="900" height="900"></div>
+    </a>
+  </div>
+</section>
+
 <!-- KONTAKT -->
 <section id="kontakt">
   <div class="wrap contact">
@@ -818,8 +846,6 @@ document.querySelectorAll('[data-model]').forEach(function(a){a.addEventListener
 function eq(){var cards=[].slice.call(g.querySelectorAll('.mod'));sel.forEach(function(q){var els=cards.map(function(c){return c.querySelector(q)}).filter(Boolean);els.forEach(function(e){e.style.minHeight=''});
 var cols=getComputedStyle(g).gridTemplateColumns.split(' ').length;if(cols<2)return;var mx=Math.max.apply(null,els.map(function(e){return e.offsetHeight}));els.forEach(function(e){e.style.minHeight=mx+'px'})})}
 eq();addEventListener('resize',eq);addEventListener('load',eq);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(eq)})();</script>
-
-
 <script>/* Statistika návštěvnosti (anonymní, bez cookies třetích stran) → HolyOS */(function(){try{if(navigator.webdriver)return;var ck=function(n){var m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]+)'));return m?m[1]:null};var vid=ck('bs_vid'),nv=0;if(!vid||!/^[a-z0-9]{6,40}$/.test(vid)){vid=Date.now().toString(36)+Math.random().toString(36).slice(2,10);nv=1}document.cookie='bs_vid='+vid+'; Path=/; Max-Age=31536000; SameSite=Lax';var ns=0;try{if(!sessionStorage.getItem('bs_s')){sessionStorage.setItem('bs_s','1');ns=1}}catch(e){}
 var L=(document.documentElement.lang||'cs').slice(0,2),P=location.pathname,q=new URLSearchParams(location.search);var utm=q.get('utm_source')?(q.get('utm_source')+(q.get('utm_campaign')?' / '+q.get('utm_campaign'):'')):(q.get('gclid')?'google / ads':(q.get('fbclid')?'facebook / ads':''));
 function send(o){o.vid=vid;o.path=P;o.lang=L;var b=JSON.stringify(o);try{if(navigator.sendBeacon&&navigator.sendBeacon('/api/stat',new Blob([b],{type:'application/json'})))return}catch(e){}try{fetch('/api/stat',{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true})}catch(e){}}
@@ -829,6 +855,8 @@ send({t:'pv',nv:nv,ns:ns,ref:ref,utm:utm,w:innerWidth,tz:tz});
 var act=0,last=Date.now(),vis=!document.hidden,done=false;function tick(){var n=Date.now();if(vis&&n-last<30000)act+=n-last;last=n}['mousemove','keydown','scroll','touchstart','click'].forEach(function(t){addEventListener(t,tick,{passive:true})});
 function fin(){if(done)return;tick();done=true;send({t:'time',s:Math.round(act/1000)})}document.addEventListener('visibilitychange',function(){if(document.hidden)fin();else last=Date.now();vis=!document.hidden});addEventListener('pagehide',fin);
 var seen={};if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){var id=e.target.id;if(e.isIntersecting&&!seen[id]){seen[id]=1;send({t:'sec',id:id})}})},{threshold:.3});document.querySelectorAll('section[id]').forEach(function(s){io.observe(s)})}
-document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a.btn,button.btn,.mnav a,nav.mainnav a,.more-m a,[data-model],.loginbtn');if(!a)return;var lab=a.getAttribute('data-model')?('Poptat '+a.getAttribute('data-model')):(a.classList.contains('loginbtn')?'Přihlášení':(a.textContent||'').replace(/\s+/g,' ').trim());send({t:'cta',label:lab.slice(0,60)})},true);
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a.game,a.btn,button.btn,.mnav a,nav.mainnav a,.more-m a,[data-model],.loginbtn');if(!a)return;var lab=a.classList.contains('game')?'Hra Laundromat Tycoon':a.getAttribute('data-model')?('Poptat '+a.getAttribute('data-model')):(a.classList.contains('loginbtn')?'Přihlášení':(a.textContent||'').replace(/\s+/g,' ').trim());send({t:'cta',label:lab.slice(0,60)})},true);
 }catch(e){}})();</script>
+
+
 </body></html>
