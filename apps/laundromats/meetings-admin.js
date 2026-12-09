@@ -755,7 +755,7 @@ a{color:var(--blue)}.wrap{max-width:1400px;margin:0 auto;padding:0 20px 60px}
 function meetingsPage({ admin, holyosUrl, error }) {
   const nm = String((admin && admin.name) || '').replace(/[<>&"]/g, '');
   return `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Schůzky · Laundromats</title><style>${LAYOUT_CSS}</style></head><body>
-  <div class="top"><b>Laundromats<span>.eu</span></b><span class="muted">Administrace schůzek</span><span class="sp"></span><span class="who">${nm}</span>${holyosUrl ? `<a href="${holyosUrl}" class="small">← HolyOS</a>` : ''}<a href="/admin/logout" class="small">Odhlásit</a></div>
+  <div class="top"><b>Laundromats<span>.eu</span></b><span class="muted">Administrace schůzek</span><span class="sp"></span><span class="who">${nm}</span><a href="/admin/hra" class="small">🎮 Pozvánka do hry</a>${holyosUrl ? `<a href="${holyosUrl}" class="small">← HolyOS</a>` : ''}<a href="/admin/logout" class="small">Odhlásit</a></div>
   <div class="wrap"><style>${CSS}${require('./lm-offers').CSS}${require('./lm-orlen').CSS}</style>
   <div id="mt">
     <div class="mt-tabs"><button data-tab="meet" class="on">📅 Schůzky</button><button data-tab="hot">⭐ Jmenný seznam</button><button data-tab="usr">👤 Uživatelé</button><button data-tab="stat">📊 Statistiky</button><button data-tab="prod">📦 Produkty</button><button data-tab="sup">💬 Podpora</button><button data-tab="corp">🤝 Korporáty</button><button data-tab="orl">🛢 Orlen</button><button data-tab="mp">🛒 Marketplace</button></div>

@@ -6,6 +6,15 @@
 
 const LANGS = ['cs'];
 
+// Laundromat Tycoon — hra o budování sítě prádlomatů. Běží na pradlomaty.info,
+// takže se na ni odsud odkazuje, ne vkládá: hra si drží účet hráče v cookie a
+// v cizím rámečku by ji většina prohlížečů zahodila.
+// Parametr ?zdroj= si hra uloží a v administraci (Odkud hráči přišli) je pak
+// vidět, ze které stránky hráč začal hrát. Pro každé místo vlastní hodnota.
+const HRA_ZAKLAD = process.env.HRA_URL || 'https://pradlomaty.info/game';
+const HRA_URL = (zdroj) => HRA_ZAKLAD + '?zdroj=' + encodeURIComponent(zdroj);
+const HRA_OBRAZEK = (process.env.HRA_URL ? HRA_ZAKLAD : 'https://pradlomaty.info/game') + '/pozvanka.png';
+
 const T = {
   cs: {
     seoTitle: 'Laundromats | Vlastní prádlomat a možnosti spolupráce',
@@ -69,6 +78,15 @@ const T = {
       factors: ['Lokalita', 'Využití strojů', 'Ceny služeb', 'Provozní náklady'],
       result: 'Plán pro vaše místo',
       cta: 'Probrat možnosti mé lokality',
+    },
+    game: {
+      kicker: 'Vyzkoušejte si to nanečisto',
+      h: 'Postavte si síť prádlomatů ve hře.',
+      lead: 'Laundromat Tycoon je bezplatná hra, ve které vybíráte místa na skutečné mapě, počítáte nájem, energie a servis a sledujete, jestli se vám provozovna vyplatí. Je to totéž rozhodování, které s vámi jinak probereme na schůzce — jen bez rizika a hned teď.',
+      points: ['Skutečná místa na mapě', 'Nájem, energie i servis', 'Zdarma, bez instalace'],
+      cta: 'Spustit hru',
+      note: 'Otevře se v nové záložce na pradlomaty.info. Účet si založíte jménem, bez e-mailu a hesla.',
+      alt: 'Laundromat Tycoon — hra o budování sítě prádlomatů',
     },
     start: {
       kicker: 'Jak začít', h: 'Od první myšlenky ke konkrétnímu plánu.',
@@ -237,6 +255,18 @@ h3{font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
 .fx{padding:14px 20px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line2);font-weight:700;font-size:16px}
 .op{color:var(--az);font-size:22px;font-weight:300}
 .fx.res{background:linear-gradient(90deg,rgba(30,134,224,.25),rgba(124,92,255,.25));border-color:rgba(79,209,255,.45)}
+/* pozvánka do hry — klikací proužek, odkaz vede na hru s vlastním zdrojem */
+.ghra{display:grid;grid-template-columns:1.05fr .95fr;gap:0;border-radius:28px;overflow:hidden;border:1px solid var(--line2);background:linear-gradient(135deg,#0d1a33,#0a1222 60%,#120f2b);text-decoration:none;color:inherit;transition:border-color .2s,transform .2s,box-shadow .2s}
+.ghra:hover{border-color:rgba(79,209,255,.45);transform:translateY(-3px);box-shadow:0 26px 60px -30px rgba(58,108,245,.9)}
+.ghra .gtx{padding:54px 48px;align-self:center}
+.ghra h2{margin:14px 0 14px}
+.ghra .gpts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 26px;padding:0;list-style:none}
+.ghra .gpts li{padding:7px 14px;border-radius:99px;background:rgba(255,255,255,.04);border:1px solid var(--line2);font-size:13.5px;font-weight:600}
+.ghra .gnote{margin:16px 0 0;font-size:13px;color:var(--tx2)}
+.ghra .gim{position:relative;min-height:320px;background:#070b14}
+.ghra .gim img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.ghra .gim:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,18,34,.92),transparent 42%)}
+@media (max-width:900px){.ghra{grid-template-columns:1fr}.ghra .gtx{padding:34px 22px;order:2}.ghra .gim{order:1;min-height:200px}.ghra .gim:after{background:linear-gradient(180deg,transparent 40%,rgba(10,18,34,.92))}}
 /* kroky */
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:56px;counter-reset:s;position:relative}
 .steps:before{content:"";position:absolute;left:4%;right:4%;top:27px;height:1px;background:linear-gradient(90deg,var(--az),var(--vi));opacity:.35}
@@ -389,6 +419,18 @@ function homePage(lang) {
     + '<div class="formula" aria-label="' + esc(L.eco.factors.join(' + ') + ' = ' + L.eco.result) + '">' + L.eco.factors.map((x, i) => (i ? '<span class="op" aria-hidden="true">+</span>' : '') + '<span class="fx">' + esc(x) + '</span>').join('') + '<span class="op" aria-hidden="true">=</span><span class="fx res">' + esc(L.eco.result) + '</span></div>'
     + '<div id="eco-ext"></div>'
     + regBtn('own', L.eco.cta, 'btn-p') + '</div></div></section>'
+    // ── pozvánka do hry ──
+    // Zdroj v odkazu (?zdroj=…) říká v administraci hry, ze které stránky hráč přišel.
+    // Stejný proužek jde vložit i na jiné weby — hotový úryvek je v hra-pozvanka.js.
+    + '<section id="hra" style="padding-top:20px"><div class="wrap">'
+    + '<a class="ghra rv" href="' + HRA_URL('laundromats-uvod') + '" target="_blank" rel="noopener">'
+    + '<div class="gtx">' + kicker(L.game.kicker) + '<h2>' + esc(L.game.h) + '</h2>'
+    + '<p class="lead">' + esc(L.game.lead) + '</p>'
+    + '<ul class="gpts">' + L.game.points.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>'
+    + '<span class="btn btn-p">' + esc(L.game.cta) + ' ' + svg('arrow', 18) + '</span>'
+    + '<p class="gnote">' + esc(L.game.note) + '</p></div>'
+    + '<div class="gim"><img src="' + HRA_OBRAZEK + '" alt="' + esc(L.game.alt) + '" loading="lazy"></div>'
+    + '</a></div></section>'
     // ── jak začít ──
     + '<section class="alt" id="jak-zacit"><div class="divline"></div><div class="wrap">' + kicker(L.start.kicker) + '<h2 class="rv">' + esc(L.start.h) + '</h2>'
     + '<ol class="steps" style="list-style:none;padding:0">' + L.start.steps.map((s, i) => '<li class="step rv"><div class="n">' + (i + 1) + '</div><h3>' + esc(s[0]) + '</h3><p>' + esc(s[1]) + '</p></li>').join('') + '</ol></div></section>'
