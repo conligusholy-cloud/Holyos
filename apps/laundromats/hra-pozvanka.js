@@ -19,7 +19,10 @@ const zdrojOk = (z) => String(z || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
 const odkaz = (zdroj) => ZAKLAD + (zdroj ? '?zdroj=' + encodeURIComponent(zdrojOk(zdroj)) : '');
-const obrazek = ZAKLAD + '/pozvanka.png';
+// Obrázek si servíruje laundromats.eu (nákres mapy ze hry), ne hra: je to
+// nákres dělaný pro proužek, kdežto /game/pozvanka.png je kartička pro náhled
+// odkazu na sociálních sítích a má v sobě text, který se v proužku ořízne.
+const obrazek = (process.env.LM_URL || 'https://laundromats.eu') + '/media/hra-mapa.svg';
 
 const TEXT = {
   nadpis: 'Postavte si síť prádlomatů ve hře.',

@@ -13,7 +13,11 @@ const LANGS = ['cs'];
 // vidět, ze které stránky hráč začal hrát. Pro každé místo vlastní hodnota.
 const HRA_ZAKLAD = process.env.HRA_URL || 'https://pradlomaty.info/game';
 const HRA_URL = (zdroj) => HRA_ZAKLAD + '?zdroj=' + encodeURIComponent(zdroj);
-const HRA_OBRAZEK = (process.env.HRA_URL ? HRA_ZAKLAD : 'https://pradlomaty.info/game') + '/pozvanka.png';
+// Obrázek k proužku: nákres mapy se sítí prádlomatů v barvách hry. Je vlastní
+// a leží na laundromats.eu, takže se načte hned a nezávisí na cizí doméně.
+// Pozvánka ze hry (/game/pozvanka.png) sem nepatří — je to kartička pro náhled
+// odkazu na sociálních sítích a má v sobě vlastní text, který se tu ořízne.
+const HRA_OBRAZEK = '/media/hra-mapa.svg';
 
 const T = {
   cs: {
@@ -264,7 +268,7 @@ h3{font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
 .ghra .gpts li{padding:7px 14px;border-radius:99px;background:rgba(255,255,255,.04);border:1px solid var(--line2);font-size:13.5px;font-weight:600}
 .ghra .gnote{margin:16px 0 0;font-size:13px;color:var(--tx2)}
 .ghra .gim{position:relative;min-height:320px;background:#070b14}
-.ghra .gim img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.ghra .gim img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left center;display:block}
 .ghra .gim:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,18,34,.92),transparent 42%)}
 @media (max-width:900px){.ghra{grid-template-columns:1fr}.ghra .gtx{padding:34px 22px;order:2}.ghra .gim{order:1;min-height:200px}.ghra .gim:after{background:linear-gradient(180deg,transparent 40%,rgba(10,18,34,.92))}}
 /* kroky */
