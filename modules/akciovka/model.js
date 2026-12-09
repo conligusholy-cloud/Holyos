@@ -1,0 +1,405 @@
+// HolyOS — Akciovka: výpočetní model kalkulačky Prádlomatu (jeden kiosek Flex)
+// =============================================================================
+// Čistý výpočet bez DOM — stejný kód běží v prohlížeči (window.AkcModel) i v Node (testy).
+// Všechny výsledky, tabulky i grafy berou čísla odsud. Zaokrouhluje se až při zobrazení.
+//
+// Časová osa: měsíc 0 = investice, měsíc 1 = první měsíc provozu. „Rok N“ = N-tý provozní
+// rok (12 měsíců od uvedení do provozu), ne kalendářní rok. Referenční rok = 365 dní,
+// průměrný měsíc = 365/12 dne.
+'use strict';
+(function (root) {
+
+  // ─── Výchozí vstupy ─────────────────────────────────────────────────────────
+  // tag: z = zadáno provozovatelem, p = pracovní předpoklad, o = odvozeno výpočtem
+  const INPUTS = [
+    // Investice (bez DPH)
+    { g: 'inv', k: 'inv_kiosk', l: 'Kompletní kiosek Flex', u: 'Kč', d: 1250000, t: 'z' },
+    { g: 'inv', k: 'inv_doprava', l: 'Doprava vč. manipulace (souhrnně)', u: 'Kč', d: 20000, t: 'z' },
+    { g: 'inv', k: 'inv_inzenyring', l: 'Inženýring, projekt a povolení', u: 'Kč', d: 5000, t: 'z' },
+    { g: 'inv', k: 'inv_stavba', l: 'Stavební úpravy vč. přípojek', u: 'Kč', d: 100000, t: 'z' },
+    { g: 'inv', k: 'inv_misto', l: 'Vyhledání a zajištění místa', u: 'Kč', d: 15000, t: 'z' },
+    { g: 'inv', k: 'start_hotovost', l: 'Počáteční provozní hotovost', u: 'Kč', d: 0, t: 'p', n: 'Zatím nestanoveno' },
+    { g: 'inv', k: 'naklady_emise', l: 'Náklady a.s. a emise', u: 'Kč', d: 0, t: 'p', n: 'Zatím nestanoveno' },
+    { g: 'inv', k: 'nezahrnute', l: 'Náklady nezahrnuté v ceně', u: 'Kč', d: 0, t: 'p', n: 'Zatím nestanoveno' },
+    { g: 'inv', k: 'rezerva', l: 'Minimální provozní rezerva', u: 'Kč', d: 0, t: 'p', n: '0 = referenční výpočet bez rezervy' },
+    // Tržby
+    { g: 'trz', k: 'dph', l: 'Sazba DPH', u: '%', d: 21, t: 'p' },
+    { g: 'trz', k: 'prani_den', l: 'Praní celkem za den (po záběhu)', u: 'praní', d: 7.5, t: 'z', n: 'Odhad provozovatele, ne ověřená historie', step: 0.1 },
+    { g: 'trz', k: 'podil8', l: 'Podíl 8kg praní z počtu praní', u: '%', d: 30, t: 'z' },
+    { g: 'trz', k: 'c8', l: 'Praní 8 kg bez aviváže (s DPH)', u: 'Kč', d: 200, t: 'z' },
+    { g: 'trz', k: 'c8a', l: 'Praní 8 kg s aviváží (s DPH)', u: 'Kč', d: 230, t: 'z' },
+    { g: 'trz', k: 'av8', l: 'Podíl 8kg praní s aviváží', u: '%', d: 50, t: 'z' },
+    { g: 'trz', k: 'c18', l: 'Praní 18 kg bez aviváže (s DPH)', u: 'Kč', d: 300, t: 'z' },
+    { g: 'trz', k: 'c18a', l: 'Praní 18 kg s aviváží (s DPH)', u: 'Kč', d: 350, t: 'z' },
+    { g: 'trz', k: 'av18', l: 'Podíl 18kg praní s aviváží', u: '%', d: 50, t: 'z' },
+    { g: 'trz', k: 'susicka_cykly', l: 'Sušení — 15min cyklů za den', u: 'cyklů', d: 8, t: 'z' },
+    { g: 'trz', k: 'c_sus', l: 'Cena jednoho cyklu sušení (s DPH)', u: 'Kč', d: 50, t: 'z' },
+    { g: 'trz', k: 'nabeh_mes', l: 'Délka náběhu (lineárně 0 → 100 %)', u: 'měs.', d: 6, t: 'p' },
+    // Náklady
+    { g: 'nak', k: 'najem', l: 'Nájem (bez DPH)', u: 'Kč/měs.', d: 5500, t: 'z', n: 'Rozmezí 3 000–8 000, pracovní střed' },
+    { g: 'nak', k: 'energie_pct', l: 'Voda, stočné a elektřina — % tržeb BEZ DPH', u: '%', d: 9.5, t: 'z', step: 0.1 },
+    { g: 'nak', k: 'internet', l: 'Internet (bez DPH)', u: 'Kč/měs.', d: 200, t: 'z' },
+    { g: 'nak', k: 'ostraha', l: 'Ostraha (bez DPH)', u: 'Kč/měs.', d: 0, t: 'z' },
+    { g: 'nak', k: 'servis_pct', l: 'Servis Best Series — % tržeb S DPH (základ faktury bez DPH)', u: '%', d: 13, t: 'z' },
+    { g: 'nak', k: 'terminal_pct', l: 'Zpracování plateb — % plateb S DPH', u: '%', d: 2, t: 'z' },
+    { g: 'nak', k: 'terminal_fix', l: 'Fixní poplatek za terminál', u: 'Kč/měs.', d: 0, t: 'z' },
+    { g: 'nak', k: 'zaruka_mes', l: 'Záruka (díly zdarma)', u: 'měs.', d: 12, t: 'z' },
+    { g: 'nak', k: 'dily_rok', l: 'Náhradní díly po záruce (bez DPH)', u: 'Kč/rok', d: 15000, t: 'z' },
+    // Stroje
+    { g: 'str', k: 'm8_cena', l: 'Výměna pračky 8 kg (dnešní cena bez DPH)', u: 'Kč', d: 150000, t: 'z' },
+    { g: 'str', k: 'm18_cena', l: 'Výměna pračky 18 kg (dnešní cena bez DPH)', u: 'Kč', d: 250000, t: 'z' },
+    { g: 'str', k: 'msus_cena', l: 'Výměna sušičky 18 kg (dnešní cena bez DPH)', u: 'Kč', d: 200000, t: 'o', n: 'Odvozeno ze součtu 600 000 Kč' },
+    { g: 'str', k: 'zivot_cykly', l: 'Životnost jednoho stroje', u: 'cyklů', d: 30000, t: 'z' },
+    { g: 'str', k: 'zivot_roky', l: 'Kalendářní limit stroje', u: 'let', d: 15, t: 'p' },
+    { g: 'str', k: 'ostatni_obnova', l: 'Obnova ostatních částí kiosku (konstrukce…)', u: 'Kč', d: 0, t: 'p', n: 'Nenaceněno — volitelné' },
+    { g: 'str', k: 'ostatni_rok', l: 'Obnova ostatních částí po', u: 'letech', d: 20, t: 'p' },
+    // Financování
+    { g: 'fin', k: 'banka_pct', l: 'Varianta B: podíl banky z čisté investice', u: '%', d: 70, t: 'z' },
+    { g: 'fin', k: 'urok', l: 'Úrok úvěru', u: '% p.a.', d: 9, t: 'z', step: 0.1 },
+    { g: 'fin', k: 'splatnost_mes', l: 'Splatnost úvěru', u: 'měs.', d: 60, t: 'z' },
+    { g: 'fin', k: 'banka_omezeni', l: 'Banka zakazuje dividendy, dokud trvá úvěr (1 = ano)', u: '0/1', d: 0, t: 'p', n: 'Žádná smluvní podmínka není známa' },
+    { g: 'fin', k: 'vklad_zakladatele', l: 'Varianta A: vklad zakladatele', u: 'Kč', d: 0, t: 'p' },
+    { g: 'fin', k: 'dalsi_zdroje', l: 'Varianta A: další zdroje a.s.', u: 'Kč', d: 0, t: 'p' },
+    // Odpisy a daň
+    { g: 'dan', k: 'odpis_zaklad', l: 'Odpisovaný základ (prázdné = celá investice)', u: 'Kč', d: null, t: 'p' },
+    { g: 'dan', k: 'odpis_mes', l: 'Účetní odpisy — doba', u: 'měs.', d: 60, t: 'z' },
+    { g: 'dan', k: 'odpis_dan_mes', l: 'Daňové odpisy — doba', u: 'měs.', d: 60, t: 'p', n: 'Zjednodušeně = účetní' },
+    { g: 'dan', k: 'odpis_vymena_mes', l: 'Odpis náhradního stroje', u: 'měs.', d: 60, t: 'p' },
+    { g: 'dan', k: 'dan_pct', l: 'Daň z příjmů právnických osob', u: '%', d: 21, t: 'p' },
+    { g: 'dan', k: 'dan_mesic', l: 'Úhrada daně — měsíc následujícího roku', u: '1–12', d: 4, t: 'p' },
+    // DPH časování
+    { g: 'dph', k: 'dph_cas', l: 'Počítat financování DPH (1 = ano)', u: '0/1', d: 0, t: 'p', n: '0 = výpočet bez financování DPH, kapitál neúplný' },
+    { g: 'dph', k: 'dph_inv', l: 'DPH investice (zjednodušeně vše stejnou sazbou, plný odpočet)', u: '%', d: 21, t: 'p' },
+    { g: 'dph', k: 'dph_najem', l: 'DPH na nájmu', u: '%', d: 21, t: 'p' },
+    { g: 'dph', k: 'dph_naklady', l: 'DPH na servisu, energiích, internetu, dílech', u: '%', d: 21, t: 'p' },
+    { g: 'dph', k: 'dph_zpozdeni', l: 'Zpoždění vypořádání DPH', u: 'měs.', d: 1, t: 'p' },
+    // Změny v čase
+    { g: 'zm', k: 'zm_navst', l: 'Změna návštěvnosti (jednorázově)', u: '%', d: 0, t: 'p' },
+    { g: 'zm', k: 'zm_ceny', l: 'Růst zákaznických cen', u: '% p.a.', d: 0, t: 'p' },
+    { g: 'zm', k: 'zm_naklady', l: 'Růst fixních provozních nákladů', u: '% p.a.', d: 0, t: 'p' },
+    { g: 'zm', k: 'zm_obnova', l: 'Inflace cen obnovy strojů', u: '% p.a.', d: 0, t: 'p' },
+    { g: 'zm', k: 'horizont', l: 'Horizont projekce', u: 'let', d: 20, t: 'p', min: 5, max: 30 },
+    // Dividendy
+    { g: 'div', k: 'div_koef', l: 'Koeficient dividendové politiky', u: '%', d: 95, t: 'p' },
+    { g: 'div', k: 'div_mesic', l: 'Výplata dividendy — měsíc následujícího roku', u: '1–12', d: 6, t: 'p' },
+    { g: 'div', k: 'div_nerozdeleny', l: 'I nerozdělený zisk minulých let (1) / jen poslední rok (0)', u: '0/1', d: 1, t: 'p' },
+    { g: 'div', k: 'pocatecni_nerozdeleny', l: 'Počáteční nerozdělený zisk', u: 'Kč', d: 0, t: 'p' },
+    { g: 'div', k: 'minule_ztraty', l: 'Minulé účetní ztráty', u: 'Kč', d: 0, t: 'p' },
+    // Akcie
+    { g: 'akc', k: 'akcie_pocet', l: 'Počet investorských akcií', u: 'ks', d: 1390, t: 'p', n: 'Ilustrativní emise' },
+    { g: 'akc', k: 'akcie_cena', l: 'Emisní cena akcie', u: 'Kč', d: 1000, t: 'p' },
+    { g: 'akc', k: 'akcie_jmenovita', l: 'Jmenovitá hodnota (nepovinné)', u: 'Kč', d: null, t: 'p' },
+    { g: 'akc', k: 'podil_investoru', l: 'Ekonomický podíl investorů na dividendách', u: '%', d: 100, t: 'p', n: 'Jen předpoklad, struktura nedohodnuta' },
+    { g: 'akc', k: 'podil_hlasovaci', l: 'Hlasovací podíl investorů (informativně)', u: '%', d: null, t: 'p' },
+    { g: 'akc', k: 'kupuji_akcii', l: 'Počet kupovaných akcií (jeden investor)', u: 'ks', d: 10, t: 'p' },
+    { g: 'akc', k: 'dan_prijemce', l: 'Srážková daň příjemce (prázdné = neurčeno)', u: '%', d: null, t: 'p' },
+    { g: 'akc', k: 'cil_vynos', l: 'Cílový dividendový výnos', u: '%', d: 10, t: 'p' },
+    { g: 'akc', k: 'cil_rok', l: 'Rok pro odvození ceny', u: 'rok', d: 3, t: 'p' },
+    { g: 'akc', k: 'prodej_cena', l: 'Hypotetický prodej akcie na konci horizontu (prázdné = ne)', u: 'Kč', d: null, t: 'p', n: 'Odhad, ne tržní hodnota' },
+  ];
+
+  function defaults() { const o = {}; INPUTS.forEach((i) => { o[i.k] = i.d; }); return o; }
+  const num = (v, d) => (v === null || v === undefined || v === '' || !isFinite(Number(v)) ? d : Number(v));
+
+  function normalize(raw) {
+    const d = defaults(), o = {};
+    INPUTS.forEach((i) => { o[i.k] = i.d === null ? (raw && raw[i.k] !== '' && raw[i.k] != null && isFinite(Number(raw[i.k])) ? Number(raw[i.k]) : null) : num(raw && raw[i.k], d[i.k]); });
+    o.horizont = Math.max(5, Math.min(30, Math.round(o.horizont)));
+    return o;
+  }
+
+  // ─── Odvozené veličiny ──────────────────────────────────────────────────────
+  function derived(p) {
+    const capex = p.inv_kiosk + p.inv_doprava + p.inv_inzenyring + p.inv_stavba + p.inv_misto;
+    const avgP8 = p.c8 * (1 - p.av8 / 100) + p.c8a * p.av8 / 100;
+    const avgP18 = p.c18 * (1 - p.av18 / 100) + p.c18a * p.av18 / 100;
+    const share8 = p.podil8 / 100;
+    const avgWash = avgP8 * share8 + avgP18 * (1 - share8);
+    const prani = p.prani_den * (1 + p.zm_navst / 100);
+    const sus = p.susicka_cykly * (1 + p.zm_navst / 100);
+    const dayGross = prani * avgWash + sus * p.c_sus;
+    return { capex, avgP8, avgP18, avgWash, prani, n8: prani * share8, n18: prani * (1 - share8), sus, dayGross,
+      odpisZaklad: p.odpis_zaklad != null ? p.odpis_zaklad : capex, days: 365 / 12 };
+  }
+
+  function rampFactor(t, months) {
+    if (!months || months <= 0 || t > months) return 1;
+    return (2 * t - 1) / (2 * months);
+  }
+
+  function annuity(P, ratePa, n) {
+    if (!(P > 0) || !(n > 0)) return 0;
+    const r = ratePa / 100 / 12;
+    return r > 0 ? P * r / (1 - Math.pow(1 + r, -n)) : P / n;
+  }
+  function loanSchedule(P, ratePa, n) {
+    const pay = annuity(P, ratePa, n), r = ratePa / 100 / 12, rows = [];
+    let bal = P;
+    for (let k = 1; k <= n && bal > 1e-9; k++) {
+      const interest = bal * r;
+      let principal = pay - interest;
+      if (k === n || principal > bal) principal = bal;
+      rows.push({ k, start: bal, interest, principal, payment: interest + principal, end: bal - principal });
+      bal -= principal;
+    }
+    return { payment: pay, rows };
+  }
+
+  // ─── Referenční stabilizovaný měsíc (kontrolní příklad) ─────────────────────
+  function referenceMonth(raw) {
+    const p = normalize(raw), D = derived(p), v = p.dph / 100;
+    const gross = D.dayGross * D.days, net = gross / (1 + v);
+    const energie = net * p.energie_pct / 100, servis = gross * p.servis_pct / 100, plat = gross * p.terminal_pct / 100 + p.terminal_fix;
+    const dily = p.dily_rok / 12;
+    const opex = energie + servis + plat + p.najem + p.internet + p.ostraha + dily;
+    const op = net - opex;
+    const odpis = D.odpisZaklad / p.odpis_mes, odpisDan = D.odpisZaklad / p.odpis_dan_mes;
+    const tax = Math.max(0, op - odpisDan) * p.dan_pct / 100;
+    const netProfit = op - odpis - tax;
+    const cashAfterTax = op - tax;
+    const fullDay = 365 / 12;
+    const renewal = machinesDef(p, D).reduce((s, m) => {
+      const perMonth = m.perDay * fullDay;
+      const lifeM = Math.min(m.lifeMonths, perMonth > 0 ? m.lifeCycles / perMonth : Infinity);
+      return s + m.price / lifeM;
+    }, 0);
+    const div = p.div_koef / 100 * Math.max(0, Math.min(netProfit, cashAfterTax - renewal));
+    const divYear = div * 12;
+    const dps = divYear * p.podil_investoru / 100 / p.akcie_pocet;
+    return { gross, net, energie, servis, plat, najem: p.najem, internet: p.internet, dily, opex, op, odpis, tax, netProfit, cashAfterTax, renewal, div, divYear, dps, yieldPct: dps / p.akcie_cena * 100,
+      servisPctNet: servis / net * 100 };
+  }
+
+  function machinesDef(p, D) {
+    const list = [
+      { id: 'm8', name: 'Pračka 8 kg', price: p.m8_cena, perDay: D.n8, lifeCycles: p.zivot_cykly, lifeMonths: p.zivot_roky * 12 },
+      { id: 'm18', name: 'Pračka 18 kg', price: p.m18_cena, perDay: D.n18, lifeCycles: p.zivot_cykly, lifeMonths: p.zivot_roky * 12 },
+      { id: 'sus', name: 'Sušička 18 kg', price: p.msus_cena, perDay: D.sus, lifeCycles: p.zivot_cykly, lifeMonths: p.zivot_roky * 12 },
+    ];
+    if (p.ostatni_obnova > 0 && p.ostatni_rok > 0) list.push({ id: 'ost', name: 'Ostatní části kiosku', price: p.ostatni_obnova, perDay: 0, lifeCycles: Infinity, lifeMonths: p.ostatni_rok * 12 });
+    return list;
+  }
+
+  // ─── Měsíční simulace jedné varianty ────────────────────────────────────────
+  // opts.variant 'A' | 'B'; opts.sources = počáteční peníze (A: emise + zakladatel + další; B: vlastní peníze a.s.)
+  // opts.dividends = false → běh bez dividend (pro určení potřeby kapitálu)
+  function simulate(raw, opts) {
+    const p = normalize(raw), D = derived(p), v = p.dph / 100;
+    const H = p.horizont, T = H * 12;
+    const variant = opts.variant || 'A';
+    const loanP = variant === 'B' ? D.capex * p.banka_pct / 100 : 0;
+    const loan = loanSchedule(loanP, p.urok, p.splatnost_mes);
+    const vatOn = p.dph_cas === 1;
+    const vInv = p.dph_inv / 100, vRent = p.dph_najem / 100, vCost = p.dph_naklady / 100, delay = Math.max(0, Math.round(p.dph_zpozdeni));
+    const share = p.podil_investoru / 100;
+
+    const mach = machinesDef(p, D).map((m) => Object.assign({}, m, { age: 0, cycles: 0, fund: 0, replacements: [] }));
+    const deps = [{ start: 1, months: p.odpis_mes, amount: D.odpisZaklad, tax: false }, { start: 1, months: p.odpis_dan_mes, amount: D.odpisZaklad, tax: true }];
+    const vatDue = {}; // měsíc → částka k úhradě (+) / vrácení (−)
+    const addVat = (t, a) => { vatDue[t] = (vatDue[t] || 0) + a; };
+
+    const otherStart = p.naklady_emise + p.nezahrnute;
+    let cash = (opts.sources || 0) + loanP - D.capex - otherStart;
+    if (vatOn) { cash -= D.capex * vInv; addVat(delay, -D.capex * vInv); }
+    if (vatDue[0]) { cash -= vatDue[0]; delete vatDue[0]; }
+    const reserve = p.rezerva;
+    let fundTotal = 0, retainedStart = p.pocatecni_nerozdeleny - p.minule_ztraty;
+    let cumNet = 0, declaredTotal = 0, unpaidDiv = 0, taxPayable = 0, taxPayAt = null;
+    let minCash = cash, minCashMonth = 0, gapEvents = [];
+    const months = [], years = [];
+    let yAcc = null;
+    const div = opts.dividends !== false;
+    const payouts = []; // {t, amount}
+
+    for (let t = 1; t <= T; t++) {
+      const y = Math.ceil(t / 12), yi = y - 1;
+      if ((t - 1) % 12 === 0) yAcc = { y, gross: 0, net: 0, opex: 0, op: 0, dep: 0, depTax: 0, interest: 0, taxBase: 0, accBase: 0, principal: 0, capexRepl: 0, fundIn: 0, vat: 0, items: { energie: 0, servis: 0, plat: 0, najem: 0, internet: 0, ostraha: 0, dily: 0 }, repl: [] };
+      const ramp = rampFactor(t, p.nabeh_mes);
+      const pm = Math.pow(1 + p.zm_ceny / 100, yi), cm = Math.pow(1 + p.zm_naklady / 100, yi);
+      const gross = D.dayGross * ramp * D.days * pm;
+      const net = gross / (1 + v);
+      const it = {
+        energie: net * p.energie_pct / 100,
+        servis: gross * p.servis_pct / 100,
+        plat: gross * p.terminal_pct / 100 + p.terminal_fix * cm,
+        najem: p.najem * cm, internet: p.internet * cm, ostraha: p.ostraha * cm,
+        dily: t > p.zaruka_mes ? p.dily_rok / 12 * cm : 0,
+      };
+      const opex = it.energie + it.servis + it.plat + it.najem + it.internet + it.ostraha + it.dily;
+      const op = net - opex;
+      const lr = loan.rows[t - 1];
+      const interest = lr ? lr.interest : 0, principal = lr ? lr.principal : 0;
+
+      // Stroje: tvorba fondu podle zbývající životnosti, pak stárnutí a případná výměna
+      let fundIn = 0, replCost = 0, replFromFund = 0;
+      const replHere = [];
+      mach.forEach((m) => {
+        const fullPerMonth = m.perDay * D.days;
+        const remCal = m.lifeMonths - m.age;
+        const remCyc = fullPerMonth > 0 ? (m.lifeCycles - m.cycles) / fullPerMonth : Infinity;
+        const rem = Math.max(1, Math.min(remCal, remCyc));
+        const expected = m.price * Math.pow(1 + p.zm_obnova / 100, (t - 1 + rem) / 12);
+        const c = Math.max(0, (expected - m.fund) / rem);
+        m.fund += c; fundIn += c;
+        m.age += 1; m.cycles += m.perDay * ramp * D.days;
+        if (m.age >= m.lifeMonths || m.cycles >= m.lifeCycles) {
+          const cost = m.price * Math.pow(1 + p.zm_obnova / 100, t / 12);
+          const used = Math.min(m.fund, cost);
+          m.fund -= used; replCost += cost; replFromFund += used;
+          const over = m.cycles >= m.lifeCycles ? m.cycles - m.lifeCycles : 0;
+          m.replacements.push({ t, cost, age: m.age, cycles: m.cycles });
+          replHere.push({ id: m.id, name: m.name, t, cost, fromFund: used, gap: cost - used });
+          m.age = 0; m.cycles = over;
+          deps.push({ start: t + 1, months: p.odpis_vymena_mes, amount: cost, tax: false });
+          deps.push({ start: t + 1, months: p.odpis_vymena_mes, amount: cost, tax: true });
+        }
+      });
+      fundTotal = mach.reduce((s, m) => s + m.fund, 0);
+
+      let dep = 0, depTax = 0;
+      deps.forEach((d) => { if (t >= d.start && t < d.start + d.months) { if (d.tax) depTax += d.amount / d.months; else dep += d.amount / d.months; } });
+
+      // Peníze v měsíci (ekonomicky bez DPH) + případné toky DPH
+      cash += op - interest - principal - replCost;
+      let vatNet = 0;
+      if (vatOn) {
+        const outV = gross - net;
+        const inV = (it.servis + it.energie + it.internet + it.dily + it.ostraha) * vCost + it.najem * vRent + replCost * vInv;
+        vatNet = outV - inV;
+        cash += vatNet; addVat(t + delay, vatNet);
+      }
+      if (vatDue[t]) { cash -= vatDue[t]; delete vatDue[t]; }
+      // Úhrada daně za minulý rok
+      if (taxPayAt === t) { cash -= taxPayable; taxPayable = 0; taxPayAt = null; }
+
+      // Daň: měsíční odhad, roční dorovnání v 12. měsíci roku
+      const taxBaseM = op - depTax - interest;
+      const accBaseM = op - dep - interest;
+      yAcc.taxBase += taxBaseM; yAcc.accBase += accBaseM;
+      let taxExp = Math.max(0, taxBaseM) * p.dan_pct / 100;
+      if (t % 12 === 0) {
+        const yearTax = Math.max(0, yAcc.taxBase) * p.dan_pct / 100;
+        const prior = months.filter((m) => m.y === y && m.t < t).reduce((s, m) => s + m.taxExp, 0);
+        taxExp = yearTax - prior;
+      }
+      const netProfit = accBaseM - taxExp;
+      cumNet += netProfit;
+
+      // Výplata dividend (měsíc výplaty v následujících letech) — znovu prověřit hotovost
+      let paid = 0;
+      if (div && unpaidDiv > 0 && t > 12 && (t - 12 - p.div_mesic) % 12 === 0) {
+        const avail = cash - fundTotal - reserve - taxPayable;
+        paid = Math.min(unpaidDiv, Math.max(0, avail));
+        cash -= paid; unpaidDiv -= paid;
+        if (paid > 0) payouts.push({ t, amount: paid });
+      }
+
+      const free = cash - fundTotal - reserve - taxPayable - unpaidDiv;
+      if (cash < minCash) { minCash = cash; minCashMonth = t; }
+      replHere.forEach((r) => { if (free < 0) gapEvents.push(Object.assign({}, r, { freeAfter: free })); });
+
+      Object.assign(yAcc, { gross: yAcc.gross + gross, net: yAcc.net + net, opex: yAcc.opex + opex, op: yAcc.op + op, dep: yAcc.dep + dep, depTax: yAcc.depTax + depTax, interest: yAcc.interest + interest, principal: yAcc.principal + principal, capexRepl: yAcc.capexRepl + replCost, fundIn: yAcc.fundIn + fundIn, vat: yAcc.vat + vatNet });
+      Object.keys(it).forEach((k) => { yAcc.items[k] += it[k]; });
+      replHere.forEach((r) => yAcc.repl.push(r));
+
+      const row = { t, y, ramp, gross, net, items: it, opex, op, dep, depTax, interest, principal, loanBal: lr ? lr.end : (t <= loan.rows.length ? 0 : 0), taxExp, netProfit, fundIn, fundTotal, replCost, replHere, vatNet, cash, free, paid };
+      if (!lr) row.loanBal = 0;
+      months.push(row);
+
+      if (t % 12 === 0) {
+        const yearTax = Math.max(0, yAcc.taxBase) * p.dan_pct / 100;
+        const yearNet = yAcc.accBase - yearTax;
+        taxPayable += yearTax; taxPayAt = t + Math.max(1, Math.min(12, Math.round(p.dan_mesic)));
+        // Přiznání dividendy za rok y
+        let declared = 0, profitSpace = 0, cashSpace = 0;
+        if (div) {
+          const retained = retainedStart + cumNet - declaredTotal;
+          profitSpace = Math.max(0, p.div_nerozdeleny === 1 ? retained : Math.min(yearNet, retained));
+          cashSpace = cash - fundTotal - reserve - taxPayable - unpaidDiv;
+          const bankBlock = variant === 'B' && p.banka_omezeni === 1 && (lr ? lr.end : 0) > 1e-6;
+          declared = bankBlock ? 0 : p.div_koef / 100 * Math.max(0, Math.min(profitSpace, cashSpace));
+          declaredTotal += declared; unpaidDiv += declared;
+        }
+        const loanBal = lr ? lr.end : 0;
+        years.push(Object.assign({}, yAcc, { tax: yearTax, netProfit: yearNet, loanBal, fundTotal, cash, free: cash - fundTotal - reserve - taxPayable - unpaidDiv, declared, profitSpace, cashSpace, retained: retainedStart + cumNet - declaredTotal, paidInYear: 0 }));
+      }
+    }
+    // Vyplacené dividendy podle roku výplaty
+    payouts.forEach((po) => { const yy = Math.ceil(po.t / 12); if (years[yy - 1]) years[yy - 1].paidInYear += po.amount; });
+    return { p, D, variant, loanP, loan, months, years, minCash, minCashMonth, gapEvents, machines: mach, payouts, unpaidDiv, share };
+  }
+
+  // ─── Potřeba kapitálu + reálný běh varianty ─────────────────────────────────
+  function runVariant(raw, variant) {
+    const p = normalize(raw), D = derived(p);
+    const dry = simulate(p, { variant, sources: 0, dividends: false });
+    const needCash = Math.max(0, -dry.minCash) + p.rezerva;
+    const base = D.capex + p.naklady_emise + p.nezahrnute + p.start_hotovost;
+    const loanP = variant === 'B' ? D.capex * p.banka_pct / 100 : 0;
+    const need = Math.max(needCash, base - loanP); // vlastní zdroje potřebné na start (u B bez úvěru)
+    let sources, investors = 0;
+    if (variant === 'A') { investors = p.akcie_pocet * p.akcie_cena; sources = investors + p.vklad_zakladatele + p.dalsi_zdroje; }
+    else sources = need; // B: a.s. vloží potřebné vlastní peníze
+    const sim = simulate(p, { variant, sources, dividends: true });
+    const fromInvestorsNeed = Math.max(0, need - p.vklad_zakladatele - p.dalsi_zdroje);
+    return Object.assign(sim, { need, needCash, base, sources, investors, gap: need - sources, fromInvestorsNeed, minNoFund: dry.minCash, minNoFundMonth: dry.minCashMonth, vatIncluded: p.dph_cas === 1 });
+  }
+
+  // ─── Akcie a návratnost ─────────────────────────────────────────────────────
+  function irr(flows) {
+    // flows[i] = tok v roce i (0 = počáteční investice)
+    const npv = (r) => flows.reduce((s, f, i) => s + f / Math.pow(1 + r, i), 0);
+    let lo = -0.99, hi = 1, flo = npv(lo), fhi = npv(hi);
+    if (!flows.some((f) => f > 0) || !flows.some((f) => f < 0)) return { ok: false, why: 'Toky nemají kladnou i zápornou část — IRR nelze určit.' };
+    if (flo * fhi > 0) { hi = 10; fhi = npv(hi); if (flo * fhi > 0) return { ok: false, why: 'IRR v rozumném rozsahu neexistuje (dividendy nevrátí ani část investice nebo toky mění znaménko vícekrát).' }; }
+    for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2, f = npv(mid); if (Math.abs(f) < 1e-7) return { ok: true, r: mid }; if (f * flo > 0) { lo = mid; flo = f; } else { hi = mid; } }
+    return { ok: true, r: (lo + hi) / 2 };
+  }
+
+  function shares(sim, raw) {
+    const p = normalize(raw), N = p.akcie_pocet, price = p.akcie_cena, share = p.podil_investoru / 100;
+    const years = sim.years.map((y) => ({ y: y.y, declared: y.declared, dpsDeclared: N > 0 ? y.declared * share / N : 0, paid: y.paidInYear, dpsPaid: N > 0 ? y.paidInYear * share / N : 0 }));
+    const yieldOf = (dps) => (price > 0 ? dps / price * 100 : null);
+    const k = Math.max(0, p.kupuji_akcii), inv = k * price;
+    let cum = 0, payback = null;
+    const flows = [-inv];
+    const cumRows = years.map((r) => { const inc = r.dpsPaid * k; cum += inc; if (payback === null && inv > 0 && cum >= inv - 1e-6) payback = r.y; flows.push(inc); return { y: r.y, income: inc, cum, ratio: inv > 0 ? cum / inv : null }; });
+    const irrDiv = irr(flows);
+    let irrSale = null;
+    if (p.prodej_cena != null) { const f2 = flows.slice(); f2[f2.length - 1] += p.prodej_cena * k; irrSale = irr(f2); }
+    const avg = (n) => { const a = years.slice(0, n); return a.length ? a.reduce((s, r) => s + r.dpsDeclared, 0) / a.length : 0; };
+    const sel = years[Math.max(1, Math.min(years.length, Math.round(p.cil_rok))) - 1] || years[0];
+    const target = p.cil_vynos / 100;
+    const priceFor = (dps) => (target > 0 ? dps / target : null);
+    const minPriceFin = N > 0 ? sim.fromInvestorsNeed / N : null;
+    const nominal = p.akcie_jmenovita;
+    return {
+      N, price, share, years, yieldOf, k, inv, cumRows, payback, irrDiv, irrSale,
+      raised: N * price,
+      sel, priceSel: priceFor(sel.dpsDeclared), priceY1: priceFor(years[0].dpsDeclared), price5: priceFor(avg(5)), price10: priceFor(avg(10)), avg5: avg(5), avg10: avg(10),
+      minPriceFin,
+      nominalCapital: nominal != null ? N * nominal : null, agio: nominal != null ? N * (price - nominal) : null, belowNominal: nominal != null && price < nominal,
+      targets: [8, 10, 12, 15].map((tg) => { const pr = sel.dpsDeclared / (tg / 100); const cap = pr * N; return { tg, price: pr, capital: cap, missing: Math.max(0, sim.fromInvestorsNeed - cap) }; }),
+    };
+  }
+
+  // ─── Citlivost ──────────────────────────────────────────────────────────────
+  function sensitivity(raw, yearSel) {
+    const p = normalize(raw);
+    const one = (over, label) => {
+      const q = Object.assign({}, p, over);
+      const r = runVariant(q, 'A'), s = shares(r, q), Y = r.years[Math.max(1, Math.min(r.years.length, yearSel)) - 1];
+      const ref = referenceMonth(q);
+      return { label, revenue: Y.gross, op: Y.op, netProfit: Y.netProfit, declared: Y.declared, dps: s.years[Y.y - 1].dpsDeclared, yield: s.yieldOf(s.years[Y.y - 1].dpsDeclared), refYield: ref.yieldPct, need: r.need, payback: s.payback };
+    };
+    return {
+      visits: [one({ zm_navst: p.zm_navst - 20 }, 'Návštěvnost −20 %'), one({}, 'Základ'), one({ zm_navst: p.zm_navst + 20 }, 'Návštěvnost +20 %')],
+      rent: [3000, 5500, 8000].map((n) => one({ najem: n }, 'Nájem ' + n.toLocaleString('cs-CZ') + ' Kč')),
+      share: [80, 99, 100].map((s) => one({ podil_investoru: s }, 'Podíl investorů ' + s + ' %')),
+    };
+  }
+
+  const api = { INPUTS, defaults, normalize, derived, rampFactor, annuity, loanSchedule, referenceMonth, simulate, runVariant, shares, irr, sensitivity };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.AkcModel = api;
+})(typeof window !== 'undefined' ? window : globalThis);
