@@ -429,7 +429,8 @@ function homePage(lang) {
     + '<ul class="gpts">' + L.game.points.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>'
     + '<span class="btn btn-p">' + esc(L.game.cta) + ' ' + svg('arrow', 18) + '</span>'
     + '<p class="gnote">' + esc(L.game.note) + '</p></div>'
-    + '<div class="gim"><img src="' + HRA_OBRAZEK + '" alt="' + esc(L.game.alt) + '" loading="lazy"></div>'
+    + '<div class="gim"><img src="' + HRA_OBRAZEK + '" alt="' + esc(L.game.alt) + '" loading="lazy"'
+    + ' onerror="var g=this.parentNode;g.parentNode.style.gridTemplateColumns=\'1fr\';g.style.display=\'none\'"></div>'
     + '</a></div></section>'
     // ── jak začít ──
     + '<section class="alt" id="jak-zacit"><div class="divline"></div><div class="wrap">' + kicker(L.start.kicker) + '<h2 class="rv">' + esc(L.start.h) + '</h2>'

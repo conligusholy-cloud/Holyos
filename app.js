@@ -1163,6 +1163,14 @@ app.use((req, res, next) => {
   if (req.path === '/misto' || req.path === '/misto/') return serveMisto(req, res);
   // Reklamace praní — žádost o vrácení platby / o doklad (jen domény prádlomatů)
   if ((req.path === '/podpora' || req.path === '/podpora/') && PRADLOMATY_HOSTS.has(reqHostname(req))) { res.set('Cache-Control', 'no-cache, no-store, must-revalidate'); return res.sendFile(path.join(COMPOUNDER_DIR, 'podpora.html')); }
+  // Veřejné obrázky hry smí ukázat i cizí web (pozvánka do hry na laundromats.eu
+  // a dalších stránkách). Helmet jinak posílá Cross-Origin-Resource-Policy:
+  // same-origin, se kterou prohlížeč obrázek stáhne, ale v <img> ho nevykreslí —
+  // a na cizí stránce zůstane prázdné místo s popiskem. Týká se jen obrázků hry;
+  // jsou veřejné a nejde k nim žádná cookie, takže se tím nic neodkrývá.
+  if (/^\/game\/[^/]+\.(png|jpe?g|webp|svg|gif|ico)$/i.test(req.path)) {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  }
   // Laundromat Tycoon — hra o budování sítě prádlomatů (zatím jen na doménách prádlomatů).
   if (req.path === '/game' || req.path === '/game/') return serveGamePage(req, res);
   // Jádro překladů si hra tahá ze stejného souboru, jaký používá server —

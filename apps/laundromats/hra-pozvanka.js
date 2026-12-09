@@ -37,6 +37,7 @@ function snippet(zdroj, t) {
     + 'background:linear-gradient(135deg,#0d1a33,#0a1222 60%,#120f2b);border:1px solid rgba(255,255,255,.12);'
     + 'text-decoration:none;color:#e8eefc;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif">'
     + '<img src="' + esc(obrazek) + '" alt="' + esc(x.alt) + '" width="200" height="105" loading="lazy"'
+    + ' onerror="this.style.display=\'none\'"'
     + ' style="width:200px;height:105px;object-fit:cover;border-radius:12px;flex:none;background:#070b14">'
     + '<span style="display:block">'
     + '<b style="display:block;font-size:17px;line-height:1.3;margin-bottom:6px">' + esc(x.nadpis) + '</b>'
