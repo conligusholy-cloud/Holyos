@@ -241,12 +241,14 @@ function pradlomatyPage(products, cfg) {
     .sort((a, b) => ((a._c.order || 0) - (b._c.order || 0)) || (a._i - b._i))
     .map((p) => Object.assign({}, p, { name_cs: p._c.title || p.name_cs, _desc: p._c.desc || '', _price: p._c.show_price === true || (p._c.show_price !== false && globalPrices) }));
   const showPrices = true; // rozhoduje p._price
+  // Instalační výkresy (media/vykresy) — podle názvu stroje: MINI / FLEX / MAX
+  const vykres = (n) => { const m = String(n || '').toUpperCase().match(/\b(MINI|FLEX|MAX)\b/); return m ? '/media/vykresy/vykres-' + m[1].toLowerCase() + '.pdf' : null; };
   const grid = list.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px">` + list.map((p) => `
     <div class="card" style="margin:0;display:flex;flex-direction:column">${p.image_ext ? `<div style="margin:-6px -6px 12px;padding:10px;border-radius:14px;background:radial-gradient(ellipse at 50% 60%,rgba(79,209,255,.16),transparent 70%)"><img src="/img/product/${p.id}?v=${encodeURIComponent(String(p.image_updated_at || ''))}" alt="${esc(p.name_cs)}" loading="lazy" style="width:100%;height:180px;object-fit:contain;display:block"></div>` : ''}
       <b style="font-size:17px">${esc(p.name_cs)}</b>
       ${p._desc ? `<p class="muted" style="margin:6px 0 0;font-size:14px;line-height:1.5">${esc(p._desc)}</p>` : ''}
       ${showPrices && p._price && p.price_czk != null ? `<div style="font-size:24px;font-weight:800;margin-top:6px">${money(p.price_czk)} <span class="small muted" style="font-weight:500">bez DPH</span></div><div class="small muted">${money(Number(p.price_czk) * 1.21)} s DPH 21 %</div>` : `${p._desc ? '' : '<div class="small muted" style="margin-top:6px">Cenu a financování probereme podle vašeho místa.</div>'}`}
-      <div style="margin-top:auto;padding-top:14px"><button type="button" class="btn sm" data-zajem="${esc(p.name_cs)}">Mám zájem →</button></div></div>`).join('') + `</div>`
+      <div style="margin-top:auto;padding-top:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><button type="button" class="btn sm" data-zajem="${esc(p.name_cs)}">Mám zájem →</button>${vykres(p.name_cs) ? `<a class="small" href="${vykres(p.name_cs)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;color:#7dd3fc;text-decoration:none;font-weight:600" title="Instalační výkres (PDF)">📐 Výkres (PDF)</a>` : ''}</div></div>`).join('') + `</div>`
     : `<div class="card muted">Nabídku strojů právě aktualizujeme. Napište nám a pošleme vám ji.</div>`;
   // Služby řešíme až po pořízení prádlomatu → zamčené dlaždice (šedé + 🔒), klik = vysvětlení
   const svc = `<style>.svc-lock{position:relative;margin:0;text-align:left;font:inherit;color:inherit;cursor:pointer;filter:grayscale(1);opacity:.55;transition:opacity .15s}.svc-lock:hover{opacity:.75}.svc-lock .svc-lk{position:absolute;top:12px;right:14px;font-size:15px}</style>
