@@ -24,7 +24,7 @@ const MAX_ROUNDS = 8;
 // Páky, které smí agent navrhnout. Provozní fakta (návštěvnost, ceny, náklady, investice) jsou
 // odhady provozovatele — agent je smí jen otestovat jako „co kdyby“, ne navrhnout jako změnu.
 const NAVRH_KLICE = ['akcie_pocet', 'akcie_cena', 'akcie_jmenovita', 'podil_investoru', 'div_koef', 'div_mesic', 'div_nerozdeleny', 'rezerva',
-  'banka_pct', 'splatnost_mes', 'vklad_zakladatele', 'dalsi_zdroje', 'odpis_mes', 'odpis_dan_mes', 'odpis_zaklad', 'cil_rok', 'cil_vynos', 'kupuji_akcii', 'horizont'];
+  'banka_pct', 'splatnost_mes', 'vklad_zakladatele', 'dalsi_zdroje', 'odpis_mes', 'odpis_dan_mes', 'odpis_zaklad', 'cil_rok', 'cil_vynos', 'kupuji_akcii', 'horizont', 'tempo', 'strategie'];
 
 const r2 = (x) => (x == null || !isFinite(x) ? null : Math.round(x * 100) / 100);
 
@@ -32,12 +32,20 @@ const r2 = (x) => (x == null || !isFinite(x) ? null : Math.round(x * 100) / 100)
 function vyhodnot(inputs) {
   const p = M.normalize(inputs);
   const A = M.runVariant(p, 'A'), B = M.runVariant(p, 'B');
-  const S = M.shares(A, p), L = M.leverage(p), ref = M.referenceMonth(p);
+  const S = M.shares(A, p), L = M.leverage(p), ref = M.referenceMonth(p), NW = M.network(p);
   const N = p.akcie_pocet, price = p.akcie_cena;
   const dps = S.years.map((y) => r2(y.dpsDeclared));
   const avg = (a, b) => { const s = S.years.slice(a - 1, b); return s.length ? s.reduce((t, y) => t + y.dpsDeclared, 0) / s.length : 0; };
   const idle5 = A.years[Math.min(4, A.years.length - 1)];
+  const sit = {
+    kapital_k_proinvestovani: r2(NW.capital), vlastni_na_kiosek_bez_uveru: r2(NW.K.ownE), vlastni_na_kiosek_s_uverem: r2(NW.K.ownB), uver_na_kiosek: r2(NW.K.loanB),
+    zvolena_strategie: NW.chosen.id, automaticky: NW.auto, nejlepsi_strategie: NW.best.id,
+    strategie: NW.strategies.map((x) => ({ id: x.id, nazev: x.label, kiosku_start: x.startKiosks, kiosku_konec: x.endKiosks, max_uvery: r2(x.maxLoan), vynos_rok1_pct: r2(x.yield1), vynos_2_5_pct: r2(x.avgYield25),
+      kumul_na_akcii: r2(x.cumPerShare), nasobek_ceny: r2(price > 0 ? x.cumPerShare / price : null), navrat_rok: x.payback, irr_pct: x.irr != null ? r2(x.irr * 100) : null, min_volna_hotovost: r2(x.minFree),
+      dividenda_na_akcii_po_letech: x.dpsDecl.slice(0, 12).map(r2) })),
+  };
   return {
+    SIT_CELA_EMISE: sit,
     emise: { akcii: N, cena: price, vybrano: r2(N * price), potreba: r2(A.need), mezera_plus_chybi_minus_prebytek: r2(A.gap), min_cena_pro_financovani: r2(S.minPriceFin), jmenovity_kapital: r2(S.nominalCapital), azio: r2(S.agio) },
     dividenda_na_akcii_podle_roku_zisku: dps.slice(0, Math.min(dps.length, 20)),
     vynos_pct: { rok1: r2(S.yieldOf(S.years[0].dpsDeclared)), prumer_2_5: r2(price > 0 ? avg(2, 5) / price * 100 : null), prumer_1_10: r2(price > 0 ? avg(1, 10) / price * 100 : null), rok6_po_odpisech: r2(S.years[5] ? S.yieldOf(S.years[5].dpsDeclared) : null), referencni_rok: r2(ref.yieldPct) },
@@ -68,13 +76,14 @@ const TOOLS = [{
 
 function systemPrompt(inputs) {
   const popis = M.INPUTS.map((i) => `${i.k} = ${inputs[i.k] == null ? '(nezadáno)' : inputs[i.k]} ${i.u} — ${i.l}${NAVRH_KLICE.includes(i.k) ? '' : ' [fakt/odhad provozovatele: jen „co kdyby“]'}`).join('\n');
-  return `Jsi špičkový stratég kapitálových trhů a dividendové politiky pro malé české akciové společnosti. Pomáháš Tomášovi Holému (Best Series) nastavit emisi akcií a dividendovou politiku projektu samoobslužných prádelen Prádlomat tak, aby akcie byla pro akcionáře co nejatraktivnější a zároveň projekt rostl dynamicky (reinvestice, páka bankovním úvěrem na další kiosky).
+  return `Jsi špičkový stratég kapitálových trhů a dividendové politiky pro malé české akciové společnosti. Pomáháš Tomášovi Holému (Best Series) nastavit emisi akcií, strategii financování a dividendovou politiku projektu samoobslužných prádelen Prádlomat. Celý vybraný kapitál se PROINVESTUJE do sítě kiosků (SIT_CELA_EMISE): rozhoduješ, zda stavět jen z peněz akcionářů, nebo s bankou (úvěr znásobí počet kiosků, ale splátky berou hotovost a zvyšují riziko), jaké tempo výstavby a zda reinvestovat volnou hotovost do dalších kiosků. Cílem je, aby akcie byla pro akcionáře co nejatraktivnější a zároveň projekt rostl dynamicky (reinvestice, páka bankovním úvěrem na další kiosky).
 
 JAK PRACUJEŠ
 - Každé tvrzení o číslech ověř nástrojem „vyhodnot“. Nejdřív vyhodnoť aktuální stav ({}), pak porovnej 3–6 smysluplných variant a vyber nejlepší. Nikdy čísla neodhaduj z hlavy.
 - Hodnoť z pohledu akcionáře: stabilní a předvídatelný výnos od 1.–2. roku, rychlý návrat, IRR, kumulované dividendy za horizont, žádná nevyužitá hotovost ani přebytek kapitálu. Zároveň z pohledu firmy: dost hotovosti na fond obnovy, rezervu a vlastní podíl dalšího kiosku.
 - Klíčový mechanismus modelu: dividendu omezuje účetní zisk (po odpisech) i volná hotovost. V letech odpisování proto ve firmě zůstává hotovost z odpisů — nejlepší využití je obvykle vlastní podíl dalšího kiosku na úvěr (páka). Ukaž, kdy je páka proveditelná a co přinese.
-- Emise: vybraný kapitál má odpovídat potřebě (přebytek ředí výnos, schodek = nefinancovatelné). Cena akcie má dávat srozumitelný výnos (např. 8–12 %); zvaž dostupnost pro drobné investory (nižší cena, víc akcií — procentní výnos se tím nemění).
+- Hlavní rozhodnutí je strategie sítě (strategie 1 jen akcionáři, 2 banka, 3 akcionáři + reinvestice, 4 banka + reinvestice; 0 = automaticky nejlepší) a tempo výstavby. Porovnej výnos v prvních letech, kumulaci, IRR, výši úvěrů a minimální volnou hotovost. Upozorni na reálnost: kapacitu výroby a míst (tempo, max_kiosku) a ochotu banky půjčit (max_uver) — ty jsou fakta, která musí potvrdit Tomáš.
+- Emise: velikost emise určuje velikost sítě; část kapitálu, která nestačí na další kiosek, zůstane neproinvestovaná. Cena akcie má dávat srozumitelný výnos (např. 8–12 %); zvaž dostupnost pro drobné investory (nižší cena, víc akcií — procentní výnos se tím nemění).
 - Odpisy (odpis_mes, odpis_dan_mes) mění rozdělitelný zisk; navrhuj je jen s upozorněním, že skutečné zařazení majetku musí potvrdit účetní.
 - Provozní fakta (návštěvnost, ceny, náklady, investice) neměň — smíš je jen otestovat jako citlivost a riziko.
 

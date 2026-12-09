@@ -60,6 +60,11 @@
     { g: 'fin', k: 'banka_omezeni', l: 'Banka zakazuje dividendy, dokud trvá úvěr (1 = ano)', u: '0/1', d: 0, t: 'p', n: 'Žádná smluvní podmínka není známa' },
     { g: 'fin', k: 'vklad_zakladatele', l: 'Varianta A: vklad zakladatele', u: 'Kč', d: 0, t: 'p' },
     { g: 'fin', k: 'dalsi_zdroje', l: 'Varianta A: další zdroje a.s.', u: 'Kč', d: 0, t: 'p' },
+    // Síť — vybraný kapitál se proinvestuje do kiosků
+    { g: 'sit', k: 'tempo', l: 'Tempo výstavby (nových kiosků za měsíc)', u: 'ks/měs.', d: 4, t: 'p', n: 'Kapacita výroby, míst a montáže' },
+    { g: 'sit', k: 'max_uver', l: 'Limit bankovních úvěrů celkem (prázdné = bez limitu)', u: 'Kč', d: null, t: 'p', n: 'Nad limit se staví jen z vlastních peněz' },
+    { g: 'sit', k: 'max_kiosku', l: 'Maximální počet kiosků (trh, místa; prázdné = bez limitu)', u: 'ks', d: null, t: 'p' },
+    { g: 'sit', k: 'strategie', l: 'Zvolená strategie (0 = automaticky nejlepší, 1–4 podle tabulky)', u: '0–4', d: 0, t: 'p' },
     // Odpisy a daň
     { g: 'dan', k: 'odpis_zaklad', l: 'Odpisovaný základ (prázdné = celá investice)', u: 'Kč', d: null, t: 'p' },
     { g: 'dan', k: 'odpis_mes', l: 'Účetní odpisy — doba', u: 'měs.', d: 60, t: 'z' },
@@ -205,7 +210,7 @@
     const cash0 = cash;
     const reserve = p.rezerva;
     let fundTotal = 0, retainedStart = p.pocatecni_nerozdeleny - p.minule_ztraty;
-    let cumNet = 0, declaredTotal = 0, unpaidDiv = 0, taxPayable = 0, taxPayAt = null;
+    let cumNet = 0, declaredTotal = 0, unpaidDiv = 0, taxPayable = 0, taxPayAt = null, taxPaidCum = 0;
     let minCash = cash, minCashMonth = 0, gapEvents = [];
     const months = [], years = [];
     let yAcc = null;
@@ -271,7 +276,7 @@
       }
       if (vatDue[t]) { cash -= vatDue[t]; delete vatDue[t]; }
       // Úhrada daně za minulý rok
-      if (taxPayAt === t) { cash -= taxPayable; taxPayable = 0; taxPayAt = null; }
+      if (taxPayAt === t) { cash -= taxPayable; taxPaidCum += taxPayable; taxPayable = 0; taxPayAt = null; }
 
       // Daň: měsíční odhad, roční dorovnání v 12. měsíci roku
       const taxBaseM = op - depTax - interest;
@@ -303,7 +308,7 @@
       Object.keys(it).forEach((k) => { yAcc.items[k] += it[k]; });
       replHere.forEach((r) => yAcc.repl.push(r));
 
-      const row = { t, y, ramp, gross, net, items: it, opex, op, dep, depTax, interest, principal, loanBal: lr ? lr.end : (t <= loan.rows.length ? 0 : 0), taxExp, netProfit, fundIn, fundTotal, replCost, replHere, vatNet, cash, free, paid };
+      const row = { t, y, ramp, gross, net, items: it, opex, op, dep, depTax, interest, principal, loanBal: lr ? lr.end : (t <= loan.rows.length ? 0 : 0), taxExp, netProfit, fundIn, fundTotal, replCost, replHere, vatNet, cash, free, paid, cashNoTax: cash + taxPaidCum };
       if (!lr) row.loanBal = 0;
       months.push(row);
 
@@ -473,7 +478,147 @@
     return { scenarios: out, base, best, B0, ownFunds: -B0.cash0, loanP: B0.loanP };
   }
 
-  const api = { INPUTS, defaults, normalize, derived, rampFactor, annuity, loanSchedule, referenceMonth, simulate, runVariant, shares, irr, sensitivity, leverage };
+  // ─── Síť: celá emise se proinvestuje do kiosků ──────────────────────────────
+  // Firma = součet stejných kiosků spuštěných v různých měsících (superpozice měsíčních proudů
+  // jednoho kiosku). Daň a dividendy se počítají za celou firmu z jejích souhrnných čísel,
+  // takže ztráty nových kiosků se ve stejném roce započtou proti ziskům starších.
+  // Strategie: 1 jen akcionáři · 2 banka (banka_pct) · 3 akcionáři + reinvestice volné hotovosti · 4 banka + reinvestice.
+  const STRATS = [
+    { id: 1, label: 'Jen peníze akcionářů', bank: false, reinvest: false },
+    { id: 2, label: 'S bankou (' + 'X' + ' % úvěr)', bank: true, reinvest: false },
+    { id: 3, label: 'Jen akcionáři + reinvestice', bank: false, reinvest: true },
+    { id: 4, label: 'S bankou + reinvestice', bank: true, reinvest: true },
+  ];
+  function kioskStreams(p) {
+    const p0 = Object.assign({}, p, { naklady_emise: 0, nezahrnute: 0, start_hotovost: 0, rezerva: 0 });
+    const E = simulate(p0, { variant: 'A', sources: 0, dividends: false });
+    const Bk = simulate(p0, { variant: 'B', sources: 0, dividends: false });
+    const own = (S) => Math.max(0, -S.minCash);
+    return { E, Bk, ownE: own(E), ownB: own(Bk), loanB: Bk.loanP };
+  }
+  // Jeden běh sítě. plan = { e: počet kiosků bez úvěru, b: počet s úvěrem } (startovní emise),
+  // reinvest = při ročním přiznání dividend z volné hotovosti stavět další kiosky.
+  function networkRun(p, K, capital, plan, opts) {
+    opts = opts || {};
+    const T = p.horizont * 12, pace = Math.max(1, Math.round(p.tempo || 1)), reserve = p.rezerva;
+    const dm = Math.max(1, Math.min(12, Math.round(p.dan_mesic)));
+    const startsE = new Array(T + 1).fill(0), startsB = new Array(T + 1).fill(0);
+    let queue = [];                      // naplánované kiosky čekající na kapacitu: 'e' | 'b'
+    for (let i = 0; i < plan.b; i++) queue.push('b');
+    for (let i = 0; i < plan.e; i++) queue.push('e');
+    const maxK = p.max_kiosku != null ? p.max_kiosku : Infinity;
+    const cap = p.max_uver != null ? p.max_uver : Infinity;
+    let built = 0, committed = 0, loanNew = 0;
+    queue.forEach((q) => { committed += q === 'b' ? K.ownB : K.ownE; if (q === 'b') loanNew += K.loanB; });
+    const schedule = (t) => { let n = 0; while (queue.length && n < pace && built < maxK) { const q = queue.shift(); if (q === 'b') { startsB[t]++; loanNew -= K.loanB; } else startsE[t]++; committed -= q === 'b' ? K.ownB : K.ownE; built++; n++; } };
+    let taxPayable = 0, taxDue = {}, taxPaid = 0, paid = 0, unpaid = 0, declaredTotal = 0, cumNet = 0, yBase = 0, yAcc = 0, yNet = 0;
+    const retainedStart = p.pocatecni_nerozdeleny - p.minule_ztraty;
+    let minFree = Infinity, minFreeT = 0, maxLoan = 0;
+    const years = []; let ya = null;
+    const agg = (t) => { // souhrn proudů všech spuštěných kiosků v měsíci t
+      const o = { cash: 0, fund: 0, op: 0, dep: 0, depTax: 0, interest: 0, principal: 0, loan: 0, gross: 0, active: 0, repl: 0 };
+      for (let s = 0; s <= t; s++) {
+        [[startsE[s], K.E], [startsB[s], K.Bk]].forEach(([c, S]) => {
+          if (!c) return; const k = t - s;
+          o.active += c;
+          if (k === 0) { o.cash += c * S.cash0; if (S.loanP) o.loan += c * S.loanP; return; }
+          const m = S.months[k - 1]; if (!m) return;
+          o.cash += c * m.cashNoTax; o.fund += c * m.fundTotal; o.op += c * m.op; o.dep += c * m.dep; o.depTax += c * m.depTax; o.interest += c * m.interest; o.principal += c * m.principal; o.loan += c * m.loanBal; o.gross += c * m.gross; o.repl += c * m.replCost;
+        });
+      }
+      return o;
+    };
+    schedule(0);
+    for (let t = 1; t <= T; t++) {
+      schedule(t);
+      const y = Math.ceil(t / 12);
+      if ((t - 1) % 12 === 0) ya = { y, gross: 0, op: 0, dep: 0, interest: 0, principal: 0, tax: 0, netProfit: 0, repl: 0, newKiosks: 0 };
+      const a = agg(t);
+      maxLoan = Math.max(maxLoan, a.loan);
+      const base = a.op - a.depTax - a.interest, acc = a.op - a.dep - a.interest;
+      yBase += base; yAcc += acc;
+      ya.gross += a.gross; ya.op += a.op; ya.dep += a.dep; ya.interest += a.interest; ya.principal += a.principal; ya.repl += a.repl;
+      if (taxDue[t]) { taxPaid += taxDue[t]; taxPayable = Math.max(0, taxPayable - taxDue[t]); }
+      let cash = capital + a.cash - taxPaid - paid;
+      if (opts.dividends !== false && unpaid > 0 && t > 12 && (t - 12 - p.div_mesic) % 12 === 0) {
+        const pay = Math.min(unpaid, Math.max(0, cash - a.fund - reserve - taxPayable - committed));
+        paid += pay; unpaid -= pay; cash -= pay;
+        ya.paid = (ya.paid || 0) + pay;
+      }
+      const free = cash - a.fund - reserve - taxPayable - unpaid - committed;
+      if (free < minFree) { minFree = free; minFreeT = t; }
+      if (t % 12 === 0) {
+        const tax = Math.max(0, yBase) * p.dan_pct / 100;
+        const net = yAcc - tax;
+        taxPayable += tax; taxDue[t + dm] = (taxDue[t + dm] || 0) + tax;
+        cumNet += net; ya.tax = tax; ya.netProfit = net;
+        let declared = 0;
+        if (opts.dividends !== false) {
+          const retained = retainedStart + cumNet - declaredTotal;
+          const profitSpace = Math.max(0, p.div_nerozdeleny === 1 ? retained : Math.min(net, retained));
+          const cashSpace = cash - a.fund - reserve - taxPayable - unpaid - committed;
+          const block = p.banka_omezeni === 1 && a.loan > 1e-6;
+          // Reinvestice: z volné hotovosti nad rámec dividendy postavit další kiosky
+          declared = block ? 0 : p.div_koef / 100 * Math.max(0, Math.min(profitSpace, cashSpace));
+          declaredTotal += declared; unpaid += declared;
+          if (opts.reinvest) {
+            let avail = cashSpace - declared;
+            const bankOk = opts.bank && (a.loan + loanNew + K.loanB <= cap);
+            const unit = bankOk ? K.ownB : K.ownE;
+            // jen tolik, kolik se stihne postavit do roka (jinak by peníze čekaly a brzdily dividendy)
+            while (avail >= unit && built + queue.length < maxK && queue.length < pace * 12) {
+              const useBank = opts.bank && (a.loan + loanNew + K.loanB <= cap);
+              const u = useBank ? K.ownB : K.ownE;
+              if (avail < u) break;
+              queue.push(useBank ? 'b' : 'e'); committed += u; if (useBank) loanNew += K.loanB; avail -= u; ya.newKiosks++;
+            }
+          }
+        }
+        years.push(Object.assign(ya, { declared, active: a.active, loanBal: a.loan, fund: a.fund, cash, free: cash - a.fund - reserve - taxPayable - unpaid - committed, paid: ya.paid || 0 }));
+        yBase = 0; yAcc = 0;
+      }
+    }
+    return { years, minFree, minFreeT, maxLoan, built, plan };
+  }
+  // Startovní plán: kolik kiosků (a s jakým financováním) emise unese, aby hotovost nikdy neklesla pod rezervu
+  function planFor(p, K, capital, bank) {
+    const cap = p.max_uver != null ? p.max_uver : Infinity, maxK = p.max_kiosku != null ? p.max_kiosku : Infinity;
+    let b = 0, e = 0;
+    if (bank) { b = Math.floor(capital / Math.max(1, K.ownB)); if (K.loanB > 0) b = Math.min(b, Math.floor(cap / K.loanB)); }
+    b = Math.min(b, maxK);
+    e = Math.min(Math.floor(Math.max(0, capital - b * K.ownB) / Math.max(1, K.ownE)), Math.max(0, maxK - b));
+    // ověření a případné snížení (rozjezd a překryv výstavby)
+    const ok = (n) => { const bb = Math.min(b, n), ee = n - bb; return networkRun(p, K, capital, { b: bb, e: ee }, { dividends: false }).minFree >= -0.5; };
+    let n = b + e;
+    if (n > 0 && !ok(n)) { let lo = 0, hi = n; while (hi - lo > 1) { const mid = Math.floor((lo + hi) / 2); if (ok(mid)) lo = mid; else hi = mid; } n = lo; } // binárně: kolik kiosků emise skutečně unese
+    const bb = Math.min(b, n);
+    return { b: bb, e: n - bb };
+  }
+  function network(raw) {
+    const p = normalize(raw), K = kioskStreams(p);
+    const capital = p.akcie_pocet * p.akcie_cena + p.vklad_zakladatele + p.dalsi_zdroje - p.naklady_emise - p.nezahrnute - p.start_hotovost;
+    const N = p.akcie_pocet, share = p.podil_investoru / 100, price = p.akcie_cena;
+    const k = Math.max(1, p.kupuji_akcii), inv = k * price;
+    const res = STRATS.map((st) => {
+      const plan = planFor(p, K, capital, st.bank);
+      const r = networkRun(p, K, capital, plan, { bank: st.bank, reinvest: st.reinvest });
+      const dpsDecl = r.years.map((y) => (N > 0 ? y.declared * share / N : 0));
+      const dpsPaid = r.years.map((y) => (N > 0 ? y.paid * share / N : 0));
+      let cum = 0, payback = null; const flows = [-inv];
+      dpsPaid.forEach((d, i) => { cum += d * k; flows.push(d * k); if (payback === null && cum >= inv - 1e-6) payback = i + 1; });
+      const ir = irr(flows);
+      const avg25 = dpsDecl.slice(1, 5).reduce((s2, d) => s2 + d, 0) / Math.max(1, Math.min(4, dpsDecl.length - 1));
+      return { id: st.id, label: st.bank ? 'S bankou (' + p.banka_pct + ' % úvěr)' + (st.reinvest ? ' + reinvestice' : '') : st.label, bank: st.bank, reinvest: st.reinvest,
+        plan, startKiosks: plan.b + plan.e, endKiosks: r.years.length ? r.years[r.years.length - 1].active : 0, years: r.years, dpsDecl, dpsPaid,
+        cumPerShare: dpsPaid.reduce((s2, d) => s2 + d, 0), payback, irr: ir.ok ? ir.r : null, irrWhy: ir.ok ? null : ir.why, avgYield25: price > 0 ? avg25 / price * 100 : null,
+        yield1: price > 0 ? dpsDecl[0] / price * 100 : null, maxLoan: r.maxLoan, minFree: r.minFree, unused: Math.max(0, capital - plan.b * K.ownB - plan.e * K.ownE) };
+    });
+    const best = res.slice().sort((a, b) => (b.cumPerShare - a.cumPerShare))[0];
+    const chosen = p.strategie >= 1 && p.strategie <= 4 ? res[p.strategie - 1] : best;
+    return { capital, K: { ownE: K.ownE, ownB: K.ownB, loanB: K.loanB }, strategies: res, best, chosen, auto: !(p.strategie >= 1 && p.strategie <= 4) };
+  }
+
+  const api = { INPUTS, defaults, normalize, derived, rampFactor, annuity, loanSchedule, referenceMonth, simulate, runVariant, shares, irr, sensitivity, leverage, network, networkRun, kioskStreams };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AkcModel = api;
 })(typeof window !== 'undefined' ? window : globalThis);

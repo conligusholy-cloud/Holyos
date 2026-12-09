@@ -155,7 +155,7 @@
     <div class="ai-in"><textarea id="ai-q" placeholder="Zeptejte se stratéga… (Enter odešle, Shift+Enter nový řádek)"></textarea><button class="btn on" id="ai-send" style="align-self:stretch">Odeslat</button></div>
   </div>
 
-  <script src="modules/akciovka/model.js?v=3"></script>
+  <script src="modules/akciovka/model.js?v=4"></script>
   <script>
   (function () {
     var M = window.AkcModel, KEY = 'holyos.akciovka.v1';
@@ -180,7 +180,7 @@
     });
 
     // ─── Vstupy ───
-    var GROUPS = [['inv', 'Jednorázová investice a start (bez DPH)'], ['trz', 'Tržby a návštěvnost (ceny S DPH)'], ['nak', 'Provozní náklady'], ['str', 'Stroje, životnost a obnova'], ['fin', 'Financování'], ['dan', 'Odpisy a daň'], ['dph', 'Časování DPH'], ['zm', 'Změny v čase a horizont'], ['div', 'Dividendová politika'], ['akc', 'Akcie a investor']];
+    var GROUPS = [['inv', 'Jednorázová investice a start (bez DPH)'], ['trz', 'Tržby a návštěvnost (ceny S DPH)'], ['nak', 'Provozní náklady'], ['str', 'Stroje, životnost a obnova'], ['fin', 'Financování'], ['sit', 'Síť — kam se proinvestuje emise'], ['dan', 'Odpisy a daň'], ['dph', 'Časování DPH'], ['zm', 'Změny v čase a horizont'], ['div', 'Dividendová politika'], ['akc', 'Akcie a investor']];
     var TAGL = { z: 'zadáno', p: 'předpoklad', o: 'odvozeno' };
     function renderInputs() {
       var d = M.defaults();
@@ -212,15 +212,15 @@
     function compute() {
       var p = M.normalize(STATE);
       var A = M.runVariant(p, 'A'), B = M.runVariant(p, 'B');
-      R = { p: p, A: A, B: B, SA: M.shares(A, p), SB: M.shares(B, p), ref: M.referenceMonth(p), sens: M.sensitivity(p, Math.round(p.cil_rok)), lev: M.leverage(p) };
+      R = { p: p, A: A, B: B, SA: M.shares(A, p), SB: M.shares(B, p), ref: M.referenceMonth(p), sens: M.sensitivity(p, Math.round(p.cil_rok)), lev: M.leverage(p), net: M.network(p) };
       renderWarn(); renderInvestor(); renderOverview(); renderShares(); renderTables(); renderCharts(); renderSens(); renderCheck();
     }
 
     function renderWarn() {
       var p = R.p, A = R.A, h = [];
-      if (A.gap > 0.5) h.push('<span class="chip err">Varianta A: chybí ' + kc(A.gap) + ' — emise ' + kc(A.sources) + ' nepokryje potřebu ' + kc(A.need) + '. Bez dalšího zdroje nefinancovatelné.</span>');
-      else if (-A.gap > Math.max(50000, A.need * 0.1)) h.push('<span class="chip wrn">Emise vybere o ' + kc(-A.gap) + ' víc, než kiosek potřebuje — přebytek leží nevyužitý a snižuje výnos na akcii. Upravte cenu nebo počet akcií (potřeba ' + kc(A.need) + ').</span>');
-      else h.push('<span class="chip ok">Varianta A: financování pokryto (přebytek ' + kc(-A.gap) + ')</span>');
+      if (A.gap > 0.5 && R.net.chosen.startKiosks === 0) h.push('<span class="chip err">Emise ' + kc(A.sources) + ' nepokryje ani jeden kiosek (potřeba ' + kc(A.need) + ', chybí ' + kc(A.gap) + ').</span>');
+      var NWc = R.net.chosen;
+      h.push('<span class="chip ok">Emise ' + kc(R.net.capital) + ' → ' + fm(NWc.startKiosks) + ' kiosků (' + esc(NWc.label) + ')' + (NWc.reinvest ? ', za ' + R.p.horizont + ' let ' + fm(NWc.endKiosks) : '') + '</span>');
       if (!A.vatIncluded) h.push('<span class="chip wrn">Bez financování DPH — potřeba kapitálu je neúplná (zapnout ve Vstupy → Časování DPH)</span>');
       if (!(p.rezerva > 0)) h.push('<span class="chip wrn">Referenční výpočet s nulovou provozní rezervou</span>');
       if (!(p.start_hotovost > 0) && !(p.naklady_emise > 0) && !(p.nezahrnute > 0)) h.push('<span class="chip wrn">Náklady emise, nezahrnuté náklady a počáteční hotovost zatím nestanoveny (0 ≠ potvrzená nula)</span>');
@@ -239,42 +239,48 @@
       return g;
     }
     function renderInvestor() {
-      var p = R.p, S = R.SA, L = R.lev, base = L.base, best = L.best, A = R.A, H = p.horizont, k = Math.max(1, p.kupuji_akcii), inv = k * p.akcie_cena;
-      var avg25 = S.years.slice(1, 5).reduce(function (s, r) { return s + r.dpsDeclared; }, 0) / Math.max(1, Math.min(4, S.years.length - 1));
-      var cumBase = base.cumPerShare * k, cumBest = best ? best.cumPerShare * k : null;
-      var h = '<div class="hero">' +
+      var p = R.p, NW = R.net, C = NW.chosen, H = p.horizont, k = Math.max(1, p.kupuji_akcii), inv = k * p.akcie_cena;
+      var cumC = C.cumPerShare * k;
+      var h = '<div class="card" style="margin-bottom:12px;border-color:#22c55e55"><div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center"><div><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.4px">Emise</div><div class="big">' + kc(p.akcie_pocet * p.akcie_cena) + '</div><div class="muted" style="font-size:12.5px">' + fm(p.akcie_pocet) + ' akcií × ' + kc(p.akcie_cena) + '</div></div>' +
+        '<div style="font-size:26px;color:var(--text2)">→</div><div><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.4px">Proinvestuje se do</div><div class="big" style="color:#4ade80">' + fm(C.startKiosks) + ' kiosků</div><div class="muted" style="font-size:12.5px">' + (C.bank ? fm(C.plan.b) + ' s úvěrem ' + fm(p.banka_pct) + ' %' + (C.plan.e ? ' + ' + fm(C.plan.e) + ' bez úvěru' : '') : 'bez úvěru') + ' · tempo ' + fm(p.tempo) + '/měs.</div></div>' +
+        (C.reinvest ? '<div style="font-size:26px;color:var(--text2)">→</div><div><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.4px">Za ' + H + ' let s reinvesticí</div><div class="big" style="color:#4ade80">' + fm(C.endKiosks) + ' kiosků</div><div class="muted" style="font-size:12.5px">další stavěné z volné hotovosti</div></div>' : '') +
+        '<div style="margin-left:auto;text-align:right"><div class="muted" style="font-size:12px">Strategie' + (NW.auto ? ' (automaticky nejlepší)' : '') + '</div><b>' + esc(C.label) + '</b>' + (C.maxLoan > 0 ? '<div class="muted" style="font-size:12px">max. úvěry ' + kc(C.maxLoan) + '</div>' : '') + (C.unused > 1000 ? '<div class="muted" style="font-size:12px">neproinvestováno ' + kc(C.unused) + '</div>' : '') + '</div></div></div>';
+      if (C.startKiosks === 0) h += '<div class="reco" style="border-color:#ef444466;background:#ef444414;margin-bottom:12px">Emise nestačí ani na jeden kiosek. Jeden kiosek bez úvěru potřebuje ' + kc(NW.K.ownE) + ' (investice + rozjezd), s úvěrem ' + fm(p.banka_pct) + ' % vlastních ' + kc(NW.K.ownB) + '.</div>';
+      h += '<div class="hero">' +
         '<div class="card"><div class="l">Vložíte</div><div class="v">' + kc(inv) + '</div><div class="s">' + fm(k) + ' akcií × ' + kc(p.akcie_cena) + '</div></div>' +
-        '<div class="card"><div class="l">Průměrný roční výnos (roky 2–5)</div><div class="v g">' + pc(avg25 / p.akcie_cena * 100, 1) + '</div><div class="s">' + kc(avg25 * k) + ' ročně na vašich ' + fm(k) + ' akcií</div></div>' +
-        '<div class="card"><div class="l">Za ' + H + ' let dostanete (jeden kiosek)</div><div class="v">' + kc(cumBase) + '</div><div class="s">' + fm(cumBase / inv, 1) + '× vložené částky · návrat v roce ' + (base.payback || '—') + '</div></div>' +
-        (best ? '<div class="card" style="border-color:#22c55e88"><div class="l">S druhým kioskem na úvěr po ' + best.startYear + '. roce</div><div class="v g">' + kc(cumBest) + '</div><div class="s">' + fm(cumBest / inv, 1) + '× vložené částky · návrat v roce ' + (best.payback || '—') + ' · IRR ' + pc(best.irr * 100, 1) + '</div></div>' : '') +
-        '</div>';
-      // Koláč: kam jde 100 Kč od zákazníka (stabilizovaný rok)
-      var Y = Math.max(2, Math.min(H, Math.round(p.cil_rok))), yy = A.years[Y - 1], g = yy.gross || 1, divInv = yy.declared * S.share, divFound = yy.declared - divInv;
-      var parts = [['DPH (odvádí se státu)', yy.gross - yy.net, '#475569'], ['Servis Best Series (obsluha, chemie, práce)', yy.items.servis, '#6366f1'], ['Voda, stočné, elektřina', yy.items.energie, '#38bdf8'], ['Nájem místa', yy.items.najem, '#f59e0b'], ['Platby kartou', yy.items.plat, '#a855f7'], ['Díly, internet, ostraha', yy.items.dily + yy.items.internet + yy.items.ostraha, '#64748b'], ['Daň z příjmů', yy.tax, '#ef4444'], ['Úroky a splátky', yy.interest + yy.principal, '#f97316'], ['Fond obnovy strojů', yy.fundIn, '#14b8a6'], ['Dividendy investorům', divInv, '#22c55e']];
-      if (divFound > 0.5) parts.push(['Dividendy zakladateli', divFound, '#84cc16']);
-      var used = parts.reduce(function (s, x) { return s + x[1]; }, 0); parts.push(['Zůstává ve firmě (rezerva, další růst)', Math.max(0, g - used), '#1e3a5f']);
-      h += '<div class="grid-wide"><div class="card"><h2>Kam jde každých 100 Kč, které zaplatí zákazník</h2><p class="note" style="margin:-6px 0 10px">Rok ' + Y + ' provozu (po náběhu), jeden kiosek, tržby ' + kc(yy.gross) + ' s DPH.</p><div class="donut-wrap"><svg viewBox="0 0 230 230">' + donut(parts) +
-        '<text x="115" y="108" text-anchor="middle" fill="#4ade80" font-size="26" font-weight="800">' + fm(divInv / g * 100, 1) + ' Kč</text><text x="115" y="130" text-anchor="middle" fill="#8b93a7" font-size="11">ze 100 Kč investorům</text></svg>' +
+        '<div class="card"><div class="l">Průměrný roční výnos (roky 2–5)</div><div class="v g">' + pc(C.avgYield25, 1) + '</div><div class="s">1. rok ' + pc(C.yield1, 1) + ' (výstavba a náběh)</div></div>' +
+        '<div class="card"><div class="l">Za ' + H + ' let dostanete</div><div class="v g">' + kc(cumC) + '</div><div class="s">' + fm(cumC / inv, 1) + '× vložené částky</div></div>' +
+        '<div class="card"><div class="l">Návrat investice / IRR</div><div class="v">' + (C.payback ? 'rok ' + C.payback : '—') + '</div><div class="s">' + (C.irr != null ? 'IRR ' + pc(C.irr * 100, 1) + ' jen z dividend' : esc(C.irrWhy || '')) + '</div></div></div>';
+      // Srovnání strategií
+      h += '<div class="card"><h2>Banka, nebo jen peníze akcionářů? Srovnání strategií pro celou emisi</h2><p class="note" style="margin:-6px 0 10px">Jeden kiosek bez úvěru potřebuje ' + kc(NW.K.ownE) + ', s úvěrem ' + fm(p.banka_pct) + ' % jen ' + kc(NW.K.ownB) + ' vlastních peněz (úvěr ' + kc(NW.K.loanB) + ' / kiosek, ' + fm(p.urok, 1) + ' %, ' + fm(p.splatnost_mes) + ' měs.). Reinvestice = z hotovosti, kterou nejde vyplatit (odpisy), se staví další kiosky. Klikněte na řádek pro výběr strategie.</p>' +
+        '<div class="tx"><table class="t"><thead><tr><th>Strategie</th><th>Kiosků na startu</th><th>Kiosků za ' + H + ' let</th><th>Max. úvěry</th><th>Výnos 1. rok</th><th>Výnos roky 2–5</th><th>Dividendy na akcii za ' + H + ' let</th><th>Násobek ceny</th><th>Návrat</th><th>IRR</th></tr></thead><tbody>' +
+        NW.strategies.map(function (r) { var on = r.id === C.id; return '<tr data-strat="' + r.id + '" style="cursor:pointer"' + (on ? ' class="hl"' : '') + '><td>' + (on ? '● ' : '') + esc(r.label) + (r.id === NW.best.id ? ' <span class="tag o">nejvíc pro akcionáře</span>' : '') + '</td><td>' + fm(r.startKiosks) + '</td><td>' + fm(r.endKiosks) + '</td><td>' + (r.maxLoan ? kc(r.maxLoan) : '—') + '</td><td>' + pc(r.yield1, 1) + '</td><td>' + pc(r.avgYield25, 1) + '</td><td>' + kc(r.cumPerShare, 0) + '</td><td>' + fm(r.cumPerShare / p.akcie_cena, 1) + '×</td><td>' + (r.payback ? 'rok ' + r.payback : 'nevrátí se') + '</td><td>' + (r.irr != null ? pc(r.irr * 100, 1) : '—') + '</td></tr>'; }).join('') +
+        '</tbody></table></div><p class="note">' + (NW.auto ? 'Vybrána automaticky strategie s nejvyššími dividendami za horizont. ' : '<a href="#" data-strat="0">Vrátit automatický výběr</a>. ') + 'Banka znásobí počet kiosků, ale splátky v prvních 5 letech berou hotovost — výnos v prvních letech bývá nižší a riziko vyšší. Limit úvěrů a tempo výstavby nastavíte ve Vstupy → Síť. Model je superpozice stejných kiosků; daň a dividendy se počítají za celou firmu.</p></div>';
+      // Grafy
+      var lb = C.years.map(function (y) { return String(y.y); });
+      var colors = ['#38bdf8', '#f59e0b', '#a855f7', '#22c55e'];
+      h += '<div class="grid2" style="margin-top:14px">' +
+        chart('Dividenda na akcii podle roku výplaty — ' + esc(C.label), lb, [{ n: 'Vyplaceno na akcii', c: '#22c55e', type: 'bar', data: C.dpsPaid }]) +
+        chart('Kumulovaně na akcii — všechny strategie vs. cena akcie', lb, NW.strategies.map(function (r, i) { var c = 0; return { n: r.label, c: colors[i], data: r.dpsPaid.map(function (d) { c += d; return c; }) }; }), { hline: p.akcie_cena, hlabel: 'Cena akcie' }) +
+        chart('Počet kiosků v provozu', lb, NW.strategies.map(function (r, i) { return { n: r.label, c: colors[i], data: r.years.map(function (y) { return y.active; }) }; })) +
+        chart('Úvěry a volná hotovost — ' + esc(C.label), lb, [{ n: 'Zůstatek úvěrů', c: '#f97316', data: C.years.map(function (y) { return y.loanBal; }) }, { n: 'Volná hotovost', c: '#38bdf8', data: C.years.map(function (y) { return y.free; }) }]) + '</div>';
+      // Koláč na jeden kiosek (financování podle zvolené strategie)
+      var sim = C.bank ? R.B : R.A, Y = Math.max(2, Math.min(H, Math.round(p.cil_rok))), yy = sim.years[Y - 1], g = yy.gross || 1, divAll = yy.declared;
+      var parts = [['DPH (odvádí se státu)', yy.gross - yy.net, '#475569'], ['Servis Best Series (obsluha, chemie, práce)', yy.items.servis, '#6366f1'], ['Voda, stočné, elektřina', yy.items.energie, '#38bdf8'], ['Nájem místa', yy.items.najem, '#f59e0b'], ['Platby kartou', yy.items.plat, '#a855f7'], ['Díly, internet, ostraha', yy.items.dily + yy.items.internet + yy.items.ostraha, '#64748b'], ['Daň z příjmů', yy.tax, '#ef4444'], ['Úroky a splátky bance', yy.interest + yy.principal, '#f97316'], ['Fond obnovy strojů', yy.fundIn, '#14b8a6'], ['Dividendy', divAll, '#22c55e']];
+      var used = parts.reduce(function (s2, x) { return s2 + x[1]; }, 0); parts.push([C.reinvest ? 'Reinvestice do dalších kiosků / rezerva' : 'Zůstává ve firmě (rezerva)', Math.max(0, g - used), '#1e3a5f']);
+      h += '<div class="grid-wide" style="margin-top:14px"><div class="card"><h2>Kam jde každých 100 Kč, které zaplatí zákazník</h2><p class="note" style="margin:-6px 0 10px">Jeden kiosek, rok ' + Y + ' provozu, financování ' + (C.bank ? 's úvěrem ' + fm(p.banka_pct) + ' %' : 'bez úvěru') + '; tržby ' + kc(yy.gross) + ' s DPH.</p><div class="donut-wrap"><svg viewBox="0 0 230 230">' + donut(parts) +
+        '<text x="115" y="108" text-anchor="middle" fill="#4ade80" font-size="26" font-weight="800">' + fm(divAll / g * 100, 1) + ' Kč</text><text x="115" y="130" text-anchor="middle" fill="#8b93a7" font-size="11">ze 100 Kč na dividendy</text></svg>' +
         '<div class="dleg">' + parts.map(function (x) { return '<div><span><i style="background:' + x[2] + '"></i>' + esc(x[0]) + '</span><b>' + fm(x[1] / g * 100, 1) + ' Kč</b></div>'; }).join('') + '</div></div>' +
-        '<p class="note" style="margin:10px 0 0">„Zůstává ve firmě“ je hlavně hotovost z odpisů — dividendu omezuje účetní zisk, ne peníze. Právě tyhle peníze mohou financovat vlastní podíl dalšího kiosku (viz páka vpravo).</p></div>';
-      // Páka
-      var rows = L.scenarios;
-      h += '<div class="card"><h2>Napákovat bankou? Kdy přidat druhý kiosek</h2><p class="note" style="margin:-6px 0 10px">Druhý kiosek: banka ' + fm(p.banka_pct) + ' % (' + kc(L.loanP) + ', ' + fm(p.urok, 1) + ' %, ' + fm(p.splatnost_mes) + ' měs.), vlastní podíl ' + kc(L.ownFunds) + ' platí a.s. z nashromážděné hotovosti — žádná nová emise, investor nic nedoplácí.</p>' +
-        (best ? '<div class="reco">✅ <b>Nejvýhodnější proveditelná varianta: druhý kiosek po ' + best.startYear + '. roce.</b> Investor dostane za ' + H + ' let <b>' + kc(best.cumPerShare, 0) + '</b> na akcii místo ' + kc(base.cumPerShare, 0) + ' (+' + fm((best.cumPerShare / base.cumPerShare - 1) * 100, 0) + ' %), IRR ' + pc(best.irr * 100, 1) + ' místo ' + pc(base.irr * 100, 1) + '. Dřív to nejde, protože firma ještě nemá na vlastní podíl dost volné hotovosti.</div>' : '<div class="reco" style="border-color:#f59e0b66;background:#f59e0b10">Druhý kiosek na úvěr se v horizontu nedá financovat z hotovosti firmy bez dalšího kapitálu.</div>') +
-        '<div class="tx" style="margin-top:10px"><table class="t"><thead><tr><th>Scénář</th><th>Hotovost na vlastní podíl</th><th>Proveditelné</th><th>Dividendy na akcii za ' + H + ' let</th><th>Násobek ceny</th><th>Návrat</th><th>IRR</th></tr></thead><tbody>' +
-        rows.map(function (r) { var isB = best && r.startYear === best.startYear; return '<tr' + (isB ? ' class="hl"' : '') + '><td>' + esc(r.label) + '</td><td>' + (r.startYear ? kc(r.freeBefore) : '—') + '</td><td>' + (r.startYear ? (r.feasible ? '<span class="pos">✓</span>' : '<span class="neg" title="Hotovost klesne pod nulu (měsíc ' + r.minFreeT + ')">✗ chybí ' + kc(-r.minFree) + '</span>') : '—') + '</td><td>' + kc(r.cumPerShare, 0) + '</td><td>' + fm(r.cumPerShare / p.akcie_cena, 1) + '×</td><td>' + (r.payback ? 'rok ' + r.payback : 'nevrátí se') + '</td><td>' + (r.irr != null ? pc(r.irr * 100, 1) : '—') + '</td></tr>'; }).join('') +
-        '</tbody></table></div><p class="note">Proveditelné = firma má v okamžiku nákupu i po něm dost volné hotovosti (po fondu obnovy, rezervě, dani a dividendách). Jde o scénář jednoho dalšího kiosku, ne o automatický růst sítě. ' + (p.banka_omezeni === 1 ? 'Banka v tomto nastavení blokuje dividendy po dobu úvěru.' : 'Bankovní omezení dividend není zapnuté (Vstupy → Financování).') + '</p></div></div>';
-      // Grafy pro investora
-      var lb = base.dps.map(function (_, i) { return String(i + 1); }), cb = 0, cB = 0;
-      var series = [{ n: 'Jeden kiosek', c: '#38bdf8', type: 'bar', off: 0, data: base.dps }];
-      if (best) series.push({ n: 'S druhým kioskem po ' + best.startYear + '. roce', c: '#22c55e', type: 'bar', off: 1, data: best.dps });
-      var cs = [{ n: 'Jeden kiosek', c: '#38bdf8', data: base.dps.map(function (d) { cb += d; return cb; }) }];
-      if (best) cs.push({ n: 'S druhým kioskem po ' + best.startYear + '. roce', c: '#22c55e', data: best.dps.map(function (d) { cB += d; return cB; }) });
-      h += '<div class="grid2" style="margin-top:14px">' + chart('Vyplacená dividenda na akcii podle roku výplaty (hrubá, Kč)', lb, series, { bars: series.length }) +
-        chart('Kumulovaně na akcii vs. cena akcie', lb, cs, { hline: p.akcie_cena, hlabel: 'Cena akcie ' + kc(p.akcie_cena) }) + '</div>' +
-        '<p class="note">Modelový výpočet z odhadů provozovatele (návštěvnost ' + fm(p.prani_den, 1) + ' praní/den). Není to slib výnosu; skutečnou dividendu schvaluje a.s. podle výkazů a stanov. Hrubé částky před zdaněním příjemce.</p>';
+        '<p class="note" style="margin:10px 0 0">Poslední díl je hlavně hotovost z odpisů — dividendu omezuje účetní zisk. Při reinvestici z ní vznikají další kiosky.</p></div>' +
+        '<div class="card"><h2>Rok po roku — ' + esc(C.label) + '</h2><div class="tx" style="max-height:420px;overflow:auto"><table class="t"><thead><tr><th>Rok</th><th>Kiosků</th><th>Nových z reinv.</th><th>Tržby s DPH</th><th>Čistý zisk</th><th>Úvěry</th><th>Dividenda za rok</th><th>Na akcii</th><th>Výnos</th></tr></thead><tbody>' +
+        C.years.map(function (y, i) { return '<tr><td>' + y.y + '</td><td>' + fm(y.active) + '</td><td>' + (y.newKiosks || '—') + '</td><td>' + kc(y.gross) + '</td><td class="' + cls(y.netProfit) + '">' + kc(y.netProfit) + '</td><td>' + kc(y.loanBal) + '</td><td>' + kc(y.declared) + '</td><td>' + kc(C.dpsDecl[i], 2) + '</td><td>' + pc(C.dpsDecl[i] / p.akcie_cena * 100, 1) + '</td></tr>'; }).join('') + '</tbody></table></div></div></div>' +
+        '<p class="note">Modelový výpočet z odhadů provozovatele (návštěvnost ' + fm(p.prani_den, 1) + ' praní/den na kiosek). Není to slib výnosu; skutečnou dividendu schvaluje a.s. podle výkazů a stanov. Hrubé částky před zdaněním příjemce.</p>';
       document.getElementById('s-investor').innerHTML = h;
     }
+    document.getElementById('s-investor').addEventListener('click', function (e) {
+      var r = e.target.closest('[data-strat]'); if (!r) return; e.preventDefault();
+      STATE.strategie = Number(r.dataset.strat); save(); renderInputs(); compute();
+    });
 
     function yr(sim, y) { return sim.years[Math.max(1, Math.min(sim.years.length, y)) - 1]; }
     function renderOverview() {
