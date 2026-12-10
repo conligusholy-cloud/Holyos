@@ -129,7 +129,8 @@ function report(st, opts) {
   const cc = String(opts.country || 'CZ').toUpperCase(), ramp = Math.max(0, Number(opts.ramp) || 0);
   const today = pragueToday(), cut = st.cutoff || cutoffDay();
   const months = []; let y = Number(cut.slice(0, 4)), m = Number(cut.slice(5, 7));
-  while (true) { const ym = y + '-' + String(m).padStart(2, '0'); if (ym > today.slice(0, 7)) break; months.push(ym); m++; if (m > 12) { m = 1; y++; } }
+  const from = /^\d{4}-\d{2}$/.test(String(opts.from || '')) ? String(opts.from) : null; // zobrazovat jen měsíce od (starší se neukazují)
+  while (true) { const ym = y + '-' + String(m).padStart(2, '0'); if (ym > today.slice(0, 7)) break; if (!from || ym >= from) months.push(ym); m++; if (m > 12) { m = 1; y++; } }
   const dim = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
   const ex = new Set((opts.exclude || []).map(String)); // kiosky ručně vyřazené z výpočtu
   const all = Object.entries(st.kiosks || {}).map(([code, e]) => Object.assign({ code }, e, { country: country(code, e.currency, e.label) })).filter((e) => cc === 'ALL' || e.country === cc);
@@ -157,11 +158,11 @@ function report(st, opts) {
   });
   const countries = {}; Object.entries(st.kiosks || {}).forEach(([code, e]) => { const c = country(code, e.currency, e.label); countries[c] = (countries[c] || 0) + 1; });
   // Seznam všech kiosků země (i vyřazených) pro zaškrtávání: praní za posledních 12 a 3 měsíce
-  const last = months.slice(-13, -1), last3 = months.slice(-4, -1);
+  const last = from ? months : months.slice(-13, -1), last3 = from ? months : months.slice(-4, -1);
   const kioskList = all.map((e) => {
     const w12 = last.reduce((a, ym) => a + ((e.months || {})[ym] || 0), 0), w3 = last3.reduce((a, ym) => a + ((e.months || {})[ym] || 0), 0);
     const first = e.firstDay || (e.before ? cut : null);
-    let d3 = 0; if (first && last3.length) { const s3 = last3[0] + '-01', e3 = last3[last3.length - 1] + '-' + String(dim(last3[last3.length - 1])).padStart(2, '0'); const a = first > s3 ? first : s3; d3 = a > e3 ? 0 : Math.round((new Date(e3) - new Date(a)) / 864e5) + 1; }
+    let d3 = 0; if (first && last3.length) { const s3 = last3[0] + '-01', e3m = last3[last3.length - 1] + '-' + String(dim(last3[last3.length - 1])).padStart(2, '0'), e3 = e3m < today ? e3m : today; const a = first > s3 ? first : s3; d3 = a > e3 ? 0 : Math.round((new Date(e3) - new Date(a)) / 864e5) + 1; }
     return { code: e.code, label: e.label, company: e.company, country: e.country, firstDay: e.firstDay, before: !!e.before, incubator: !!e.inIncubator, noTx: !first, w12, avg3: d3 > 0 ? w3 / d3 : null, included: !ex.has(e.code) };
   }).sort((a, b) => a.code.localeCompare(b.code));
   return { country: cc, ramp, cutoff: cut, updatedAt: st.updatedAt, kioskCount: kiosks.length, excluded: all.length - kiosks.length, countries, months: rows, kioskList };

@@ -659,7 +659,7 @@ router.get('/bs2/kiosk-visits', async (req, res, next) => {
     if (!bs2SvcOk(req)) return res.status(401).json({ error: 'Neautorizováno' });
     const KV = require('../services/compounder/kiosk-visits');
     const exclude = String(req.query.exclude || '').split(',').map((x) => x.trim()).filter((x) => /^[A-Za-z0-9_-]{1,32}$/.test(x));
-    res.json(await KV.getReport({ country: req.query.country || 'CZ', ramp: req.query.ramp, exclude }));
+    res.json(await KV.getReport({ country: req.query.country || 'CZ', ramp: req.query.ramp, exclude, from: req.query.from }));
   } catch (err) { next(err); }
 });
 router.post('/bs2/kiosk-visits/refresh', async (req, res, next) => {
