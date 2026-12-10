@@ -84,12 +84,36 @@ module.exports = function mountNavstevnost(app, ctx) {
     } catch (e) { d = null; }
     const rows = d && d.months ? d.months.slice().reverse() : [];
     const cur = rows.find((r) => r.partial) || rows[0] || null;
+    // sloupcový graf: průměrná návštěvnost po dnech aktuálního měsíce
+    const denniGraf = (r) => {
+      const dd = r && Array.isArray(r.daily) ? r.daily : [];
+      const known = dd.filter((x) => x.avg != null);
+      if (!known.length) return '<div class="card" style="margin-top:14px"><div class="small muted">Vývoj po dnech se připravuje — zobrazí se po nejbližší obnově dat.</div></div>';
+      const mx = Math.max(1, ...known.map((x) => x.avg)) * 1.15, H = 170;
+      const prum = r.avg;
+      const bars = dd.map((x) => {
+        const h = x.avg != null ? Math.max(2, x.avg / mx * H) : 0, dn = Number(x.day.slice(8, 10));
+        const tip = dn + '. ' + Number(x.day.slice(5, 7)) + '.: ' + (x.avg != null ? f2(x.avg) + ' praní na prádlomat' + (x.today ? ' (dnešek, zatím neúplný)' : '') : 'bez dat');
+        return `<div title="${esc(tip)}" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%">
+          <div class="small" style="font-size:10px;color:#9fb3c8;margin-bottom:3px;white-space:nowrap">${x.avg != null ? f2(x.avg).replace(/,(\d)\d$/, ',$1') : ''}</div>
+          <div style="width:72%;max-width:26px;height:${h.toFixed(1)}px;border-radius:5px 5px 2px 2px;background:${x.today ? 'repeating-linear-gradient(135deg,rgba(79,209,255,.55) 0 4px,rgba(79,209,255,.25) 4px 8px)' : 'linear-gradient(180deg,#4fd1ff,#1e86e0)'}"></div></div>`;
+      }).join('');
+      const days = dd.map((x) => `<div style="flex:1;min-width:0;text-align:center;font-size:10px;color:${x.today ? '#4fd1ff' : '#7f93a8'}">${Number(x.day.slice(8, 10))}</div>`).join('');
+      const line = prum != null ? `<div style="position:absolute;left:0;right:0;bottom:${(prum / mx * H).toFixed(1)}px;border-top:1px dashed rgba(255,255,255,.45)"><span class="small" style="position:absolute;right:0;top:-18px;font-size:11px;color:#cfe3f5;background:rgba(8,14,24,.8);padding:0 6px;border-radius:6px">Ø měsíce ${f2(prum)}</span></div>` : '';
+      return `<div class="card" style="margin-top:14px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px"><b>Vývoj po dnech · ${esc(mName(r.ym))}</b><span class="small muted">praní na prádlomat za den</span></div>
+        <div style="overflow-x:auto"><div style="min-width:${Math.max(320, dd.length * 22)}px">
+          <div style="position:relative;height:${H + 18}px;display:flex;align-items:flex-end;gap:3px;border-bottom:1px solid rgba(255,255,255,.12)">${line}${bars}</div>
+          <div style="display:flex;gap:3px;margin-top:5px">${days}</div>
+        </div></div></div>`;
+    };
     const body = `<h2 style="display:flex;align-items:center;gap:8px;margin:22px 0 6px">Návštěvnost prádlomatů</h2>
       <p class="muted" style="margin:0 0 16px">Průměrný počet zákazníků (praní) na jeden prádlomat za den.</p>
       ${!d ? '<div class="card">Data se právě připravují — zkuste to prosím za chvíli.</div>' : `
       <div class="card" style="max-width:560px;border-color:rgba(79,209,255,.45)"><div class="small muted">Aktuální měsíc${cur ? ' · ' + esc(mName(cur.ym)) : ''}</div>
         <div style="font-size:44px;font-weight:800;color:#4fd1ff;line-height:1.1;margin:4px 0">${cur ? f2(cur.avg) : '—'}</div>
         <div class="small muted">praní na prádlomat a den${cur && cur.partial ? ' · do dneška (' + new Date().getDate() + '. den)' : ''}</div></div>
+      ${denniGraf(cur)}
       <div class="card tbl-wrap" style="margin-top:14px"><table><thead><tr><th>Měsíc</th><th style="text-align:right">Ø praní / prádlomat / den</th></tr></thead><tbody>
         ${rows.map((r) => `<tr><td>${esc(mName(r.ym))}${r.partial ? ' <span class="badge invited">běží</span>' : ''}</td><td style="text-align:right"><b>${f2(r.avg)}</b></td></tr>`).join('')}
       </tbody></table></div>`}`;

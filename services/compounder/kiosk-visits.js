@@ -81,7 +81,7 @@ async function refreshKiosk(st, k) {
       const day = ts.slice(0, 10);
       if (!stopTs && day < st.cutoff) { stop = true; e.before = true; break; } // první běh: dál než 24 měsíců nejdeme
       oldestDay = day;
-      if (String(t.status) === 'Successful' && String(t.type) === 'Washer') { const ym = ymOf(day); e.months[ym] = (e.months[ym] || 0) + 1; }
+      if (String(t.status) === 'Successful' && String(t.type) === 'Washer') { const ym = ymOf(day); e.months[ym] = (e.months[ym] || 0) + 1; e.days = e.days || {}; e.days[day] = (e.days[day] || 0) + 1; }
     }
     if (stop) break;
     offset += txs.length;
@@ -91,9 +91,26 @@ async function refreshKiosk(st, k) {
     e.firstDay = reachedEnd && !e.before ? oldestDay : null;
   }
   if (newestTs) { e.lastTs = newestTs; e.lastIds = newestIds.slice(0, 50); }
+  // Praní po dnech (pro denní graf): drží se od začátku minulého měsíce. Kiosek, který je ještě nemá, je jednou dotáhne.
+  const dFrom = prevMonthStart();
+  if (!e.daysSince || e.daysSince > dFrom) {
+    const days = {};
+    for (let off = 0, pg = 0; pg < 200; pg++) {
+      const p = await sisFetch(txUrl() + '/' + encodeURIComponent(code) + '?limit=' + PAGE + '&offset=' + off);
+      const txs = Array.isArray(p.transactions) ? p.transactions : []; if (!txs.length) break;
+      let stop = false;
+      for (const t of txs) { const day = String(t.datetime || '').slice(0, 10); if (day.length < 10) continue; if (day < dFrom) { stop = true; break; }
+        if (String(t.status) === 'Successful' && String(t.type) === 'Washer') days[day] = (days[day] || 0) + 1; }
+      if (stop) break; off += txs.length; if (typeof p.total === 'number' && off >= p.total) break;
+    }
+    e.days = days; e.daysSince = dFrom;
+  }
+  if (e.days) Object.keys(e.days).forEach((d) => { if (d < dFrom) delete e.days[d]; });
   e.checkedAt = new Date().toISOString();
   st.kiosks[code] = e;
 }
+
+function prevMonthStart() { const t = pragueToday(); let y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)) - 1; if (m < 1) { m = 12; y--; } return y + '-' + String(m).padStart(2, '0') + '-01'; }
 
 async function refreshAll() {
   if (running) return running;
@@ -154,7 +171,18 @@ function report(st, opts) {
       per.push({ code: e.code, label: e.label, company: e.company, days, washes: w, perDay: w / days, incubator: !!e.inIncubator });
     });
     const daysInMonth = Math.round((new Date(end) - new Date(mStart)) / 864e5) + 1;
-    return { ym, partial: end !== mEnd, active, washes, opDays, avg: opDays > 0 ? washes / opDays : null, networkPerDay: daysInMonth > 0 ? washes / daysInMonth : null, kiosks: per.sort((a, b) => b.perDay - a.perDay) };
+    let daily = null;
+    if (end !== mEnd) { // běžící měsíc: průměr praní na kiosek po jednotlivých dnech
+      daily = [];
+      for (let d = new Date(mStart + 'T00:00:00Z'); ; d.setUTCDate(d.getUTCDate() + 1)) {
+        const ds = d.toISOString().slice(0, 10); if (ds > end) break;
+        let dw = 0, dk = 0, known = true;
+        kiosks.forEach((e) => { const first = e.firstDay || (e.before ? cut : null); if (!first || first > ds) return; if (ramp && e.firstDay && monthIdx(ymOf(e.firstDay), ym) < ramp) return;
+          if (!e.days || !e.daysSince || e.daysSince > ds) { known = false; return; } dk++; dw += e.days[ds] || 0; });
+        daily.push({ day: ds, washes: dw, active: dk, avg: known && dk ? dw / dk : null, today: ds === today });
+      }
+    }
+    return { ym, partial: end !== mEnd, daily, active, washes, opDays, avg: opDays > 0 ? washes / opDays : null, networkPerDay: daysInMonth > 0 ? washes / daysInMonth : null, kiosks: per.sort((a, b) => b.perDay - a.perDay) };
   });
   const countries = {}; Object.entries(st.kiosks || {}).forEach(([code, e]) => { const c = country(code, e.currency, e.label); countries[c] = (countries[c] || 0) + 1; });
   // Seznam všech kiosků země (i vyřazených) pro zaškrtávání: praní za posledních 12 a 3 měsíce
