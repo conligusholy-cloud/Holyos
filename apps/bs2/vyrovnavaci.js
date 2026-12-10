@@ -157,14 +157,17 @@ module.exports = function mountVyrovnavaci(app, ctx) {
 
   // Zaúčtování jednoho uživatele za měsíc (idempotentní — každý měsíc jen jednou):
   // připsání podílu pro vyrovnávací účet z K výplatě (zhodnocení běží průběžně od data připsání).
-  async function bookUser(u, period, avgVisits, who, requestId) {
+  // Den rozdělení výplaty za měsíc P: SPLIT_DAY. den následujícího měsíce (pražský čas), nikdy v budoucnu
+  const SPLIT_AT = `LEAST(now(), ((to_date($9, 'YYYY-MM') + interval '1 month' + interval '${SPLIT_DAY - 1} days')::timestamp AT TIME ZONE 'Europe/Prague'))`;
+  async function bookUser(u, period, avgVisits, who, requestId, fromSplit) {
     const cur = u.std_currency === 'EUR' ? 'EUR' : 'CZK';
     const out = { interest: false, credit: false }; // zhodnocení se počítá průběžně od data pohybu, neúčtuje se měsíčně
     const p = V.provizeVyplaty(u, { period, avgVisits });
     const sp = split(p.total, pctOf(u));
     if (sp.bal != null && sp.bal > 0) {
-      const rc = await q(`INSERT INTO balance_entries (supporter_id, period, kind, amount, currency, note, created_by, value_date, rate_pa, request_id) VALUES ($1,$2,'credit',$3,$4,$5,$6,now(),$7,$8) ON CONFLICT DO NOTHING RETURNING id`,
-        [u.id, period, sp.bal, cur, (100 - sp.pct) + ' % z K výplatě ' + money(p.total, cur) + ' (výplata ' + sp.pct + ' % = ' + money(sp.pay, cur) + ')', who, RATE_PA, requestId || null]);
+      // fromSplit: úročí se ode dne rozdělení výplaty (7. den následujícího měsíce), jinak od teď
+      const rc = await q(`INSERT INTO balance_entries (supporter_id, period, kind, amount, currency, note, created_by, value_date, rate_pa, request_id) VALUES ($1,$2,'credit',$3,$4,$5,$6,${fromSplit ? SPLIT_AT : 'now()'},$7,$8) ON CONFLICT DO NOTHING RETURNING id`,
+        [u.id, period, sp.bal, cur, (100 - sp.pct) + ' % z K výplatě ' + money(p.total, cur) + ' (výplata ' + sp.pct + ' % = ' + money(sp.pay, cur) + ')', who, RATE_PA, requestId || null].concat(fromSplit ? [period] : []));
       out.credit = !!rc.rowCount;
     }
     return out;
@@ -248,7 +251,11 @@ module.exports = function mountVyrovnavaci(app, ctx) {
     // se mu proto připíše hned (každý měsíc jen jednou), částka k výběru se dál sčítá do dalších měsíců.
     if (out.available < out.min) {
       let booked = 0;
-      for (const x of pers) { try { const r = await bookUser(u, x.period, Number(x.avg_visits), 'automaticky (pod minimem výběru)'); if (r.credit) booked++; } catch (e) { console.warn('[bs2] připsání na vyrovnávací účet:', e.message); } }
+      for (const x of pers) { try { const r = await bookUser(u, x.period, Number(x.avg_visits), 'automaticky (pod minimem výběru)', null, true); if (r.credit) booked++; } catch (e) { console.warn('[bs2] připsání na vyrovnávací účet:', e.message); } }
+      // dřív připsané automatiky (s datem připsání) posunout na den rozdělení výplaty — úročí se od něj
+      try { const fx = await q(`UPDATE balance_entries SET value_date = LEAST(now(), ((to_date(period, 'YYYY-MM') + interval '1 month' + interval '${SPLIT_DAY - 1} days')::timestamp AT TIME ZONE 'Europe/Prague'))
+        WHERE supporter_id=$1 AND kind='credit' AND created_by='automaticky (pod minimem výběru)' AND period IS NOT NULL
+          AND value_date > ((to_date(period, 'YYYY-MM') + interval '1 month' + interval '${SPLIT_DAY - 1} days')::timestamp AT TIME ZONE 'Europe/Prague')`, [id]); booked += fx.rowCount || 0; } catch (e) { console.warn('[bs2] datum úročení:', e.message); }
       if (booked) { out.balance = ((await balances([id])).get(id) || {})[cur] || 0; await loadEntries(); }
     }
     if (!has && out.available <= 0) out.available = null; // za minulý měsíc se teprve počítá a nic naspořeno není
