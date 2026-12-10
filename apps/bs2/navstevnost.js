@@ -131,8 +131,11 @@ module.exports = function mountNavstevnost(app, ctx) {
         }
       }
     } catch (e) { narokCard = ''; }
-    const body = `<h2 style="display:flex;align-items:center;gap:8px;margin:22px 0 6px">Návštěvnost prádlomatů</h2>
-      <p class="muted" style="margin:0 0 16px">Průměrný počet zákazníků (praní) na jeden prádlomat za den.</p>
+    const body = `<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:22px 0 16px"><div>
+      <h2 style="display:flex;align-items:center;gap:8px;margin:0 0 6px">Návštěvnost prádlomatů</h2>
+      <p class="muted" style="margin:0">Průměrný počet zákazníků (praní) na jeden prádlomat za den.</p></div>
+      <div title="Stránka je v testovacím provozu — údaje i vzhled se ještě mohou měnit." style="transform:rotate(-6deg);border:2px dashed #fbbf24;color:#fbbf24;border-radius:10px;padding:6px 14px;text-align:center;line-height:1.15;background:rgba(251,191,36,.06);box-shadow:0 0 18px rgba(251,191,36,.12);margin-right:8px">
+        <div style="font-weight:800;letter-spacing:.18em;font-size:15px">BETA VERZE</div><div style="font-size:11px;letter-spacing:.06em;opacity:.9">na stránce se ještě pracuje</div></div></div>
       ${!d ? '<div class="card">Data se právě připravují — zkuste to prosím za chvíli.</div>' : `
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:stretch">
       <div class="card" style="margin:0;border-color:rgba(79,209,255,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:200px"><div class="small muted" style="text-transform:uppercase;letter-spacing:.08em">Aktuální měsíc${cur ? ' · ' + esc(mName(cur.ym)) : ''}</div>
