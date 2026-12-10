@@ -26,14 +26,18 @@ module.exports = function mountNavstevnost(app, ctx) {
     let cs = req.body.c || []; if (!Array.isArray(cs)) cs = [cs]; cs = cs.map(String).filter((c) => ALL_C.includes(c));
     if (!cs.length) cs = ['CZ'];
     await q('INSERT INTO app_settings (key, value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value', [CO_KEY, JSON.stringify(cs)]);
-    const shown = String(req.body.shown || '').split(',').filter((x) => /^[A-Za-z0-9_-]{1,32}$/.test(x));
+    // shown = „kód:země,…“ (země kvůli souhrnu po zemích ve zprávě)
+    const pairs = String(req.body.shown || '').split(',').map((x) => x.split(':')).filter((x) => /^[A-Za-z0-9_-]{1,32}$/.test(x[0]));
+    const shown = pairs.map((x) => x[0]);
     let on = req.body.k || []; if (!Array.isArray(on)) on = [on]; on = new Set(on.map(String));
     const ex = new Set(await getExclude());
     shown.forEach((c) => { if (on.has(c)) ex.delete(c); else ex.add(c); });
     await setExclude([...ex]);
     await log(req.admin, 'navstevnost_nastaveni', { countries: cs, excluded: ex.size });
     const country = cs.includes(String(req.body.country)) ? String(req.body.country) : cs[0];
-    res.redirect('/admin/navstevnost?country=' + country + '&ramp=' + encodeURIComponent(req.body.ramp || 0) + '&msg=' + encodeURIComponent('Nastavení uloženo — ve výpočtu ' + shown.filter((c) => on.has(c)).length + ' z ' + shown.length + ' kiosků.'));
+    const per = {}; pairs.forEach(([c, z]) => { z = z || '??'; per[z] = per[z] || [0, 0]; per[z][1]++; if (on.has(c)) per[z][0]++; });
+    const parts = ['CZ', 'PL', 'SK', 'IE', '??'].filter((z) => per[z]).map((z) => (COUNTRY[z] || 'Neurčeno').replace(/^\S+\s/, '') + ' ' + per[z][0] + ' z ' + per[z][1]);
+    res.redirect('/admin/navstevnost?country=' + country + '&ramp=' + encodeURIComponent(req.body.ramp || 0) + '&msg=' + encodeURIComponent('Nastavení uloženo — kiosky ve výpočtu: ' + parts.join(' · ') + ' (celkem ' + shown.filter((c) => on.has(c)).length + ' z ' + shown.length + ').'));
   }));
   app.post('/admin/navstevnost/kiosky', requireAdmin, wrap(async (req, res) => {
     const country = /^(CZ|PL|SK|IE|ALL)$/.test(String(req.body.country || '')) ? String(req.body.country) : 'CZ';
@@ -128,7 +132,7 @@ module.exports = function mountNavstevnost(app, ctx) {
     const AL = o.allList || [], byC = {};
     AL.forEach((k) => { (byC[k.country] = byC[k.country] || []).push(k); });
     body += `<dialog id="nset" style="max-width:920px;width:96vw;background:var(--card,#0d1424);color:inherit;border:1px solid var(--border);border-radius:16px;padding:0">
-      <form method="post" action="/admin/navstevnost/nastaveni" style="margin:0"><input type="hidden" name="country" value="${esc(o.country)}"><input type="hidden" name="ramp" value="${o.ramp}"><input type="hidden" name="shown" value="${esc(AL.map((k) => k.code).join(','))}">
+      <form method="post" action="/admin/navstevnost/nastaveni" style="margin:0"><input type="hidden" name="country" value="${esc(o.country)}"><input type="hidden" name="ramp" value="${o.ramp}"><input type="hidden" name="shown" value="${esc(AL.map((k) => k.code + ':' + (k.country || '??')).join(','))}">
       <div style="display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--border)"><b style="font-size:17px">⚙ Nastavení návštěvnosti</b><span style="margin-left:auto"></span><button type="button" class="btn sec sm" onclick="this.closest('dialog').close()">✕</button></div>
       <div style="padding:14px 18px;max-height:70vh;overflow:auto">
         <div style="font-weight:700;margin-bottom:6px">Zobrazené země</div>
