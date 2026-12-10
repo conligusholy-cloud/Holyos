@@ -122,6 +122,14 @@ header.svetla .burger{border-color:var(--line);color:var(--ink)}
 @keyframes stoup{0%{transform:translateY(0);opacity:0}25%{opacity:.9}100%{transform:translateY(-120px);opacity:0}}
 .stroj .foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 
+/* vystrizeny produkt v hero (prádlomat na pruhledném pozadí) */
+.prod{position:relative;max-width:560px;margin:0 auto}
+.prod:before{content:"";position:absolute;inset:4% -8% 10%;background:radial-gradient(closest-side,rgba(14,165,164,.34),transparent 72%);filter:blur(10px)}
+.prod img{position:relative;width:100%;height:auto;filter:drop-shadow(0 46px 60px rgba(0,0,0,.6));animation:vznas 7s ease-in-out infinite}
+.prod .stin{position:absolute;left:12%;right:12%;bottom:1%;height:26px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.6),transparent 72%)}
+@keyframes vznas{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+@media(prefers-reduced-motion:reduce){.prod img{animation:none}}
+
 /* sekce */
 section{padding:88px 0}
 section.bila{background:#fff}
@@ -273,6 +281,10 @@ footer a:hover{color:#fff;text-decoration:underline}
 
 // ── Pračka v hero ────────────────────────────────────────────────────────
 function stroj() {
+  // Vystřižený prádlomat na průhledném pozadí má přednost — na tmavém hero
+  // vypadá líp než cokoli kresleného a je to skutečný stroj, ne ilustrace.
+  const pr = prvniFoto('flex.webp', 'flex.png', 'produkt.webp', 'produkt.png');
+  if (pr) return `<div class="prod"><img src="/foto/${pr}" alt="Prádlomat FLEX — dvě pračky a sušička" width="1100" height="896" fetchpriority="high"><span class="stin"></span></div>`;
   const f = prvniFoto('hero.jpg', 'hero.jpeg', 'hero.png', 'hero.webp');
   if (f) return `<div class="stroj"><img class="foto" src="/foto/${f}" alt="Prádlomat zevnitř" fetchpriority="high"></div>`;
   const bubliny = [[30, 62, 9, 0], [48, 70, 6, 1.4], [62, 58, 11, 2.8], [40, 52, 5, 4.1]]
