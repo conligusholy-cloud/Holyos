@@ -135,8 +135,8 @@ module.exports = function mountNavstevnost(app, ctx) {
       <p class="muted" style="margin:0 0 16px">Průměrný počet zákazníků (praní) na jeden prádlomat za den.</p>
       ${!d ? '<div class="card">Data se právě připravují — zkuste to prosím za chvíli.</div>' : `
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:stretch">
-      <div class="card" style="margin:0;border-color:rgba(79,209,255,.45)"><div class="small muted">Aktuální měsíc${cur ? ' · ' + esc(mName(cur.ym)) : ''}</div>
-        <div style="font-size:44px;font-weight:800;color:#4fd1ff;line-height:1.1;margin:4px 0">${cur ? f2(cur.avg) : '—'}</div>
+      <div class="card" style="margin:0;border-color:rgba(79,209,255,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:200px"><div class="small muted" style="text-transform:uppercase;letter-spacing:.08em">Aktuální měsíc${cur ? ' · ' + esc(mName(cur.ym)) : ''}</div>
+        <div style="font-size:72px;font-weight:800;color:#4fd1ff;line-height:1;margin:14px 0 10px;text-shadow:0 0 28px rgba(79,209,255,.35)">${cur ? f2(cur.avg) : '—'}</div>
         <div class="small muted">praní na prádlomat a den${cur && cur.partial ? ' · do dneška (' + new Date().getDate() + '. den)' : ''}</div></div>
       ${narokCard}</div>
       ${denniGraf(cur)}
