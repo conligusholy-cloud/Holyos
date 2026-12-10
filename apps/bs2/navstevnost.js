@@ -130,7 +130,7 @@ module.exports = function mountNavstevnost(app, ctx) {
     AL.forEach((k) => { (byC[k.country] = byC[k.country] || []).push(k); });
     body += `<dialog id="nset" style="max-width:920px;width:96vw;background:var(--card,#0d1424);color:inherit;border:1px solid var(--border);border-radius:16px;padding:0">
       <form method="post" action="/admin/navstevnost/nastaveni" style="margin:0"><input type="hidden" name="country" value="${esc(o.country)}"><input type="hidden" name="ramp" value="${o.ramp}"><input type="hidden" name="shown" value="${esc(AL.map((k) => k.code + ':' + (k.country || '??')).join(','))}">
-      <div style="display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--border)"><b style="font-size:17px">⚙ Kiosky ve výpočtu</b><span style="margin-left:auto"></span><button type="button" class="btn sec sm" onclick="this.closest('dialog').close()">✕</button></div>
+      <div style="display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--border)"><b style="font-size:17px">⚙ Kiosky ve výpočtu</b><span id="nsel" style="margin-left:auto;padding:6px 14px;border-radius:999px;background:rgba(79,209,255,.14);border:1px solid rgba(79,209,255,.45);font-weight:700;font-size:14px">Vybráno <b style="color:#4fd1ff">${AL.filter((k) => k.included).length}</b> z ${AL.length}</span><button type="button" class="btn sec sm" onclick="this.closest('dialog').close()">✕</button></div>
       <div style="padding:14px 18px;max-height:70vh;overflow:auto">
         <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><span class="small muted">Zaškrtnuté kiosky se počítají do průměru; nové kiosky se přidávají automaticky.</span>
           <input type="search" placeholder="Hledat kód / lokalitu…" oninput="var v=this.value.toLowerCase();document.querySelectorAll('#nset tr[data-q]').forEach(function(r){r.style.display=r.getAttribute('data-q').indexOf(v)>=0?'':'none'})" style="margin-left:auto;width:220px"></div>
@@ -145,7 +145,9 @@ module.exports = function mountNavstevnost(app, ctx) {
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--border)"><button type="button" class="btn sec" onclick="this.closest('dialog').close()">Zrušit</button><button class="btn" type="submit">Uložit a přepočítat</button></div>
       </form></dialog>
-      <style>#nset::backdrop{background:rgba(2,6,14,.7)}</style>`;
+      <style>#nset::backdrop{background:rgba(2,6,14,.7)}</style>
+      <script>(function(){var d=document.getElementById('nset');if(!d)return;var upd=function(){var a=d.querySelectorAll('input[name=k]'),n=0;a.forEach(function(x){if(x.checked)n++});d.querySelector('#nsel').innerHTML='Vybráno <b style="color:#4fd1ff">'+n+'</b> z '+a.length;};
+        d.addEventListener('change',upd);d.addEventListener('click',function(e){if(e.target.closest('button'))setTimeout(upd,0)});})();<\/script>`;
     return V.adminLayout('Návštěvnost kiosků', 'visit', admin, body, HOLYOS_URL);
   }
 };
