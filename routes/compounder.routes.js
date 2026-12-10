@@ -5874,9 +5874,15 @@ async function lossEmailAI(facts) {
 async function sendLossEmailForLead(leadId) {
   const id = Number(leadId);
   if (!Number.isInteger(id)) return { ok: false, code: 'bad_id', error: 'Neplatné ID' };
-  const lead = await prisma.compounderLead.findUnique({ where: { id }, select: { id: true, name: true, email: true, lang: true, created_at: true, example_model: true } });
+  const lead = await prisma.compounderLead.findUnique({ where: { id }, select: { id: true, name: true, email: true, phone: true, lang: true, created_at: true, example_model: true } });
   if (!lead) return { ok: false, code: 'not_found', error: 'Lead nenalezen' };
   if (!lead.email) return { ok: false, code: 'no_email', error: 'Kontakt nemá e-mail.' };
+  // TVRDÝ STRÁŽCE: kdo je na black listu, nedostane e-mail se ztrátou — ani
+  // z týdenní rozesílky, ani z tlačítka. Black list respektovaly všechny ostatní
+  // kampaně (SMS, oslovení „schůzka", specialista), jen tahle ne, takže komu
+  // jsme slíbili, že už ho nebudeme kontaktovat, chodila upomínka dál.
+  const blocked = await _isBlocked(lead.email, lead.phone).catch(() => false);
+  if (blocked) return { ok: false, code: 'blacklist', error: 'Kontakt je na black listu — e-mail se ztrátou se neodesílá.' };
   // TVRDÝ STRÁŽCE: e-mail se ztrátou NIKDY nesmí jít někomu, kdo v portálu ještě
   // nikdy nebyl (platí pro tlačítko i automatické rozesílání).
   const wasOnPortal = await prisma.compounderEvent.findFirst({
@@ -11803,6 +11809,7 @@ router.get('/ares/:ico(\\d{6,8})', async (req, res, next) => {
 module.exports = router;
 // Interní API pro přímé stahování leadů z FB (services/ads/meta-leads-sync.js) – stejná cesta založení jako webhook.
 // Ruční / opravné spuštění automatu (SMS + e-mail) pro lead – čte čerstvý stav z DB
+module.exports._extraKiosks = _extraKiosks; // Návštěvnost kiosků: stejný seznam strojů jako Compounding
 module.exports._linkSidToLead = _linkSidToLead; module.exports.funnelMailFrom = funnelMailFrom; module.exports.plUrl = plUrl;
 try { require('../services/meetings/autorelease').start(); } catch (e) { console.warn('[meeting-autorelease] start:', e.message); } // automatické uvolňování termínů schůzek
 module.exports.rerunAutosend = async function (leadId) { const lead = await prisma.compounderLead.findUnique({ where: { id: Number(leadId) } }); if (!lead) return { ok: false, error: 'lead nenalezen' }; await autosendAiSpecialistSms(lead); const lead2 = await prisma.compounderLead.findUnique({ where: { id: Number(leadId) } }); if (lead2 && !lead2.schuzka_email_sent_at && !lead2.ai_specialist_email_sent_at) await autosendAiSpecialistEmail(lead2); const l3 = await prisma.compounderLead.findUnique({ where: { id: Number(leadId) }, select: { status: true, outreach_variant: true, schuzka_sms_sent_at: true, ai_specialist_sms_sent_at: true, schuzka_email_sent_at: true, ai_specialist_email_sent_at: true } }); return { ok: true, lead: l3 }; };

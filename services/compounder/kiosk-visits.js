@@ -101,6 +101,8 @@ async function refreshAll() {
     const st = await loadState();
     const list = await sisFetch(listUrl());
     const kiosks = (Array.isArray(list.kiosks) ? list.kiosks : []).filter((k) => k && k.code);
+    // Stejný seznam strojů jako záložka Compounding: i ty mimo výstup SIS (ruční, nájemní smlouvy, nastavení lokalit)
+    try { (await require('../../routes/compounder.routes')._extraKiosks(kiosks)).forEach((k) => kiosks.push(k)); } catch (e) { console.warn('[kiosk-visits] stroje mimo SIS:', e.message); }
     progress = { done: 0, total: kiosks.length, started: new Date().toISOString(), current: null, errors: 0 };
     let i = 0;
     const worker = async () => {
