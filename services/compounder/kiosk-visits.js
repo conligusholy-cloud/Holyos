@@ -198,9 +198,19 @@ function report(st, opts) {
 
 async function getReport(opts) {
   const st = await loadState();
-  const stale = !st.updatedAt || (Date.now() - new Date(st.updatedAt).getTime()) > 6 * 3600e3;
+  const stale = !st.updatedAt || (Date.now() - new Date(st.updatedAt).getTime()) > INTERVAL_MS;
   if (stale && !running) refreshAll().catch((e) => console.warn('[kiosk-visits] obnova:', e.message)); // na pozadí
   return Object.assign(report(st, opts), { refreshing: !!running, progress: running ? progress : null, empty: !Object.keys(st.kiosks || {}).length });
 }
 
-module.exports = { refreshAll, getReport, report, isRunning: () => !!running, progress: () => progress };
+// Průběžná obnova každých 15 minut (stahuje se jen to, co přibylo). Vypnutí: KIOSK_VISITS_INTERVAL_MIN=0
+const INTERVAL_MS = Math.max(5, Number(process.env.KIOSK_VISITS_INTERVAL_MIN || 15)) * 60e3;
+let timer = null;
+function start() {
+  if (timer || process.env.KIOSK_VISITS_INTERVAL_MIN === '0') return;
+  const tick = () => { if (!running) refreshAll().catch((e) => console.warn('[kiosk-visits] obnova:', e.message)); };
+  setTimeout(tick, 60e3); // minutu po startu serveru
+  timer = setInterval(tick, INTERVAL_MS);
+}
+
+module.exports = { start, refreshAll, getReport, report, isRunning: () => !!running, progress: () => progress };

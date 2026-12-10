@@ -107,14 +107,40 @@ module.exports = function mountNavstevnost(app, ctx) {
           <div style="display:flex;gap:3px;margin-top:5px">${days}</div>
         </div></div></div>`;
     };
+    // Splňuji podmínky? — podle stejných tabulek jako Výběry (ST, Expanze, VIP / VIP 2), bez částek
+    let narokCard = '';
+    try {
+      const u = (await q(`SELECT s.id, s.mig_position, partner_support->>'std_currency' AS std_currency, partner_support->>'std_total' AS std_total,
+        partner_support->>'std_expanze_all' AS std_expanze_all, partner_support->>'exp_invested' AS exp_invested, partner_support->>'position' AS legacy_position, partner_support->>'ov_exrate' AS ov_exrate, partner_support->>'ov_minvis' AS ov_minvis
+        FROM supporters s WHERE s.id=$1`, [s.id])).rows[0];
+      if (u && cur && cur.avg != null) {
+        const p = V.provizeVyplaty(u, { avgVisits: cur.avg });
+        const exV = Number(u.std_expanze_all != null ? u.std_expanze_all : u.exp_invested);
+        const rows2 = [];
+        if (Number(u.std_total) > 0) rows2.push(['ST podpora', 2.1, (p.st_rate || 0) > 0]);
+        if (exV > 0) rows2.push(['Expanze', p.exp_min_visits, !!p.exp_ok]);
+        if (exV > 0 && p.vip_pos) rows2.push(['VIP', p.vip_min_visits, !!p.vip_ok]);
+        if (exV > 0 && p.vip2_pos) rows2.push(['VIP 2', p.vip2_min_visits, !!p.vip2_ok]);
+        if (rows2.length) {
+          const td = 'padding:9px 0;border-bottom:1px solid rgba(255,255,255,.08)';
+          narokCard = `<div class="card" style="margin:0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px"><b>Splňuji podmínky? · ${esc(mName(cur.ym))}</b><span class="small muted">ø návštěvnost ${f2(cur.avg)}</span></div>
+            <table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">Program</th><th style="text-align:right">Potřeba ø</th><th style="text-align:right">Nárok</th></tr></thead><tbody>
+            ${rows2.map(([n, need, ok], i) => { const b = i < rows2.length - 1 ? td : 'padding:9px 0'; return `<tr><td style="${b}">${n}</td><td style="${b};text-align:right">${need != null ? f2(need) : '—'}</td><td style="${b};text-align:right;font-weight:700;color:${ok ? '#22c55e' : '#f87171'}">${ok ? '✓ ano' : '✗ ne'}</td></tr>`; }).join('')}
+            </tbody></table>
+            <div class="small muted" style="margin-top:8px">${cur.partial ? 'Průběžně podle návštěvnosti do dneška. Konečný stav platí po uzavření měsíce.' : 'Podle návštěvnosti za celý měsíc.'}</div></div>`;
+        }
+      }
+    } catch (e) { narokCard = ''; }
     const body = `<h2 style="display:flex;align-items:center;gap:8px;margin:22px 0 6px">Návštěvnost prádlomatů</h2>
       <p class="muted" style="margin:0 0 16px">Průměrný počet zákazníků (praní) na jeden prádlomat za den.</p>
       ${!d ? '<div class="card">Data se právě připravují — zkuste to prosím za chvíli.</div>' : `
-      <div class="card" style="max-width:560px;border-color:rgba(79,209,255,.45)"><div class="small muted">Aktuální měsíc${cur ? ' · ' + esc(mName(cur.ym)) : ''}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:stretch">
+      <div class="card" style="margin:0;border-color:rgba(79,209,255,.45)"><div class="small muted">Aktuální měsíc${cur ? ' · ' + esc(mName(cur.ym)) : ''}</div>
         <div style="font-size:44px;font-weight:800;color:#4fd1ff;line-height:1.1;margin:4px 0">${cur ? f2(cur.avg) : '—'}</div>
         <div class="small muted">praní na prádlomat a den${cur && cur.partial ? ' · do dneška (' + new Date().getDate() + '. den)' : ''}</div></div>
+      ${narokCard}</div>
       ${denniGraf(cur)}
-      <div class="card tbl-wrap" style="margin-top:14px"><table><thead><tr><th>Měsíc</th><th style="text-align:right">Ø praní / prádlomat / den</th></tr></thead><tbody>
+      <div class="card tbl-wrap" style="margin-top:14px"><table><thead><tr><th>Měsíc</th><th style="text-align:right">Ø praní / den</th></tr></thead><tbody>
         ${rows.map((r) => `<tr><td>${esc(mName(r.ym))}${r.partial ? ' <span class="badge invited">běží</span>' : ''}</td><td style="text-align:right"><b>${f2(r.avg)}</b></td></tr>`).join('')}
       </tbody></table></div>`}`;
     res.send(V.layout({ title: 'Návštěvnost', user: s.nick, nav: V.userNav(s), active: 'navst', help: null, body }));
