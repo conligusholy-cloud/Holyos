@@ -4,6 +4,7 @@
 // ho tahá přes servisní JWT (obsah.js).
 'use strict';
 const express = require('express');
+const path = require('path');
 const OBSAH = require('./obsah');
 const S = require('./stranky');
 
@@ -44,6 +45,9 @@ app.use((req, res, next) => {
   if (req.path.length > 1 && req.path.endsWith('/')) return res.redirect(301, req.path.slice(0, -1) + (req.url.slice(req.path.length) || ''));
   next();
 });
+
+// Fotky (nepovinné) — co leží v public/foto/, to si stránky samy vyzvednou.
+app.use('/foto', express.static(path.join(__dirname, 'public', 'foto'), { maxAge: '7d', fallthrough: true }));
 
 const posli = (res, html) => res.set('Content-Type', 'text/html; charset=utf-8').set('Cache-Control', 'public, max-age=60').send(html);
 const stranka = (fn) => async (req, res, next) => { try { posli(res, fn(await OBSAH.obsah(), url)); } catch (e) { next(e); } };
