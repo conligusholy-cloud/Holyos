@@ -86,6 +86,9 @@ app.get('/favicon.svg', (req, res) => {
 });
 
 app.get('/api/health', async (req, res) => {
+  // Obsah si vyžádáme, ne jen nakoukneme do cache: po restartu kontejneru je
+  // cache prazdna a healthcheck by hlasil nouzovy obsah i tam, kde je vse v poradku.
+  try { await OBSAH.obsah(); } catch (e) { /* stav si prebereme nize */ }
   const st = OBSAH.stav();
   res.json({ ok: true, obsah: st.maData ? 'načten' : 'nouzový', chyba: st.chyba || null, cas: new Date().toISOString() });
 });
