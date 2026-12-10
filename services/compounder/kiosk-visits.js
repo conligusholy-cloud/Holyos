@@ -31,7 +31,15 @@ function cutoffDay() {
   while (m < 1) { m += 12; y--; }
   return y + '-' + String(m).padStart(2, '0') + '-01';
 }
-const country = (code) => { const m = /([A-Z]{2})$/.exec(String(code || '')); return m ? m[1] : '??'; };
+// Země kiosku: podle přípony kódu (00003CZ), jinak podle měny (nové kódy jako 2TAP, 92HN přípona nemají)
+function country(code, currency, label) {
+  const m = /(CZ|PL|SK|IE)$/.exec(String(code || '').toUpperCase()); if (m) return m[1];
+  const c = String(currency || '').toUpperCase();
+  if (c === 'CZK') return 'CZ';
+  if (c === 'PLN') return 'PL';
+  if (c === 'EUR') return /irsk|ireland|limerick|dublin|cork/i.test(String(label || '')) ? 'IE' : 'SK';
+  return '??';
+}
 
 async function sisFetch(url) {
   const apiKey = process.env.SIS_KIOSK_API_KEY;
@@ -56,7 +64,8 @@ async function saveState(st) { await setSetting(KEY, st, { type: 'json', descrip
 async function refreshKiosk(st, k) {
   const code = k.code;
   const e = st.kiosks[code] || { months: {}, lastTs: null, lastIds: [], firstDay: null, before: false };
-  Object.assign(e, { label: k.label || e.label || code, company: k.companyName || e.company || null, currency: k.currency || e.currency || null, inIncubator: !!k.inIncubator, country: country(code) });
+  Object.assign(e, { label: k.label || e.label || code, company: k.companyName || e.company || null, currency: k.currency || e.currency || null, inIncubator: !!k.inIncubator });
+  e.country = country(code, e.currency, e.label);
   const stopTs = e.lastTs; const seen = new Set(e.lastIds || []);
   let offset = 0, newestTs = null, newestIds = [], oldestDay = null, reachedEnd = false, total = 0;
   for (let pages = 0; pages < 500; pages++) {
@@ -121,7 +130,7 @@ function report(st, opts) {
   while (true) { const ym = y + '-' + String(m).padStart(2, '0'); if (ym > today.slice(0, 7)) break; months.push(ym); m++; if (m > 12) { m = 1; y++; } }
   const dim = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
   const ex = new Set((opts.exclude || []).map(String)); // kiosky ručně vyřazené z výpočtu
-  const all = Object.entries(st.kiosks || {}).map(([code, e]) => Object.assign({ code }, e)).filter((e) => cc === 'ALL' || e.country === cc);
+  const all = Object.entries(st.kiosks || {}).map(([code, e]) => Object.assign({ code }, e, { country: country(code, e.currency, e.label) })).filter((e) => cc === 'ALL' || e.country === cc);
   const kiosks = all.filter((e) => !ex.has(e.code));
   const monthIdx = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
   const rows = months.map((ym) => {
@@ -144,7 +153,7 @@ function report(st, opts) {
     const daysInMonth = Math.round((new Date(end) - new Date(mStart)) / 864e5) + 1;
     return { ym, partial: end !== mEnd, active, washes, opDays, avg: opDays > 0 ? washes / opDays : null, networkPerDay: daysInMonth > 0 ? washes / daysInMonth : null, kiosks: per.sort((a, b) => b.perDay - a.perDay) };
   });
-  const countries = {}; Object.values(st.kiosks || {}).forEach((e) => { countries[e.country] = (countries[e.country] || 0) + 1; });
+  const countries = {}; Object.entries(st.kiosks || {}).forEach(([code, e]) => { const c = country(code, e.currency, e.label); countries[c] = (countries[c] || 0) + 1; });
   // Seznam všech kiosků země (i vyřazených) pro zaškrtávání: praní za posledních 12 a 3 měsíce
   const last = months.slice(-13, -1), last3 = months.slice(-4, -1);
   const kioskList = all.map((e) => {
