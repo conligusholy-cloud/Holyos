@@ -137,7 +137,8 @@ module.exports = function mountNavstevnost(app, ctx) {
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:stretch">
       <div class="card" style="margin:0;border-color:rgba(79,209,255,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:200px"><div class="small muted" style="text-transform:uppercase;letter-spacing:.08em">Aktuální měsíc${cur ? ' · ' + esc(mName(cur.ym)) : ''}</div>
         <div style="font-size:72px;font-weight:800;color:#4fd1ff;line-height:1;margin:14px 0 10px;text-shadow:0 0 28px rgba(79,209,255,.35)">${cur ? f2(cur.avg) : '—'}</div>
-        <div class="small muted">praní na prádlomat a den${cur && cur.partial ? ' · do dneška (' + new Date().getDate() + '. den)' : ''}</div></div>
+        <div class="small muted">praní na prádlomat a den${cur && cur.partial ? ' · do dneška (' + new Date().getDate() + '. den)' : ''}</div>
+        ${d.updatedAt ? `<div class="small muted" style="margin-top:10px;opacity:.8">aktualizováno ${esc(new Date(d.updatedAt).toLocaleString('cs-CZ', { timeZone: 'Europe/Prague', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}</div>` : ''}</div>
       ${narokCard}</div>
       ${denniGraf(cur)}
       <div class="card tbl-wrap" style="margin-top:14px"><table><thead><tr><th>Měsíc</th><th style="text-align:right">Ø praní / den</th></tr></thead><tbody>
