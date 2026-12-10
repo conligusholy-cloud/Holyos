@@ -89,7 +89,6 @@ const T = {
       lead: 'Vyzkoušejte si podnikání s prádlomaty nanečisto — dřív, než do něj dáte vlastní peníze. V bezplatné hře Laundromat Tycoon vybíráte místa na skutečné mapě, počítáte nájem, energie a servis a sledujete, jestli se vám provozovna vyplatí. Je to totéž rozhodování, které s vámi jinak probereme na schůzce: tady si ho ale osaháte sami, bez rizika a hned teď.',
       points: ['Nanečisto, bez rizika', 'Skutečná místa na mapě', 'Nájem, energie i servis', 'Zdarma, bez instalace'],
       cta: 'Spustit hru',
-      note: 'Otevře se v nové záložce na pradlomaty.info. Účet si založíte jménem, bez e-mailu a hesla.',
       alt: 'Laundromat Tycoon — hra o budování sítě prádlomatů',
     },
     start: {
@@ -266,7 +265,6 @@ h3{font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
 .ghra h2{margin:14px 0 14px}
 .ghra .gpts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 26px;padding:0;list-style:none}
 .ghra .gpts li{padding:7px 14px;border-radius:99px;background:rgba(255,255,255,.04);border:1px solid var(--line2);font-size:13.5px;font-weight:600}
-.ghra .gnote{margin:16px 0 0;font-size:13px;color:var(--tx2)}
 .ghra .gim{position:relative;min-height:320px;background:radial-gradient(circle at 50% 50%,#1e4fb8 0%,#0b2a6b 55%,#070b14 100%);display:flex;align-items:center;justify-content:center;padding:26px}
 .ghra .gim img{position:relative;width:100%;max-width:420px;height:auto;aspect-ratio:1/1;object-fit:contain;display:block;border-radius:50%;filter:drop-shadow(0 18px 40px rgba(0,0,0,.45));transition:transform .3s}.ghra:hover .gim img{transform:scale(1.03) rotate(-1deg)}
 .ghra .gim:after{content:none}
@@ -432,7 +430,7 @@ function homePage(lang) {
     + '<p class="lead">' + esc(L.game.lead) + '</p>'
     + '<ul class="gpts">' + L.game.points.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>'
     + '<span class="btn btn-p">' + esc(L.game.cta) + ' ' + svg('arrow', 18) + '</span>'
-    + '<p class="gnote">' + esc(L.game.note) + '</p></div>'
+    + '</div>'
     + '<div class="gim"><img src="' + HRA_OBRAZEK + '" alt="' + esc(L.game.alt) + '" loading="lazy"'
     + ' onerror="var g=this.parentNode;g.parentNode.style.gridTemplateColumns=\'1fr\';g.style.display=\'none\'"></div>'
     + '</a></div></section>'
