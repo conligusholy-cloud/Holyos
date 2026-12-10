@@ -90,10 +90,9 @@ module.exports = function mountNavstevnost(app, ctx) {
       <div class="card" style="max-width:560px;border-color:rgba(79,209,255,.45)"><div class="small muted">Aktuální měsíc${cur ? ' · ' + esc(mName(cur.ym)) : ''}</div>
         <div style="font-size:44px;font-weight:800;color:#4fd1ff;line-height:1.1;margin:4px 0">${cur ? f2(cur.avg) : '—'}</div>
         <div class="small muted">praní na prádlomat a den${cur ? ' · ' + f0(cur.active) + ' prádlomatů' + (cur.partial ? ' · do dneška (' + new Date().getDate() + '. den)' : '') : ''}</div></div>
-      <div class="card tbl-wrap" style="margin-top:14px"><table><thead><tr><th>Měsíc</th><th style="text-align:right">Prádlomatů v provozu</th><th style="text-align:right">Praní celkem</th><th style="text-align:right">Ø praní / prádlomat / den</th></tr></thead><tbody>
-        ${rows.map((r) => `<tr><td>${esc(mName(r.ym))}${r.partial ? ' <span class="badge invited">běží</span>' : ''}</td><td style="text-align:right">${f0(r.active)}</td><td style="text-align:right">${f0(r.washes)}</td><td style="text-align:right"><b>${f2(r.avg)}</b></td></tr>`).join('')}
-      </tbody></table></div>
-      <p class="small muted" style="margin-top:10px">Počítá se jen praní (sušení ne). Běžící měsíc se počítá do dneška. Data od ${esc(mOd(OD))}, obnovují se několikrát denně.</p>`}`;
+      <div class="card tbl-wrap" style="margin-top:14px"><table><thead><tr><th>Měsíc</th><th style="text-align:right">Ø praní / prádlomat / den</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr><td>${esc(mName(r.ym))}${r.partial ? ' <span class="badge invited">běží</span>' : ''}</td><td style="text-align:right"><b>${f2(r.avg)}</b></td></tr>`).join('')}
+      </tbody></table></div>`}`;
     res.send(V.layout({ title: 'Návštěvnost', user: s.nick, nav: V.userNav(s), active: 'navst', help: null, body }));
   }));
 
