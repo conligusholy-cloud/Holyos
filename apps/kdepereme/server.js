@@ -1,0 +1,110 @@
+// Kde pereme (kdepereme.cz) — veřejný web sítě samoobslužných prádelen.
+// Samostatná Railway služba. Vlastní databázi nemá: obsah (provozovny, ceník,
+// FAQ, texty) spravuje Tomáš v HolyOS v modulu „Kde pereme" a tenhle server si
+// ho tahá přes servisní JWT (obsah.js).
+'use strict';
+const express = require('express');
+const OBSAH = require('./obsah');
+const S = require('./stranky');
+
+const PORT = process.env.PORT || 8080;
+const PUBLIC_URL = String(process.env.PUBLIC_URL || 'https://www.kdepereme.cz').replace(/\/$/, '');
+const KANON_HOST = PUBLIC_URL.replace(/^https?:\/\//, '');
+const url = { zaklad: PUBLIC_URL };
+
+const app = express();
+app.set('trust proxy', true);
+app.disable('x-powered-by');
+app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin'); next(); });
+
+// Jedna adresa, jedna stránka. www a bez www by jinak byly pro vyhledávač dva
+// weby a síla odkazů by se mezi ně rozdělila. Přepisujeme jen druhou variantu
+// téhož jména — Railway doména ani healthcheck se tím nedotknou.
+app.use((req, res, next) => {
+  const host = String(req.headers.host || '').toLowerCase();
+  const druha = KANON_HOST.startsWith('www.') ? KANON_HOST.slice(4) : 'www.' + KANON_HOST;
+  if (host === druha) return res.redirect(301, PUBLIC_URL + req.originalUrl);
+  next();
+});
+
+// Staré adresy webu (/cs/map/ …) — ať odkazy odjinud a pozice ve vyhledávání nespadnou do 404.
+const STARE = {
+  '/cs': '/', '/cs/': '/',
+  '/cs/map': '/provozovny', '/cs/map/': '/provozovny',
+  '/cs/faq': '/faq', '/cs/faq/': '/faq',
+  '/cs/pricing': '/cenik', '/cs/pricing/': '/cenik',
+  '/cs/press': '/media', '/cs/press/': '/media',
+  '/cs/contact': '/kontakt', '/cs/contact/': '/kontakt',
+  '/mapa': '/provozovny', '/pricing': '/cenik', '/contact': '/kontakt',
+};
+app.use((req, res, next) => {
+  const c = STARE[req.path];
+  if (c) return res.redirect(301, c);
+  // koncové lomítko pryč (/cenik/ → /cenik)
+  if (req.path.length > 1 && req.path.endsWith('/')) return res.redirect(301, req.path.slice(0, -1) + (req.url.slice(req.path.length) || ''));
+  next();
+});
+
+const posli = (res, html) => res.set('Content-Type', 'text/html; charset=utf-8').set('Cache-Control', 'public, max-age=60').send(html);
+const stranka = (fn) => async (req, res, next) => { try { posli(res, fn(await OBSAH.obsah(), url)); } catch (e) { next(e); } };
+
+app.get('/', stranka(S.domu));
+app.get('/provozovny', stranka(S.provozovny));
+app.get('/cenik', stranka(S.cenik));
+app.get('/faq', stranka(S.faq));
+app.get('/kontakt', stranka(S.kontakt));
+app.get('/media', stranka(S.media));
+
+// ── Co čte robot ──────────────────────────────────────────────────────────
+const STRANKY = [
+  { cesta: '/', priorita: '1.0', zmena: 'weekly' },
+  { cesta: '/provozovny', priorita: '0.9', zmena: 'weekly' },
+  { cesta: '/cenik', priorita: '0.8', zmena: 'monthly' },
+  { cesta: '/faq', priorita: '0.7', zmena: 'monthly' },
+  { cesta: '/kontakt', priorita: '0.5', zmena: 'yearly' },
+  { cesta: '/media', priorita: '0.3', zmena: 'yearly' },
+];
+
+app.get('/sitemap.xml', (req, res) => {
+  const dnes = new Date().toISOString().slice(0, 10);
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    STRANKY.map((s) => `  <url><loc>${PUBLIC_URL}${s.cesta === '/' ? '/' : s.cesta}</loc><lastmod>${dnes}</lastmod><changefreq>${s.zmena}</changefreq><priority>${s.priorita}</priority></url>`).join('\n') +
+    '\n</urlset>\n';
+  res.set('Content-Type', 'application/xml; charset=utf-8').set('Cache-Control', 'public, max-age=3600').send(xml);
+});
+
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').send('User-agent: *\nAllow: /\n\nSitemap: ' + PUBLIC_URL + '/sitemap.xml\n');
+});
+
+app.get('/favicon.svg', (req, res) => {
+  res.set('Content-Type', 'image/svg+xml').set('Cache-Control', 'public, max-age=86400').send(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0ea5a4"/>' +
+    '<circle cx="32" cy="34" r="17" fill="none" stroke="#fff" stroke-width="4"/>' +
+    '<path d="M16 36c5-4 10-4 16 0s11 4 16 0v9a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6z" fill="#fff" opacity=".55"/>' +
+    '<circle cx="48" cy="14" r="4" fill="#fff"/></svg>');
+});
+
+app.get('/api/health', async (req, res) => {
+  const st = OBSAH.stav();
+  res.json({ ok: true, obsah: st.maData ? 'načten' : 'nouzový', chyba: st.chyba || null, cas: new Date().toISOString() });
+});
+
+// Ruční shození cache (po úpravě obsahu v HolyOS se dá vynutit okamžitě).
+app.get('/api/obnovit', (req, res) => {
+  if (!process.env.KP_SSO_SECRET || req.query.k !== process.env.KP_SSO_SECRET) return res.status(403).json({ error: 'Neautorizováno' });
+  OBSAH.zahodCache();
+  res.json({ ok: true });
+});
+
+app.use(async (req, res) => {
+  try { res.status(404); posli(res, S.nenalezeno(await OBSAH.obsah(), url)); }
+  catch (e) { res.status(404).type('text/plain').send('Stránka nenalezena'); }
+});
+
+app.use((err, req, res, next) => {
+  console.error('[kdepereme]', err && err.stack || err);
+  res.status(500).type('text/plain; charset=utf-8').send('Na webu se něco pokazilo. Zkuste to prosím za chvíli znovu.');
+});
+
+app.listen(PORT, () => console.log('[kdepereme] poslouchám na ' + PORT + ', veřejná adresa ' + PUBLIC_URL));

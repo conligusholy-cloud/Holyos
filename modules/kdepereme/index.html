@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Kde pereme | HOLYOS</title>
+  <link rel="icon" type="image/svg+xml" href="../../logo-holyos-icon.svg">
+  <base href="../../">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <style>
+    /* HolyOS — obsah veřejného webu kdepereme.cz */
+    .main-wrapper { margin-left: var(--sidebar-w); flex: 1; min-height: 100vh; display: flex; flex-direction: column; }
+    .page-header { display:flex; align-items:center; gap:12px; padding:20px 24px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+    .page-header h1 { font-size:18px; font-weight:700; margin:0; }
+    .page-header .sub { font-size:13px; color:var(--text2); flex:1 1 320px; }
+    .tabs { display:flex; gap:4px; padding:0 24px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+    .tab-btn { background:none; border:none; border-bottom:2px solid transparent; color:var(--text2); padding:10px 14px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+    .tab-btn.active { color:var(--text); border-bottom-color:#0ea5a4; }
+    .content { padding:16px 24px 32px; }
+    .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
+    .bar input[type=search] { flex:1 1 220px; max-width:320px; }
+    button.p, button.g { border-radius:8px; padding:8px 14px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; border:1px solid var(--border); }
+    button.p { background:#0ea5a4; border-color:#0ea5a4; color:#04211f; }
+    button.g { background:var(--surface2); color:var(--text); }
+    button.p:disabled { opacity:.5; cursor:default; }
+    input, textarea, select { background:var(--surface2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font:inherit; font-size:13px; width:100%; }
+    textarea { resize:vertical; min-height:70px; }
+    .karta { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+    .karta h3 { margin:0 0 10px; font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--text2); }
+    .mrizka { display:grid; gap:10px; }
+    .m2 { grid-template-columns:1fr 1fr; }
+    .m3 { grid-template-columns:2fr 2fr 1fr; }
+    .m4 { grid-template-columns:3fr 3fr 2fr 1fr 1fr; }
+    .k { font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; margin-bottom:3px; display:block; }
+    .radek { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:8px; }
+    .radek .hl { display:flex; gap:10px; align-items:center; margin-bottom:8px; }
+    .radek .hl b { flex:1; font-size:14px; }
+    .smaz { background:none; border:1px solid rgba(239,68,68,.4); color:#ef4444; border-radius:8px; padding:5px 10px; font:inherit; font-size:12px; cursor:pointer; }
+    .muted { color:var(--text2); font-size:12px; }
+    .stav { font-size:12px; color:var(--text2); margin-left:auto; }
+    .stav.ok { color:#22c55e; } .stav.err { color:#ef4444; }
+    .pill { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--text2); }
+    @media (max-width:900px) { .m2,.m3,.m4 { grid-template-columns:1fr; } .main-wrapper { margin-left:0; } }
+  </style>
+</head>
+<body>
+  <aside id="sidebar" class="sidebar"></aside>
+  <div class="main-wrapper">
+    <div class="page-header">
+      <h1>🧼 Kde pereme <span style="font-weight:400;color:var(--text2);font-size:14px">· obsah webu kdepereme.cz</span></h1>
+      <span class="sub">Co je tady uložené, to se zobrazuje zákazníkům na webu. Změna se na webu projeví do minuty.</span>
+      <a id="web" href="#" target="_blank" rel="noopener" class="pill" style="text-decoration:none">🌐 Otevřít web ↗</a>
+      <button class="p" id="ulozit" type="button" disabled>Uložit změny</button>
+      <span class="stav" id="stav">Načítám…</span>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-t="prov" type="button">📍 Provozovny</button>
+      <button class="tab-btn" data-t="cenik" type="button">💳 Ceník</button>
+      <button class="tab-btn" data-t="faq" type="button">❓ FAQ</button>
+      <button class="tab-btn" data-t="texty" type="button">✍️ Texty a kontakt</button>
+    </div>
+
+    <div class="content" id="t-prov">
+      <div class="bar">
+        <input type="search" id="hledat" placeholder="Hledat v provozovnách…">
+        <span class="muted" id="pocet"></span>
+        <button class="g" type="button" id="pridat">+ Přidat provozovnu</button>
+        <button class="g" type="button" id="hromadne">Vložit hromadně</button>
+      </div>
+      <div class="karta" id="imp" style="display:none">
+        <h3>Hromadné vložení</h3>
+        <p class="muted" style="margin:0 0 8px">Jeden řádek = jedna provozovna, hodnoty oddělené středníkem:<br>
+          <code>Název;Adresa;Město;zeměpisná šířka;zeměpisná délka</code> — souřadnice jsou nepovinné, bez nich se místo neukáže na mapě, jen v seznamu.</p>
+        <textarea id="imp-text" style="min-height:140px" placeholder="Tesco Ostrava-Třebovice;Třebovická 5390/1;Ostrava;49.8285;18.2012"></textarea>
+        <div class="bar" style="margin:10px 0 0">
+          <label class="pill"><input type="checkbox" id="imp-nahradit" style="width:auto"> Nahradit dosavadní seznam</label>
+          <button class="p" type="button" id="imp-ok">Vložit</button>
+          <button class="g" type="button" id="imp-zrus">Zrušit</button>
+        </div>
+      </div>
+      <div id="seznam"></div>
+    </div>
+
+    <div class="content" id="t-cenik" style="display:none">
+      <div class="bar"><span class="muted">Karty ceníku v pořadí, v jakém se ukážou na webu.</span><button class="g" type="button" id="cenik-pridat">+ Přidat kartu</button></div>
+      <div id="cenik"></div>
+    </div>
+
+    <div class="content" id="t-faq" style="display:none">
+      <div class="bar"><span class="muted">Otázky a odpovědi. Web je vypisuje i pro vyhledávače, takže se mohou objevit přímo ve výsledcích Googlu.</span><button class="g" type="button" id="faq-pridat">+ Přidat otázku</button></div>
+      <div id="faq"></div>
+    </div>
+
+    <div class="content" id="t-texty" style="display:none">
+      <div class="karta">
+        <h3>Úvodní obrazovka</h3>
+        <div class="mrizka">
+          <div><label class="k">Nadpis</label><input id="x-h1"></div>
+          <div><label class="k">Podnadpis</label><textarea id="x-h2"></textarea></div>
+          <div><label class="k">Poznámka pod tlačítky</label><textarea id="x-h3"></textarea></div>
+        </div>
+      </div>
+      <div class="karta">
+        <h3>Kontakt a patička</h3>
+        <div class="mrizka m2">
+          <div><label class="k">Zákaznická linka</label><input id="x-linka"></div>
+          <div><label class="k">E-mail (nepovinný)</label><input id="x-email"></div>
+          <div><label class="k">Provozovatel</label><input id="x-prov"></div>
+          <div><label class="k">IČO</label><input id="x-ico"></div>
+          <div style="grid-column:1/-1"><label class="k">Adresa</label><input id="x-adresa"></div>
+          <div><label class="k">Facebook</label><input id="x-fb"></div>
+          <div><label class="k">LinkedIn</label><input id="x-li"></div>
+          <div><label class="k">YouTube</label><input id="x-yt"></div>
+          <div><label class="k">Odkaz „Spolupráce"</label><input id="x-sp"></div>
+        </div>
+      </div>
+      <div class="karta">
+        <h3>Recenze zákazníků</h3>
+        <div class="bar" style="margin:0 0 10px"><span class="muted">Co o prádelnách napsali lidé na Googlu.</span><button class="g" type="button" id="rec-pridat">+ Přidat recenzi</button></div>
+        <div id="recenze"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var s = document.createElement('script');
+    s.src = 'js/sidebar.js?v=' + Date.now();
+    s.onload = function () { renderSidebar('kdepereme'); };
+    document.head.appendChild(s);
+  </script>
+  <script>
+  (function () {
+    var O = null, SPINAVE = false;
+    var $ = function (id) { return document.getElementById(id); };
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function zmena() { SPINAVE = true; $('ulozit').disabled = false; $('stav').className = 'stav'; $('stav').textContent = 'Neuložené změny'; }
+    function stav(t, cls) { $('stav').textContent = t; $('stav').className = 'stav' + (cls ? ' ' + cls : ''); }
+
+    async function api(method, url, body) {
+      var r = await fetch(url, { method: method, credentials: 'include', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(j.error || ('Chyba ' + r.status));
+      return j;
+    }
+
+    // ── Provozovny ────────────────────────────────────────────────────────
+    function kresliProvozovny() {
+      var q = ($('hledat').value || '').toLowerCase().trim();
+      var vse = O.provozovny || [];
+      var v = q ? vse.filter(function (p) { return ((p.nazev || '') + ' ' + (p.adresa || '') + ' ' + (p.mesto || '')).toLowerCase().indexOf(q) >= 0; }) : vse;
+      var naMape = vse.filter(function (p) { return p.lat != null && p.lng != null; }).length;
+      $('pocet').textContent = vse.length + ' provozoven · ' + naMape + ' se souřadnicemi' + (q ? ' · zobrazeno ' + v.length : '');
+      $('seznam').innerHTML = v.length ? v.map(function (p) {
+        var i = vse.indexOf(p);
+        return '<div class="radek" data-i="' + i + '">' +
+          '<div class="hl"><b>' + esc(p.nazev || '(bez názvu)') + '</b>' +
+          '<label class="pill"><input type="checkbox" class="f-ver" style="width:auto"' + (p.verejne !== false ? ' checked' : '') + '> na webu</label>' +
+          '<button class="smaz" type="button">Smazat</button></div>' +
+          '<div class="mrizka m4">' +
+          '<div><label class="k">Název</label><input class="f-nazev" value="' + esc(p.nazev) + '"></div>' +
+          '<div><label class="k">Adresa</label><input class="f-adresa" value="' + esc(p.adresa) + '"></div>' +
+          '<div><label class="k">Město</label><input class="f-mesto" value="' + esc(p.mesto) + '"></div>' +
+          '<div><label class="k">Šířka</label><input class="f-lat" value="' + (p.lat == null ? '' : p.lat) + '"></div>' +
+          '<div><label class="k">Délka</label><input class="f-lng" value="' + (p.lng == null ? '' : p.lng) + '"></div>' +
+          '</div></div>';
+      }).join('') : '<p class="muted">' + (vse.length ? 'Nic nenalezeno.' : 'Zatím tu žádná provozovna není. Přidej ji tlačítkem výše, nebo vlož celý seznam najednou.') + '</p>';
+    }
+    $('seznam').addEventListener('input', function (e) {
+      var r = e.target.closest('.radek'); if (!r) return;
+      var p = O.provozovny[+r.dataset.i]; if (!p) return;
+      var m = { 'f-nazev': 'nazev', 'f-adresa': 'adresa', 'f-mesto': 'mesto' };
+      var cls = e.target.className;
+      if (m[cls]) p[m[cls]] = e.target.value;
+      else if (cls === 'f-lat' || cls === 'f-lng') { var n = parseFloat(String(e.target.value).replace(',', '.')); p[cls === 'f-lat' ? 'lat' : 'lng'] = isFinite(n) ? n : null; }
+      else if (cls === 'f-ver') p.verejne = e.target.checked;
+      zmena();
+    });
+    $('seznam').addEventListener('click', function (e) {
+      if (!e.target.classList.contains('smaz')) return;
+      var r = e.target.closest('.radek'); O.provozovny.splice(+r.dataset.i, 1); zmena(); kresliProvozovny();
+    });
+    $('hledat').addEventListener('input', kresliProvozovny);
+    $('pridat').addEventListener('click', function () {
+      O.provozovny.unshift({ id: 'p' + Date.now().toString(36), nazev: '', adresa: '', mesto: '', lat: null, lng: null, verejne: true });
+      zmena(); kresliProvozovny();
+    });
+    $('hromadne').addEventListener('click', function () { $('imp').style.display = $('imp').style.display === 'none' ? '' : 'none'; });
+    $('imp-zrus').addEventListener('click', function () { $('imp').style.display = 'none'; });
+    $('imp-ok').addEventListener('click', async function () {
+      if (SPINAVE && !confirm('Máš neuložené změny — hromadné vložení je přepíše. Pokračovat?')) return;
+      try {
+        stav('Vkládám…');
+        var j = await api('POST', '/api/kdepereme/provozovny/import', { text: $('imp-text').value, nahradit: $('imp-nahradit').checked });
+        O = j.obsah; SPINAVE = false; $('ulozit').disabled = true;
+        $('imp').style.display = 'none'; $('imp-text').value = '';
+        kresliVse(); stav('Vloženo ' + j.pridano + ' · celkem ' + j.celkem, 'ok');
+      } catch (e) { stav(e.message, 'err'); }
+    });
+
+    // ── Opakované seznamy (ceník, FAQ, recenze) ───────────────────────────
+    function seznam(el, data, html, mapa) {
+      el.innerHTML = data.length ? data.map(function (x, i) { return '<div class="radek" data-i="' + i + '">' + html(x) + '</div>'; }).join('') : '<p class="muted">Zatím prázdné.</p>';
+      el.oninput = function (e) {
+        var r = e.target.closest('.radek'); if (!r) return;
+        var x = data[+r.dataset.i]; var pole = mapa[e.target.className];
+        if (pole === 'polozky') x.polozky = e.target.value.split('\n').map(function (t) { return t.trim(); }).filter(Boolean);
+        else if (pole) x[pole] = e.target.value;
+        zmena();
+      };
+      el.onclick = function (e) {
+        if (!e.target.classList.contains('smaz')) return;
+        data.splice(+e.target.closest('.radek').dataset.i, 1); zmena();
+        seznam(el, data, html, mapa);
+      };
+    }
+    function kresliCenik() {
+      seznam($('cenik'), O.cenik, function (x) {
+        return '<div class="hl"><b>' + esc(x.nazev || '(nová karta)') + '</b><button class="smaz" type="button">Smazat</button></div>' +
+          '<div class="mrizka m3">' +
+          '<div><label class="k">Název</label><input class="c-nazev" value="' + esc(x.nazev) + '"></div>' +
+          '<div><label class="k">Dodatek (např. + 30 Kč aviváž)</label><input class="c-dodatek" value="' + esc(x.dodatek) + '"></div>' +
+          '<div><label class="k">Cena</label><input class="c-cena" value="' + esc(x.cena) + '"></div>' +
+          '</div><div style="margin-top:10px"><label class="k">Co do ní dáte (každý řádek jedna položka)</label>' +
+          '<textarea class="c-polozky">' + esc((x.polozky || []).join('\n')) + '</textarea></div>';
+      }, { 'c-nazev': 'nazev', 'c-dodatek': 'dodatek', 'c-cena': 'cena', 'c-polozky': 'polozky' });
+    }
+    function kresliFaq() {
+      seznam($('faq'), O.faq, function (x) {
+        return '<div class="hl"><b>' + esc(x.otazka || '(nová otázka)') + '</b><button class="smaz" type="button">Smazat</button></div>' +
+          '<div><label class="k">Otázka</label><input class="q-o" value="' + esc(x.otazka) + '"></div>' +
+          '<div style="margin-top:8px"><label class="k">Odpověď</label><textarea class="q-a">' + esc(x.odpoved) + '</textarea></div>';
+      }, { 'q-o': 'otazka', 'q-a': 'odpoved' });
+    }
+    function kresliRecenze() {
+      seznam($('recenze'), O.recenze, function (x) {
+        return '<div class="hl"><b>' + esc(x.autor || '(nová recenze)') + '</b><button class="smaz" type="button">Smazat</button></div>' +
+          '<div><label class="k">Text</label><textarea class="r-t">' + esc(x.text) + '</textarea></div>' +
+          '<div class="mrizka m2" style="margin-top:8px"><div><label class="k">Autor</label><input class="r-a" value="' + esc(x.autor) + '"></div>' +
+          '<div><label class="k">Zdroj</label><input class="r-z" value="' + esc(x.zdroj) + '"></div></div>';
+      }, { 'r-t': 'text', 'r-a': 'autor', 'r-z': 'zdroj' });
+    }
+    $('cenik-pridat').addEventListener('click', function () { O.cenik.push({ cena: '', mena: 'Kč', nazev: '', dodatek: '', polozky: [] }); zmena(); kresliCenik(); });
+    $('faq-pridat').addEventListener('click', function () { O.faq.push({ otazka: '', odpoved: '' }); zmena(); kresliFaq(); });
+    $('rec-pridat').addEventListener('click', function () { O.recenze.push({ text: '', autor: '', zdroj: 'Google' }); zmena(); kresliRecenze(); });
+
+    // ── Texty a kontakt ───────────────────────────────────────────────────
+    var TEXTY = { 'x-h1': ['texty', 'hero_nadpis'], 'x-h2': ['texty', 'hero_podnadpis'], 'x-h3': ['texty', 'hero_poznamka'],
+      'x-linka': ['kontakt', 'linka'], 'x-email': ['kontakt', 'email'], 'x-prov': ['kontakt', 'provozovatel'], 'x-ico': ['kontakt', 'ico'],
+      'x-adresa': ['kontakt', 'adresa'], 'x-fb': ['kontakt', 'facebook'], 'x-li': ['kontakt', 'linkedin'], 'x-yt': ['kontakt', 'youtube'], 'x-sp': ['kontakt', 'spoluprace_url'] };
+    function kresliTexty() {
+      Object.keys(TEXTY).forEach(function (id) { var c = TEXTY[id]; $(id).value = (O[c[0]] || {})[c[1]] || ''; });
+      kresliRecenze();
+    }
+    Object.keys(TEXTY).forEach(function (id) {
+      $(id).addEventListener('input', function () { var c = TEXTY[id]; O[c[0]] = O[c[0]] || {}; O[c[0]][c[1]] = $(id).value; zmena(); });
+    });
+
+    function kresliVse() { kresliProvozovny(); kresliCenik(); kresliFaq(); kresliTexty(); }
+
+    // ── Záložky, uložení, načtení ─────────────────────────────────────────
+    document.querySelectorAll('.tab-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.querySelectorAll('.tab-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+        ['prov', 'cenik', 'faq', 'texty'].forEach(function (t) { $('t-' + t).style.display = t === b.dataset.t ? '' : 'none'; });
+      });
+    });
+    $('ulozit').addEventListener('click', async function () {
+      try {
+        stav('Ukládám…'); $('ulozit').disabled = true;
+        var j = await api('PUT', '/api/kdepereme/obsah', { obsah: O });
+        O = j.obsah; SPINAVE = false; kresliVse(); stav('Uloženo', 'ok');
+      } catch (e) { stav(e.message, 'err'); $('ulozit').disabled = false; }
+    });
+    window.addEventListener('beforeunload', function (e) { if (SPINAVE) { e.preventDefault(); e.returnValue = ''; } });
+
+    (async function () {
+      try {
+        var j = await api('GET', '/api/kdepereme/obsah');
+        O = j.obsah; kresliVse(); stav('Načteno');
+        var w = (O.kontakt && O.kontakt.web) || 'https://www.kdepereme.cz';
+        $('web').href = w;
+      } catch (e) { stav(e.message, 'err'); }
+    })();
+  })();
+  </script>
+</body>
+</html>

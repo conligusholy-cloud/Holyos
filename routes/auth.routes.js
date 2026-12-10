@@ -404,6 +404,7 @@ async function externalSectionsFor(user) {
       out.push({ id: 'bsweb', name: 'Best Series - WEB', icon: '&#128229;', color: '#2f6df6', href: '/modules/bs-web-poptavky/index.html', internal: true });
       out.push({ id: 'ads', name: 'Centrum reklamy', icon: '&#128227;', color: '#f59e0b', href: '/modules/centrum-reklamy/index.html', internal: true });
       out.push({ id: 'akciovka', name: 'Akciovka', icon: '&#128200;', color: '#22c55e', href: '/modules/akciovka/index.html', internal: true }); // kalkulačka Prádlomatu, dividend a ceny akcie
+      out.push({ id: 'kdepereme', name: 'Kde pereme', icon: '&#129532;', color: '#0ea5a4', href: '/modules/kdepereme/index.html', internal: true }); // obsah webu kdepereme.cz
       out.push({ id: 'milionar', name: 'Laundromat Tycoon (hra)', icon: '&#127918;', color: '#7c5cff', href: '/modules/milionar/index.html', internal: true });
     }
   } catch (e) { /* bez sekce */ }
@@ -1475,7 +1476,9 @@ router.use('/lm/accounts', require('./lm-accounts.routes'));
 router.use('/lm/vc', require('./lm-videocall.routes'));
 router.use('/lm/support', require('./lm-support.routes'));
 router.use('/lm/offers', require('./lm-offers.routes')); // nabídky korporátům (obchodní návrhy) z administrace laundromats.eu
-router.use('/lm/orlen', require('./lm-orlen.routes'));   // spolupráce Orlen — seznam partnerů, kteří by prádlomaty zainvestovali
+router.use('/lm/orlen', require('./lm-orlen.routes'));
+// Kde pereme — server webu kdepereme.cz si sem chodí pro obsah (servisní JWT KP_SSO_SECRET)
+router.use('/kp', require('./kdepereme.routes').serviceRouter);   // spolupráce Orlen — seznam partnerů, kteří by prádlomaty zainvestovali
 router.use('/lm/i18n', require('./lm-i18n.routes')); // automatický překlad nových textů laundromats.eu (EN/PL) // Podpora Laundromats (chat) — servisní API pro laundromats.eu
 router.get('/lm/products', async (req, res, next) => {
   try {
