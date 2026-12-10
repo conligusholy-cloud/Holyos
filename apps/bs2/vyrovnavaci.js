@@ -211,10 +211,13 @@ module.exports = function mountVyrovnavaci(app, ctx) {
     const out = { period: per.p, month: per.m, cur, pct: pctOf(u), total: null, pay: null, toBalance: null, balance: bal, requested: 0, available: null };
     // Pohyby vyrovnávacího účtu pro uživatele: každý pohyb se úročí od svého data — u každého úrok do dneška
     // pohyby bez VS (starší, nebo právě zapsané) dostanou náhodný VS při prvním zobrazení
+    const loadEntries = async () => {
     for (const x of (await q('SELECT id FROM balance_entries WHERE supporter_id=$1 AND vs IS NULL AND kind <> $2', [id, 'interest'])).rows) { try { await assignBalanceVs(q, x.id); } catch (e) { console.warn('[bs2] VS pohybu:', e.message); } }
     out.entries = (await q('SELECT * FROM balance_entries WHERE supporter_id=$1 AND currency=$2 ORDER BY COALESCE(value_date, created_at) DESC, id DESC LIMIT 300', [id, cur])).rows.map((e) => ({
       at: e.created_at, from: e.kind === 'interest' ? null : (e.value_date || e.created_at), kind: e.kind, label: KIND[e.kind] || e.kind, period: e.period || null,
       amount: r2(e.amount), rate: e.kind === 'interest' ? null : Number(e.rate_pa != null ? e.rate_pa : RATE_PA), accrued: r2(accrOf(e)), note: e.note || null, request_id: e.request_id || null, vs: e.vs || null }));
+    };
+    await loadEntries();
     out.min = MIN_PAYOUT[cur];
     // Podíl k výplatě za minulý měsíc — jen když je zadaná jeho návštěvnost
     const has = !!(pr && pr.avg_visits != null);
@@ -241,6 +244,13 @@ module.exports = function mountVyrovnavaci(app, ctx) {
     // z toho naspořeno z minulých měsíců (co zbývá nad podíl za poslední měsíc)
     out.carry = has ? Math.max(0, r2(out.available - Math.max(0, r2((sp.pay || 0) - out.requested)))) : out.available;
     out.belowMin = out.available > 0 && out.available < out.min;
+    // Pod minimem výběru (100 Kč / 4 €) si uživatel o výběr požádat nemůže — podíl pro vyrovnávací účet
+    // se mu proto připíše hned (každý měsíc jen jednou), částka k výběru se dál sčítá do dalších měsíců.
+    if (out.available < out.min) {
+      let booked = 0;
+      for (const x of pers) { try { const r = await bookUser(u, x.period, Number(x.avg_visits), 'automaticky (pod minimem výběru)'); if (r.credit) booked++; } catch (e) { console.warn('[bs2] připsání na vyrovnávací účet:', e.message); } }
+      if (booked) { out.balance = ((await balances([id])).get(id) || {})[cur] || 0; await loadEntries(); }
+    }
     if (!has && out.available <= 0) out.available = null; // za minulý měsíc se teprve počítá a nic naspořeno není
     return out;
   }
