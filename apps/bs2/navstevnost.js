@@ -5,7 +5,7 @@
 'use strict';
 
 module.exports = function mountNavstevnost(app, ctx) {
-  const { q, requireAdmin, wrap, V, log, holyosFetch, HOLYOS_URL } = ctx;
+  const { q, requireAdmin, requireUser, wrap, V, log, holyosFetch, HOLYOS_URL } = ctx;
   const esc = V.esc;
   const MN = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
   const MNG = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
@@ -70,6 +70,31 @@ module.exports = function mountNavstevnost(app, ctx) {
     const periods = (await q('SELECT period, avg_visits FROM vybery_periods')).rows.reduce((o, x) => { o[x.period] = x.avg_visits; return o; }, {});
     const sel = /^\d{4}-\d{2}$/.test(String(req.query.m || '')) ? String(req.query.m) : null;
     res.send(page(req.admin, data, err, { country, ramp, sel, periods, visible, allList, msg: String(req.query.msg || '').slice(0, 200) }));
+  }));
+
+  // ── Uživatelská stránka /navstevnost (jen typ Stávající): aktuální měsíc + přehled měsíců, bez seznamu prádlomatů ──
+  app.get('/navstevnost', wrap(requireUser), wrap(async (req, res) => {
+    const s = req.user;
+    if (!s || s.user_type !== 'standard') return res.status(404).send(V.errorPage('Stránka nenalezena', 'Tato stránka neexistuje.', '/'));
+    let d = null;
+    try {
+      const ex = await getExclude();
+      const r = await holyosFetch('GET', '/api/auth/bs2/kiosk-visits?from=' + OD + '&country=ALL&ramp=0' + (ex.length ? '&exclude=' + encodeURIComponent(ex.join(',')) : ''), null, 20000);
+      if (r.ok) d = await r.json();
+    } catch (e) { d = null; }
+    const rows = d && d.months ? d.months.slice().reverse() : [];
+    const cur = rows.find((r) => r.partial) || rows[0] || null;
+    const body = `<h2 style="display:flex;align-items:center;gap:8px;margin:22px 0 6px">Návštěvnost prádlomatů</h2>
+      <p class="muted" style="margin:0 0 16px">Průměrný počet zákazníků (praní) na jeden prádlomat za den.</p>
+      ${!d ? '<div class="card">Data se právě připravují — zkuste to prosím za chvíli.</div>' : `
+      <div class="card" style="max-width:560px;border-color:rgba(79,209,255,.45)"><div class="small muted">Aktuální měsíc${cur ? ' · ' + esc(mName(cur.ym)) : ''}</div>
+        <div style="font-size:44px;font-weight:800;color:#4fd1ff;line-height:1.1;margin:4px 0">${cur ? f2(cur.avg) : '—'}</div>
+        <div class="small muted">praní na prádlomat a den${cur ? ' · ' + f0(cur.active) + ' prádlomatů' + (cur.partial ? ' · do dneška (' + new Date().getDate() + '. den)' : '') : ''}</div></div>
+      <div class="card tbl-wrap" style="margin-top:14px"><table><thead><tr><th>Měsíc</th><th style="text-align:right">Prádlomatů v provozu</th><th style="text-align:right">Praní celkem</th><th style="text-align:right">Ø praní / prádlomat / den</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr><td>${esc(mName(r.ym))}${r.partial ? ' <span class="badge invited">běží</span>' : ''}</td><td style="text-align:right">${f0(r.active)}</td><td style="text-align:right">${f0(r.washes)}</td><td style="text-align:right"><b>${f2(r.avg)}</b></td></tr>`).join('')}
+      </tbody></table></div>
+      <p class="small muted" style="margin-top:10px">Počítá se jen praní (sušení ne). Běžící měsíc se počítá do dneška. Data od ${esc(mOd(OD))}, obnovují se několikrát denně.</p>`}`;
+    res.send(V.layout({ title: 'Návštěvnost', user: s.nick, nav: V.userNav(s), active: 'navst', help: null, body }));
   }));
 
   app.post('/admin/navstevnost/refresh', requireAdmin, wrap(async (req, res) => {

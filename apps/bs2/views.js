@@ -424,6 +424,7 @@ const userNav = (s) => {
   if (s && ['seller', 'standard'].includes(s.user_type)) nav.push({ id: 'net', href: '/sit', label: 'Partnerská síť', icon: 'network' });
   nav.push({ id: 'mine', href: '/moje-pradlomaty', label: 'Moje svoboda', icon: 'sun', dot: !!(s && s.new_docs > 0), pay: !!(s && s.unpaid_docs > 0) }, { id: 'credit', href: '/discount-credit', label: 'Discount Credit', icon: 'bolt' });
   if (vyberyVisible(s)) nav.push({ id: 'vybery', href: '/vybery', label: 'Výběry', icon: 'wallet' });
+  if (s && s.user_type === 'standard') nav.push({ id: 'navst', href: '/navstevnost', label: 'Návštěvnost', icon: 'chart' }); // průměrná návštěvnost kiosků (jen Stávající)
   if (s && s.ai_chat_on) nav.push({ id: 'aichat', href: '/ai-chat', label: 'AI chat', icon: 'chat' });
   // Aplikace pro hledání lokalit: zapnuté v adminu (zaškrtávátka) nebo už zakoupený balíček
   if (s && (s.loc_app_location || s.location_package)) nav.push({ id: 'loc', href: '/lokalita', label: 'Prověření lokality', icon: 'box' });

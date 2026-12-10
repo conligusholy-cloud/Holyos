@@ -2276,7 +2276,7 @@ app.get('/admin/podpora/poll', requireAdmin, wrap(async (req, res) => {
 // ── Výběry: kontrola údajů ze starého portálu před prvním výběrem ──
 const VYB_CHECK = require('./vybery-check')(app, { q, wrap, requireUser, requireAdmin, V, log, notifyVelin });
 const VYR = require('./vyrovnavaci')(app, { q, wrap, requireAdmin, V, log }); // vyrovnávací účet (krizový režim výplat)
-require('./navstevnost')(app, { q, wrap, requireAdmin, V, log, holyosFetch, HOLYOS_URL }); // Admin → Návštěvnost kiosků (praní/den ze SIS)
+require('./navstevnost')(app, { q, wrap, requireAdmin, requireUser, V, log, holyosFetch, HOLYOS_URL }); // Admin → Návštěvnost kiosků (praní/den ze SIS)
 // ── Rozesílky (hromadné e-maily přes Amazon SES) + odhlášení z rozesílek ──
 require('./mailing')(app, { q, requireAdmin, wrap, V, PUBLIC_URL, HOLYOS_URL, SSO_SECRET, log, upload, esc: (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) });
 
