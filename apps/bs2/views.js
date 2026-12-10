@@ -1658,6 +1658,7 @@ const ADMIN_NAV = [
   { id: 'mail', href: '/admin/rozesilky', label: 'Rozesílky', icon: 'chat' },
   { id: 'vyb', href: '/admin/vybery', label: 'Výběry', icon: 'wallet' },
   { id: 'koef', href: '/admin/vybery?tab=koeficient', label: 'Koeficient K', icon: 'chart' },
+  { id: 'visit', href: '/admin/navstevnost', label: 'Návštěvnost kiosků', icon: 'chart' },
   { id: 'imp', href: '/admin/import', label: 'Import', icon: 'upload', right: true },
 ];
 function adminLayout(title, active, admin, body, holyosUrl) {

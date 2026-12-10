@@ -646,6 +646,30 @@ router.post('/lu/model-chat', express.json({ limit: '700kb' }), async (req, res,
   } catch (err) { next(err); }
 });
 
+// ─── Návštěvnost kiosků pro administraci BS2 (data SIS, počet praní za den) ───
+// GET  /api/auth/bs2/kiosk-visits?country=CZ&ramp=0 → průměr praní na kiosek a den po měsících
+// POST /api/auth/bs2/kiosk-visits/refresh            → spustí obnovu dat ze SIS na pozadí
+function bs2SvcOk(req) {
+  const secret = process.env.BS2_SSO_SECRET; const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
+  if (!secret || !m) return false;
+  try { jwt.verify(m[1], secret, { audience: 'holyos-api', issuer: 'bs2' }); return true; } catch (e) { return false; }
+}
+router.get('/bs2/kiosk-visits', async (req, res, next) => {
+  try {
+    if (!bs2SvcOk(req)) return res.status(401).json({ error: 'Neautorizováno' });
+    const KV = require('../services/compounder/kiosk-visits');
+    res.json(await KV.getReport({ country: req.query.country || 'CZ', ramp: req.query.ramp }));
+  } catch (err) { next(err); }
+});
+router.post('/bs2/kiosk-visits/refresh', async (req, res, next) => {
+  try {
+    if (!bs2SvcOk(req)) return res.status(401).json({ error: 'Neautorizováno' });
+    const KV = require('../services/compounder/kiosk-visits');
+    if (!KV.isRunning()) KV.refreshAll().catch((e) => console.warn('[kiosk-visits] obnova:', e.message));
+    res.json({ ok: true, running: true, progress: KV.progress() });
+  } catch (err) { next(err); }
+});
+
 // GET /api/auth/bs2/products — aktivní stroje z prodejního ceníku pro záložku Produkty v BS2.
 // Volá server BS2 (ne prohlížeč); ověřuje se krátkým JWT podepsaným sdíleným BS2_SSO_SECRET (aud 'holyos-api').
 router.get('/bs2/products', async (req, res, next) => {
