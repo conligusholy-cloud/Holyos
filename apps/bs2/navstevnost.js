@@ -123,7 +123,7 @@ module.exports = function mountNavstevnost(app, ctx) {
         if (exV > 0 && p.vip2_pos) rows2.push(['VIP 2', p.vip2_min_visits, !!p.vip2_ok]);
         if (rows2.length) {
           const td = 'padding:9px 0;border-bottom:1px solid rgba(255,255,255,.08)';
-          narokCard = `<div class="card" style="margin:0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px"><b>Splňuji podmínky? · ${esc(mName(cur.ym))}</b><span class="small muted">ø návštěvnost ${f2(cur.avg)}</span></div>
+          narokCard = `<div class="card" style="margin:0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px"><b>Splňuji podmínky? · ${esc(mName(cur.ym))}</b></div>
             <table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">Program</th><th style="text-align:right">Potřeba ø</th><th style="text-align:right">Nárok</th></tr></thead><tbody>
             ${rows2.map(([n, need, ok], i) => { const b = i < rows2.length - 1 ? td : 'padding:9px 0'; return `<tr><td style="${b}">${n}</td><td style="${b};text-align:right">${need != null ? f2(need) : '—'}</td><td style="${b};text-align:right;font-weight:700;color:${ok ? '#22c55e' : '#f87171'}">${ok ? '✓ ano' : '✗ ne'}</td></tr>`; }).join('')}
             </tbody></table>
