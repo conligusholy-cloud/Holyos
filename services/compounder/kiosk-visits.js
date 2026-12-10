@@ -120,7 +120,9 @@ function report(st, opts) {
   const months = []; let y = Number(cut.slice(0, 4)), m = Number(cut.slice(5, 7));
   while (true) { const ym = y + '-' + String(m).padStart(2, '0'); if (ym > today.slice(0, 7)) break; months.push(ym); m++; if (m > 12) { m = 1; y++; } }
   const dim = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
-  const kiosks = Object.entries(st.kiosks || {}).map(([code, e]) => Object.assign({ code }, e)).filter((e) => cc === 'ALL' || e.country === cc);
+  const ex = new Set((opts.exclude || []).map(String)); // kiosky ručně vyřazené z výpočtu
+  const all = Object.entries(st.kiosks || {}).map(([code, e]) => Object.assign({ code }, e)).filter((e) => cc === 'ALL' || e.country === cc);
+  const kiosks = all.filter((e) => !ex.has(e.code));
   const monthIdx = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
   const rows = months.map((ym) => {
     const mStart = ym + '-01', mEnd = ym + '-' + String(dim(ym)).padStart(2, '0');
@@ -143,7 +145,15 @@ function report(st, opts) {
     return { ym, partial: end !== mEnd, active, washes, opDays, avg: opDays > 0 ? washes / opDays : null, networkPerDay: daysInMonth > 0 ? washes / daysInMonth : null, kiosks: per.sort((a, b) => b.perDay - a.perDay) };
   });
   const countries = {}; Object.values(st.kiosks || {}).forEach((e) => { countries[e.country] = (countries[e.country] || 0) + 1; });
-  return { country: cc, ramp, cutoff: cut, updatedAt: st.updatedAt, kioskCount: kiosks.length, countries, months: rows };
+  // Seznam všech kiosků země (i vyřazených) pro zaškrtávání: praní za posledních 12 a 3 měsíce
+  const last = months.slice(-13, -1), last3 = months.slice(-4, -1);
+  const kioskList = all.map((e) => {
+    const w12 = last.reduce((a, ym) => a + ((e.months || {})[ym] || 0), 0), w3 = last3.reduce((a, ym) => a + ((e.months || {})[ym] || 0), 0);
+    const first = e.firstDay || (e.before ? cut : null);
+    let d3 = 0; if (first && last3.length) { const s3 = last3[0] + '-01', e3 = last3[last3.length - 1] + '-' + String(dim(last3[last3.length - 1])).padStart(2, '0'); const a = first > s3 ? first : s3; d3 = a > e3 ? 0 : Math.round((new Date(e3) - new Date(a)) / 864e5) + 1; }
+    return { code: e.code, label: e.label, company: e.company, country: e.country, firstDay: e.firstDay, before: !!e.before, incubator: !!e.inIncubator, noTx: !first, w12, avg3: d3 > 0 ? w3 / d3 : null, included: !ex.has(e.code) };
+  }).sort((a, b) => a.code.localeCompare(b.code));
+  return { country: cc, ramp, cutoff: cut, updatedAt: st.updatedAt, kioskCount: kiosks.length, excluded: all.length - kiosks.length, countries, months: rows, kioskList };
 }
 
 async function getReport(opts) {
