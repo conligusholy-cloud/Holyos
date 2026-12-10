@@ -35,9 +35,7 @@ module.exports = function mountNavstevnost(app, ctx) {
     await setExclude([...ex]);
     await log(req.admin, 'navstevnost_nastaveni', { countries: cs, excluded: ex.size });
     const country = cs.includes(String(req.body.country)) ? String(req.body.country) : cs[0];
-    const per = {}; pairs.forEach(([c, z]) => { z = z || '??'; per[z] = per[z] || [0, 0]; per[z][1]++; if (on.has(c)) per[z][0]++; });
-    const parts = ['CZ', 'PL', 'SK', 'IE', '??'].filter((z) => per[z]).map((z) => (COUNTRY[z] || 'Neurčeno').replace(/^\S+\s/, '') + ' ' + per[z][0] + ' z ' + per[z][1]);
-    res.redirect('/admin/navstevnost?country=' + country + '&ramp=' + encodeURIComponent(req.body.ramp || 0) + '&msg=' + encodeURIComponent('Nastavení uloženo — kiosky ve výpočtu: ' + parts.join(' · ') + ' (celkem ' + shown.filter((c) => on.has(c)).length + ' z ' + shown.length + ').'));
+    res.redirect('/admin/navstevnost?ramp=' + encodeURIComponent(req.body.ramp || 0) + '&msg=' + encodeURIComponent('Nastavení uloženo — ve výpočtu ' + shown.filter((c) => on.has(c)).length + ' z ' + shown.length + ' kiosků.'));
   }));
   app.post('/admin/navstevnost/kiosky', requireAdmin, wrap(async (req, res) => {
     const country = /^(CZ|PL|SK|IE|ALL)$/.test(String(req.body.country || '')) ? String(req.body.country) : 'CZ';
@@ -51,9 +49,8 @@ module.exports = function mountNavstevnost(app, ctx) {
   }));
 
   app.get('/admin/navstevnost', requireAdmin, wrap(async (req, res) => {
-    const visible = await getCountries();
-    let country = /^(CZ|PL|SK|IE|ALL)$/.test(String(req.query.country || '')) ? String(req.query.country) : visible[0];
-    if (!visible.includes(country)) country = visible[0];
+    // Jeden seznam kiosků bez rozlišení zemí — počítá se z toho, co je zaškrtnuté v ⚙
+    const visible = ['ALL'], country = 'ALL';
     let allList = [];
     const ramp = Math.max(0, Math.min(6, parseInt(req.query.ramp, 10) || 0));
     let data = null, err = null;
@@ -89,7 +86,7 @@ module.exports = function mountNavstevnost(app, ctx) {
   }));
 
   function page(admin, d, err, o) {
-    const tabs = o.visible.map((c) => `<a class="btn ${c === o.country ? '' : 'sec'} sm" href="/admin/navstevnost?country=${c}&ramp=${o.ramp}">${COUNTRY[c]}${d && d.countries && d.countries[c] ? ' <span class="muted">(' + d.countries[c] + ')</span>' : ''}</a>`).join('');
+    const tabs = ''; const _unused = o.visible.map((c) => `<a class="btn ${c === o.country ? '' : 'sec'} sm" href="/admin/navstevnost?country=${c}&ramp=${o.ramp}">${COUNTRY[c]}${d && d.countries && d.countries[c] ? ' <span class="muted">(' + d.countries[c] + ')</span>' : ''}</a>`).join('');
     let body = `<h1 style="margin:0 0 6px">Návštěvnost kiosků</h1>
       <p class="muted" style="margin:0 0 14px">Průměrný počet zákazníků za den na jeden kiosek, po měsících. Zákazník = jedno praní (úspěšná transakce pračky); sušení se nepočítá. Data ze SIS (stejná jako Compounding v HolyOS).</p>
       ${o.msg ? `<div class="card" style="border-color:var(--ok);margin-bottom:12px">${esc(o.msg)}</div>` : ''}
@@ -133,20 +130,18 @@ module.exports = function mountNavstevnost(app, ctx) {
     AL.forEach((k) => { (byC[k.country] = byC[k.country] || []).push(k); });
     body += `<dialog id="nset" style="max-width:920px;width:96vw;background:var(--card,#0d1424);color:inherit;border:1px solid var(--border);border-radius:16px;padding:0">
       <form method="post" action="/admin/navstevnost/nastaveni" style="margin:0"><input type="hidden" name="country" value="${esc(o.country)}"><input type="hidden" name="ramp" value="${o.ramp}"><input type="hidden" name="shown" value="${esc(AL.map((k) => k.code + ':' + (k.country || '??')).join(','))}">
-      <div style="display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--border)"><b style="font-size:17px">⚙ Nastavení návštěvnosti</b><span style="margin-left:auto"></span><button type="button" class="btn sec sm" onclick="this.closest('dialog').close()">✕</button></div>
+      <div style="display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--border)"><b style="font-size:17px">⚙ Kiosky ve výpočtu</b><span style="margin-left:auto"></span><button type="button" class="btn sec sm" onclick="this.closest('dialog').close()">✕</button></div>
       <div style="padding:14px 18px;max-height:70vh;overflow:auto">
-        <div style="font-weight:700;margin-bottom:6px">Zobrazené země</div>
-        <div class="row" style="gap:14px;flex-wrap:wrap;margin-bottom:16px">${ALL_C.map((c) => `<label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:500;cursor:pointer"><input type="checkbox" name="c" value="${c}"${o.visible.includes(c) ? ' checked' : ''} style="width:18px;height:18px;margin:0"> ${esc(COUNTRY[c])}</label>`).join('')}</div>
-        <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b>Kiosky ve výpočtu</b><span class="small muted">Zaškrtnuté se počítají do průměru; nové kiosky se přidávají automaticky.</span>
+        <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><span class="small muted">Zaškrtnuté kiosky se počítají do průměru; nové kiosky se přidávají automaticky.</span>
           <input type="search" placeholder="Hledat kód / lokalitu…" oninput="var v=this.value.toLowerCase();document.querySelectorAll('#nset tr[data-q]').forEach(function(r){r.style.display=r.getAttribute('data-q').indexOf(v)>=0?'':'none'})" style="margin-left:auto;width:220px"></div>
-        ${['CZ', 'PL', 'SK', 'IE', '??'].filter((c) => byC[c]).map((c) => `<div style="margin:12px 0 4px;display:flex;align-items:center;gap:8px"><b>${esc(COUNTRY[c] || 'Neurčeno')}</b> <span class="muted small">(${byC[c].length})</span>
-            <button type="button" class="btn sec sm" onclick="document.querySelectorAll('#nset input[data-c=${c === '??' ? 'X' : c}]').forEach(function(x){x.checked=true})">vše</button>
-            <button type="button" class="btn sec sm" onclick="document.querySelectorAll('#nset input[data-c=${c === '??' ? 'X' : c}]').forEach(function(x){x.checked=false})">nic</button>
-            <button type="button" class="btn sec sm" onclick="document.querySelectorAll('#nset input[data-c=${c === '??' ? 'X' : c}]').forEach(function(x){x.checked=x.getAttribute('data-inc')!=='1'})">bez inkubátoru</button></div>
+        <div style="margin:4px 0 6px;display:flex;align-items:center;gap:8px"><span class="muted small">${AL.length} kiosků · zaškrtnuto ${AL.filter((k) => k.included).length}</span>
+            <button type="button" class="btn sec sm" onclick="document.querySelectorAll('#nset input[name=k]').forEach(function(x){x.checked=true})">vše</button>
+            <button type="button" class="btn sec sm" onclick="document.querySelectorAll('#nset input[name=k]').forEach(function(x){x.checked=false})">nic</button>
+            <button type="button" class="btn sec sm" onclick="document.querySelectorAll('#nset input[name=k]').forEach(function(x){x.checked=x.getAttribute('data-inc')!=='1'})">bez inkubátoru</button></div>
           <div class="tbl-wrap"><table><thead><tr><th style="width:30px"></th><th>Kiosek</th><th>Lokalita</th><th>Provozovatel</th><th style="text-align:right">Praní 12 m.</th><th style="text-align:right">Ø/den 3 m.</th></tr></thead><tbody>
-          ${byC[c].map((k) => `<tr data-q="${esc((k.code + ' ' + (k.label || '') + ' ' + (k.company || '')).toLowerCase())}"><td><input type="checkbox" name="k" value="${esc(k.code)}" data-c="${c === '??' ? 'X' : c}" data-inc="${k.incubator ? 1 : 0}"${k.included ? ' checked' : ''} style="width:17px;height:17px;margin:0"></td>
+          ${AL.map((k) => `<tr data-q="${esc((k.code + ' ' + (k.label || '') + ' ' + (k.company || '')).toLowerCase())}"><td><input type="checkbox" name="k" value="${esc(k.code)}" data-inc="${k.incubator ? 1 : 0}"${k.included ? ' checked' : ''} style="width:17px;height:17px;margin:0"></td>
             <td><b>${esc(k.code)}</b>${k.incubator ? ' <span class="badge invited">inkubátor</span>' : ''}${k.noTx ? ' <span class="badge blocked">bez transakcí</span>' : ''}</td><td class="small">${esc(k.label || '')}</td><td class="small muted">${esc(k.company || '')}</td><td style="text-align:right">${f0(k.w12)}</td><td style="text-align:right"><b>${f2(k.avg3)}</b></td></tr>`).join('')}
-          </tbody></table></div>`).join('')}
+          </tbody></table></div>
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--border)"><button type="button" class="btn sec" onclick="this.closest('dialog').close()">Zrušit</button><button class="btn" type="submit">Uložit a přepočítat</button></div>
       </form></dialog>
