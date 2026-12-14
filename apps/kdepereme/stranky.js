@@ -598,7 +598,7 @@ function cenik(o, url) {
     ${cenikKarty(o)}
     <div class="mr m2" style="margin-top:22px">
       <div class="ka" data-rv><div class="ik">${ic('kapka', 24)}</div><h3>Co se do ceny počítá</h3>
-        <p>Voda, ohřev, prací prostředek i jeho dávkování. Aviváž si přikoupíte při volbě programu, sušení se platí zvlášť podle délky.</p></div>
+        <p>Prací prostředek je v ceně každého praní, aviváž si můžete přikoupit. Pračka a sušička jsou samostatné průmyslové stroje: praní trvá zhruba 30–40 minut, sušení podle druhu prádla obvykle 15–25 minut.</p></div>
       <div class="ka" data-rv="1"><div class="ik">${ic('karta', 24)}</div><h3>Jak se platí</h3>
         <p>Nejčastěji kartou — stačí ji přiložit. Stejně snadno zaplatíte telefonem nebo chytrými hodinkami přes Apple Pay či Google Pay.</p></div>
     </div>
