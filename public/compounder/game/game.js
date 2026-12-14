@@ -2108,16 +2108,24 @@ function bankCap() { return Infinity; }
 // Navstevnost se meni podle pozvanek, takze uz postavene pradlomaty prepocitame.
 // Investice, pripojky a domluveny najem zustavaji - to je zaplacene a podepsane.
 function refreshUnits() {
+  // Návštěvnost ani události se v jednom přepočtu nemění: traffic() je pro
+  // celou síť stejná a události se liší jen podle města, kterých je řádově
+  // míň než strojů. Dřív se obojí počítalo znovu u každého stroje, takže
+  // hráči s 2 400 prádlomaty se dvakrát za vteřinu přepočítala krize 2 400×
+  // a stejně tolikrát se skládal seznam událostí. Odtud to sekání.
+  var tr = traffic();
+  var udalCache = {};
   (S.units || []).forEach(function (u) {
     var m = MODELS[u.eco.model]; if (!m) return;
     // Druhý a třetí stroj na jednom pozemku má menší podíl na zákaznících —
     // drží se u stroje, aby se přepočtem návštěvnosti neztratil.
     var poptavka = poptavkaMista(u.score) * (u.eco.podil == null ? 1 : u.eco.podil);
     // Co se zrovna děje tam, kde stroj stojí: povodeň, festival, zdražení energií.
-    var ud = udalostKoef(u.areaId);
+    var ud = udalCache[u.areaId];
+    if (!ud) { ud = udalostKoef(u.areaId); udalCache[u.areaId] = ud; }
     u.eco.udalost = Math.round(ud.navstevnost * 1000) / 1000;
     u.eco.udalostNaklady = Math.round(ud.naklady * 1000) / 1000;
-    var perday = Math.min(m.kapacita, poptavka) * traffic() * ud.navstevnost;
+    var perday = Math.min(m.kapacita, poptavka) * tr * ud.navstevnost;
     var plne = Math.round(perday * 30.5 * m.spend * EUR);
     u.eco.poptavka = Math.round(poptavka * 10) / 10;
     u.eco.kapacita = m.kapacita;
