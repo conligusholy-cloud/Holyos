@@ -33,6 +33,10 @@
     .m4 { grid-template-columns:3fr 3fr 2fr 1fr 1fr; }
     .k { font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; margin-bottom:3px; display:block; }
     .radek { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:8px; }
+    #prov-tab tr.radek { background:none; border:0; padding:0; margin:0; }
+    #prov-tab input { padding:5px 8px; font-size:12.5px; min-width:0; }
+    #prov-tab td { vertical-align:middle; }
+    #prov-tab .smaz { padding:4px 9px; }
     .radek .hl { display:flex; gap:10px; align-items:center; margin-bottom:8px; }
     .radek .hl b { flex:1; font-size:14px; }
     .smaz { background:none; border:1px solid rgba(239,68,68,.4); color:#ef4444; border-radius:8px; padding:5px 10px; font:inherit; font-size:12px; cursor:pointer; }
@@ -62,7 +66,6 @@
 
     <div class="content" id="t-prov">
       <div class="bar">
-        <input type="search" id="hledat" placeholder="Hledat v provozovnách…">
         <span class="muted" id="pocet"></span>
         <button class="g" type="button" id="pridat">+ Přidat provozovnu</button>
         <button class="g" type="button" id="hromadne">Vložit hromadně</button>
@@ -80,7 +83,11 @@
           <button class="g" type="button" id="imp-zrus">Zrušit</button>
         </div>
       </div>
-      <div id="seznam"></div>
+      <div id="seznam" style="overflow-x:auto">
+        <table class="data-table" id="prov-tab"><thead><tr>
+          <th>Kód</th><th>Název</th><th>Adresa</th><th>Město</th><th>Země</th><th>Šířka</th><th>Délka</th><th>Na webu</th><th></th>
+        </tr></thead><tbody><tr><td colspan="9" class="muted">Načítání…</td></tr></tbody></table>
+      </div>
     </div>
 
     <div class="content" id="t-cenik" style="display:none">
@@ -124,6 +131,7 @@
     </div>
   </div>
 
+  <script src="/js/column-filters.js?v=20261214"></script>
   <script>
     var s = document.createElement('script');
     s.src = 'js/sidebar.js?v=' + Date.now();
@@ -146,26 +154,43 @@
     }
 
     // ── Provozovny ────────────────────────────────────────────────────────
+    var provTab = null;
     function kresliProvozovny() {
-      var q = ($('hledat').value || '').toLowerCase().trim();
       var vse = O.provozovny || [];
-      var v = q ? vse.filter(function (p) { return ((p.nazev || '') + ' ' + (p.adresa || '') + ' ' + (p.mesto || '')).toLowerCase().indexOf(q) >= 0; }) : vse;
       var naMape = vse.filter(function (p) { return p.lat != null && p.lng != null; }).length;
-      $('pocet').textContent = vse.length + ' provozoven · ' + naMape + ' se souřadnicemi' + (q ? ' · zobrazeno ' + v.length : '');
-      $('seznam').innerHTML = v.length ? v.map(function (p) {
-        var i = vse.indexOf(p);
-        return '<div class="radek" data-i="' + i + '">' +
-          '<div class="hl"><b>' + esc(p.nazev || '(bez názvu)') + '</b>' +
-          '<label class="pill"><input type="checkbox" class="f-ver" style="width:auto"' + (p.verejne !== false ? ' checked' : '') + '> na webu</label>' +
-          '<button class="smaz" type="button">Smazat</button></div>' +
-          '<div class="mrizka m4">' +
-          '<div><label class="k">Název</label><input class="f-nazev" value="' + esc(p.nazev) + '"></div>' +
-          '<div><label class="k">Adresa</label><input class="f-adresa" value="' + esc(p.adresa) + '"></div>' +
-          '<div><label class="k">Město</label><input class="f-mesto" value="' + esc(p.mesto) + '"></div>' +
-          '<div><label class="k">Šířka</label><input class="f-lat" value="' + (p.lat == null ? '' : p.lat) + '"></div>' +
-          '<div><label class="k">Délka</label><input class="f-lng" value="' + (p.lng == null ? '' : p.lng) + '"></div>' +
-          '</div></div>';
-      }).join('') : '<p class="muted">' + (vse.length ? 'Nic nenalezeno.' : 'Zatím tu žádná provozovna není. Přidej ji tlačítkem výše, nebo vlož celý seznam najednou.') + '</p>';
+      $('pocet').textContent = vse.length + ' provozoven · ' + naMape + ' se souřadnicemi';
+      if (!provTab) {
+        provTab = ColFilters.table({
+          table: '#prov-tab',
+          columns: [
+            { key: 'kod', label: 'Kód', type: 'text', ph: 'Kód…', get: function (r) { return r.p.kod; } },
+            { key: 'nazev', label: 'Název', type: 'text', ph: 'Název…', get: function (r) { return r.p.nazev; } },
+            { key: 'adresa', label: 'Adresa', type: 'text', ph: 'Adresa…', get: function (r) { return r.p.adresa; } },
+            { key: 'mesto', label: 'Město', type: 'text', ph: 'Město…', get: function (r) { return r.p.mesto; } },
+            { key: 'zeme', label: 'Země', type: 'text', ph: 'Země…', get: function (r) { return r.p.poznamka || 'CZ'; } },
+            { key: 'lat', label: 'Šířka', type: 'num', sum: false, get: function (r) { return r.p.lat; } },
+            { key: 'lng', label: 'Délka', type: 'num', sum: false, get: function (r) { return r.p.lng; } },
+            { key: 'web', label: 'Na webu', type: 'text', ph: 'Ano/Ne', get: function (r) { return r.p.verejne !== false ? 'Ano' : 'Ne'; } },
+            null,
+          ],
+          renderRow: function (r) {
+            var p = r.p;
+            return '<tr class="radek" data-i="' + r.i + '">' +
+              '<td class="muted" style="white-space:nowrap">' + esc(p.kod || '') + '</td>' +
+              '<td><input class="f-nazev" value="' + esc(p.nazev) + '" style="min-width:220px"></td>' +
+              '<td><input class="f-adresa" value="' + esc(p.adresa) + '" style="min-width:220px"></td>' +
+              '<td><input class="f-mesto" value="' + esc(p.mesto) + '" style="min-width:120px"></td>' +
+              '<td class="muted">' + esc(p.poznamka || 'CZ') + '</td>' +
+              '<td><input class="f-lat" value="' + (p.lat == null ? '' : p.lat) + '" style="width:105px"></td>' +
+              '<td><input class="f-lng" value="' + (p.lng == null ? '' : p.lng) + '" style="width:105px"></td>' +
+              '<td style="text-align:center"><input type="checkbox" class="f-ver" style="width:auto"' + (p.verejne !== false ? ' checked' : '') + '></td>' +
+              '<td><button class="smaz" type="button" title="Smazat provozovnu">🗑</button></td></tr>';
+          },
+          noun: 'provozoven',
+          emptyText: 'Zatím tu žádná provozovna není. Přidej ji tlačítkem výše, nebo načti z Compoundingu.',
+        });
+      }
+      provTab.setRows(vse.map(function (p, i) { return { p: p, i: i }; }));
     }
     $('seznam').addEventListener('input', function (e) {
       var r = e.target.closest('.radek'); if (!r) return;
@@ -181,7 +206,6 @@
       if (!e.target.classList.contains('smaz')) return;
       var r = e.target.closest('.radek'); O.provozovny.splice(+r.dataset.i, 1); zmena(); kresliProvozovny();
     });
-    $('hledat').addEventListener('input', kresliProvozovny);
     $('pridat').addEventListener('click', function () {
       O.provozovny.unshift({ id: 'p' + Date.now().toString(36), nazev: '', adresa: '', mesto: '', lat: null, lng: null, verejne: true });
       zmena(); kresliProvozovny();
