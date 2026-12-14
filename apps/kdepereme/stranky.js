@@ -400,7 +400,7 @@ function paticka(o) {
         ${k.email ? `<li><a href="mailto:${esc(k.email)}">${esc(k.email)}</a></li>` : ''}
       </ul></div>
     </div>
-    <div class="copy"><span>© ${new Date().getFullYear()} ${esc(k.provozovatel || 'Best Series s.r.o.')}</span><span>Všechna práva vyhrazena.</span></div>
+    <div class="copy"><span>© ${new Date().getFullYear()} Kde pereme</span><span>Všechna práva vyhrazena.</span></div>
   </div></footer>`;
 }
 
