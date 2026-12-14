@@ -49,6 +49,10 @@
     .zpr h5 { margin:8px 0 2px; font-size:11px; text-transform:uppercase; letter-spacing:.5px; color:var(--text2); }
     .z-vysoka { color:#ef4444; font-weight:700; } .z-stredni { color:#f59e0b; font-weight:700; } .z-nizka { color:#22c55e; font-weight:700; }
     .lista { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+    .dok { display:flex; align-items:center; gap:10px; padding:6px 10px; border:1px solid var(--border); border-radius:8px; margin-bottom:6px; background:var(--surface2); font-size:13px; }
+    .dok b { flex:1; word-break:break-all; font-weight:600; }
+    .drop { border:2px dashed var(--border); border-radius:10px; padding:14px; text-align:center; color:var(--text2); font-size:13px; margin-top:8px; cursor:pointer; }
+    .drop.over { border-color:#8b5cf6; color:var(--text); }
     .chyba { color:#ef4444; font-size:13px; margin:8px 0; }
     .cek { display:flex; gap:8px; align-items:flex-start; }
     .cek input { width:auto; margin-top:3px; }
@@ -121,6 +125,7 @@
       var c = CASE; if (!c) return;
       var h = upoz() + kroky() + '<div class="karta"><h3>Případ: ' + esc(c.nazev) + '</h3><div style="white-space:pre-wrap;font-size:13px">' + esc(c.zadani) + '</div>'
         + '<div class="lista"><button class="d" id="smaz" type="button">Smazat případ</button></div></div>';
+      h += dokumentyHtml(c);
       if (c.stav === 'zadano') {
         h += '<div class="karta"><h3>Rozbor hlavním agentem</h3><p class="muted">Hlavní agent určí problematiku, rozdělí ji na oblasti a navrhne profily expertů. Trvá to cca 30–60 s.</p>'
           + '<button class="p" id="rozbor" type="button">Spustit rozbor</button></div>';
@@ -131,6 +136,26 @@
       if (c.souhrn) h += souhrnHtml(c.souhrn);
       $('detail').innerHTML = h + '<div id="chyba" class="chyba"></div>';
       zapoj();
+    }
+    function dokumentyHtml(c) {
+      var d = c.dokumenty || [];
+      return '<div class="karta"><h3>Podklady k případu (' + d.length + ')</h3>'
+        + (d.length ? d.map(function (x) { return '<div class="dok"><span>📄</span><b>' + esc(x.nazev) + '</b><span class="muted">' + (x.prazdny ? 'bez čitelného textu' : Math.round(x.znaku / 1000 * 10) / 10 + ' tis. znaků') + '</span><button class="d" data-dd="' + esc(x.id) + '" type="button">Odebrat</button></div>'; }).join('')
+          : '<p class="muted" style="margin:0">Zatím nic. Nahrajte smlouvy, stanovy, výpisy z rejstříku, e-maily… Agenti z nich při rozboru vycházejí.</p>')
+        + '<div class="drop" id="drop">Přetáhněte sem soubory nebo klikněte (PDF, DOCX, TXT; max. 15 MB)</div><input type="file" id="soubory" multiple accept=".pdf,.docx,.txt,.md,.csv,.json,.xml,.html" style="display:none">'
+        + (c.stav !== 'zadano' ? '<p class="muted" style="margin:8px 0 0">Nové podklady se použijí od dalšího kola expertů.</p>' : '') + '</div>';
+    }
+    async function nahraj(files) {
+      if (!files || !files.length || BUSY) return; BUSY = true;
+      var dz = $('drop'); if (dz) dz.textContent = 'Nahrávám a čtu dokumenty…';
+      try {
+        var fd = new FormData(); [].forEach.call(files, function (f) { fd.append('soubory', f); });
+        var r = await fetch('/api/pravnik/pripady/' + CASE.id + '/dokumenty', { method: 'POST', credentials: 'include', body: fd });
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok || j.ok === false) throw new Error(j.error || ('Chyba ' + r.status));
+        CASE = j.pripad; BUSY = false; vykresli();
+        if (j.upozorneni && j.upozorneni.length) { var ch = $('chyba'); if (ch) ch.textContent = j.upozorneni.join(' · '); }
+      } catch (e) { BUSY = false; vykresli(); var ch2 = $('chyba'); if (ch2) ch2.textContent = e.message; }
     }
     function rozborInfo(p) {
       return '<p><b>' + esc(p.problematika) + '</b></p><p style="font-size:13px">' + esc(p.shrnuti) + '</p>'
@@ -184,6 +209,16 @@
       BUSY = false;
     }
     function zapoj() {
+      var dz = $('drop'), fi = $('soubory');
+      if (dz && fi) {
+        dz.onclick = function () { fi.click(); };
+        fi.onchange = function () { nahraj(fi.files); };
+        dz.ondragover = function (e) { e.preventDefault(); dz.classList.add('over'); };
+        dz.ondragleave = function () { dz.classList.remove('over'); };
+        dz.ondrop = function (e) { e.preventDefault(); dz.classList.remove('over'); nahraj(e.dataTransfer.files); };
+      }
+      [].forEach.call(document.querySelectorAll('[data-dd]'), function (x) { x.onclick = async function () {
+        try { CASE = (await api('DELETE', '/pripady/' + CASE.id + '/dokumenty/' + x.getAttribute('data-dd'))).pripad; vykresli(); } catch (e) { alert(e.message); } }; });
       var b;
       if ((b = $('smaz'))) b.onclick = async function () { if (!confirm('Smazat celý případ?')) return; await api('DELETE', '/pripady/' + CASE.id); CASE = null; $('detail').innerHTML = '<div class="karta muted">Případ smazán.</div>'; seznam(); };
       if ((b = $('rozbor'))) b.onclick = function () { akce(b, 'Hlavní agent analyzuje…', async function () { CASE = (await api('POST', '/pripady/' + CASE.id + '/rozbor')).pripad; vykresli(); seznam(); }); };

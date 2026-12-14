@@ -11,6 +11,7 @@
 // AI není advokát — každý agent to má v promptu a UI to ukazuje.
 
 const express = require('express');
+const multer = require('multer');
 const router = express.Router();
 const Anthropic = require('@anthropic-ai/sdk');
 const { prisma } = require('../config/database');
@@ -18,6 +19,7 @@ const { requireAuth } = require('../middleware/auth');
 const { messagesCreate, humanizeAiError } = require('../services/anthropic-retry');
 
 router.use(express.json({ limit: '1mb' }));
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 10 } });
 router.use(requireAuth);
 router.use(async (req, res, next) => {
   try { if (await require('./auth.routes').bs2Allowed(req.user)) return next(); } catch (e) { /* bez přístupu */ }
@@ -85,7 +87,8 @@ function vlaknoText(vlakno) {
 
 function pripad(c) {
   return { id: c.id, nazev: c.nazev, zadani: c.zadani, stav: c.stav, plan: c.plan || null, tym: c.tym || [],
-    vlakno: c.vlakno || [], souhrn: c.souhrn || null, created_at: c.created_at, updated_at: c.updated_at };
+    vlakno: c.vlakno || [], souhrn: c.souhrn || null,
+    dokumenty: (c.dokumenty || []).map((d) => ({ id: d.id, nazev: d.nazev, typ: d.typ, znaku: d.znaku, at: d.at, prazdny: !d.text })), created_at: c.created_at, updated_at: c.updated_at };
 }
 async function nacti(id) {
   const c = await prisma.legalCase.findUnique({ where: { id } });
@@ -144,12 +147,66 @@ router.delete('/pripady/:id', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+
+// ─── Podklady (dokumenty) ────────────────────────────────────────────────────
+const DOK_ZNAKU_MAX = 120000;      // kolik textu z jednoho souboru uložíme
+const DOK_ROZPOCET = 70000;        // kolik textu podkladů se vejde do jednoho volání AI
+async function textZeSouboru(f) {
+  const nazev = f.originalname || 'soubor';
+  const mime = String(f.mimetype || '').toLowerCase();
+  if (mime === 'application/pdf' || /\.pdf$/i.test(nazev)) {
+    const r = await require('pdf-parse')(f.buffer);
+    return { typ: 'pdf', text: String(r.text || '').replace(/\u0000/g, '').trim() };
+  }
+  if (/wordprocessingml/.test(mime) || /\.docx$/i.test(nazev)) {
+    const r = await require('mammoth').extractRawText({ buffer: f.buffer });
+    return { typ: 'docx', text: String(r.value || '').trim() };
+  }
+  if (/^text\//.test(mime) || /\.(txt|md|csv|json|xml|html?)$/i.test(nazev)) return { typ: 'txt', text: f.buffer.toString('utf8').trim() };
+  throw new Error('Nepodporovaný typ souboru. Nahrajte PDF, DOCX nebo textový soubor.');
+}
+// Podklady jako text do promptu; když se nevejdou, každý se poměrně zkrátí
+function dokumentyText(c) {
+  const dok = (c.dokumenty || []).filter((d) => d.text);
+  if (!dok.length) return '';
+  const celkem = dok.reduce((a, d) => a + d.text.length, 0);
+  const pomer = celkem > DOK_ROZPOCET ? DOK_ROZPOCET / celkem : 1;
+  return '\n\nNAHRANÉ PODKLADY (dokumenty od uživatele; vycházej z nich, cituj z nich, a pokud si něco protiřečí, upozorni na to):\n'
+    + dok.map((d) => '=== ' + d.nazev + ' ===\n' + (pomer < 1 ? d.text.slice(0, Math.floor(d.text.length * pomer)) + '\n…(zkráceno)' : d.text)).join('\n\n');
+}
+router.post('/pripady/:id/dokumenty', upload.array('soubory', 10), wrap(async (req, res) => {
+  const c = await nacti(idParam(req));
+  if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
+  const soubory = req.files || [];
+  if (!soubory.length) return res.status(400).json({ error: 'Vyberte alespoň jeden soubor.' });
+  const nove = [], chyby = [];
+  for (const f of soubory) {
+    // multer posílá názvy v latin1 — vrátit na UTF-8 (háčky v názvech souborů)
+    f.originalname = Buffer.from(f.originalname || 'soubor', 'latin1').toString('utf8');
+    try {
+      const t = await textZeSouboru(f);
+      nove.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nazev: str(f.originalname, 200), typ: t.typ,
+        znaku: t.text.length, text: t.text.slice(0, DOK_ZNAKU_MAX), at: new Date().toISOString() });
+      if (!t.text) chyby.push(f.originalname + ': soubor neobsahuje čitelný text (sken?). Nahrajte verzi s textem nebo text vložte do zadání.');
+    } catch (e) { chyby.push(f.originalname + ': ' + e.message); }
+  }
+  const cerstvy = await nacti(c.id);
+  const u = await prisma.legalCase.update({ where: { id: c.id }, data: { dokumenty: [...(cerstvy.dokumenty || []), ...nove] } });
+  res.json({ ok: true, pripad: pripad(u), upozorneni: chyby });
+}));
+router.delete('/pripady/:id/dokumenty/:did', wrap(async (req, res) => {
+  const c = await nacti(idParam(req));
+  if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
+  const u = await prisma.legalCase.update({ where: { id: c.id }, data: { dokumenty: (c.dokumenty || []).filter((d) => d.id !== req.params.did) } });
+  res.json({ ok: true, pripad: pripad(u) });
+}));
+
 // ─── 1) Rozbor hlavním agentem ───────────────────────────────────────────────
 router.post('/pripady/:id/rozbor', wrap(async (req, res) => {
   const c = await nacti(idParam(req));
   if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
   const knihovna = await prisma.legalAgent.findMany({ where: { active: true }, select: { id: true, nazev: true, obor: true } });
-  const user = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani
+  const user = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani + dokumentyText(c)
     + '\n\nUŽ EXISTUJÍCÍ EXPERTI V KNIHOVNĚ (pokud některý vyhovuje, uveď jeho id v "knihovna_id" a nevytvářej duplicitu):\n'
     + (knihovna.length ? knihovna.map((a) => '#' + a.id + ' ' + a.nazev + ' — ' + a.obor).join('\n') : '(zatím žádní)')
     + '\n\nVrať POUZE JSON v tomto tvaru:\n'
@@ -208,7 +265,7 @@ router.post('/pripady/:id/kolo', wrap(async (req, res) => {
   const agenti = await prisma.legalAgent.findMany({ where: { id: { in: tymIds }, active: true } });
   const plan = c.plan || {};
   const vlakno = Array.isArray(c.vlakno) ? c.vlakno : [];
-  const kontext = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani
+  const kontext = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani + dokumentyText(c)
     + (plan.shrnuti ? '\n\nROZBOR HLAVNÍHO AGENTA:\n' + plan.shrnuti : '')
     + '\n\nDOSAVADNÍ PRŮBĚH (otázky expertů, odpovědi uživatele):\n' + (vlaknoText(vlakno) || '(zatím nic)');
   const instrukce = '\n\nTvůj úkol: posuď případ výhradně z pohledu své oblasti. Neopakuj, co už zaznělo, navazuj na odpovědi uživatele. '
@@ -256,7 +313,7 @@ router.post('/pripady/:id/souhrn', wrap(async (req, res) => {
   const c = await nacti(idParam(req));
   if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
   if (!(c.vlakno || []).some((m) => m.role === 'agent')) return res.status(400).json({ error: 'Nejdřív nechte experty projít případ.' });
-  const user = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani + '\n\nCELÝ PRŮBĚH:\n' + vlaknoText(c.vlakno)
+  const user = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani + dokumentyText(c) + '\n\nCELÝ PRŮBĚH:\n' + vlaknoText(c.vlakno)
     + '\n\nSestav celkové shrnutí pro majitele firmy. Sluč duplicitní rizika, odhal rozpory mezi experty a uveď je. '
     + 'Seřaď rizika od nejzávažnějších. Vrať POUZE JSON:\n'
     + '{"shrnuti":"co je situace a kam směřujeme","rizika":[{"text":"…","zavaznost":"nizka|stredni|vysoka","zdroj":"který expert"}],'

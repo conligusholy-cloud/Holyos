@@ -9360,6 +9360,8 @@ model LegalCase {
   // zprávy: [{ role: 'user'|'agent'|'hlavni', agent_id, agent, text, data, at }]
   vlakno     Json?
   souhrn     Json?
+  // nahrané podklady: [{ id, nazev, typ, znaku, text, at }] (text vytažený z PDF/DOCX/TXT)
+  dokumenty  Json?
   created_by String?  @db.VarChar(120)
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
