@@ -216,7 +216,7 @@
       document.body.appendChild(e);
     }
     async function akce(tl, popis, fn) {
-      if (BUSY) return; BUSY = true;
+      if (BUSY || !tl) return; BUSY = true;
       var puv = tl.textContent; tl.disabled = true; tl.textContent = popis;
       // Viditelný ukazatel práce nahoře (tlačítko bývá pod okrajem obrazovky)
       var pr = document.createElement('div'); pr.className = 'prac';
@@ -243,7 +243,7 @@
         try { CASE = (await api('DELETE', '/pripady/' + CASE.id + '/dokumenty/' + x.getAttribute('data-dd'))).pripad; vykresli(); } catch (e) { alert(e.message); } }; });
       var b;
       if ((b = $('smaz'))) b.onclick = async function () { if (!confirm('Smazat celý případ?')) return; await api('DELETE', '/pripady/' + CASE.id); CASE = null; $('detail').innerHTML = '<div class="karta muted">Případ smazán.</div>'; seznam(); };
-      if ((b = $('rozbor'))) b.onclick = function () { akce(b, 'Hlavní agent analyzuje…', async function () { CASE = (await api('POST', '/pripady/' + CASE.id + '/rozbor')).pripad; vykresli(); seznam(); }); };
+      if ((b = $('rozbor'))) b.onclick = function () { akce(this, 'Hlavní agent analyzuje…', async function () { CASE = (await api('POST', '/pripady/' + CASE.id + '/rozbor')).pripad; vykresli(); seznam(); }); };
       if ((b = $('tym'))) b.onclick = function () {
         var vyber = [];
         [].forEach.call(document.querySelectorAll('[data-i]'), function (cb) {
@@ -252,16 +252,16 @@
           var ta = document.querySelector('[data-p="' + cb.getAttribute('data-i') + '"]');
           vyber.push(a.knihovna_id ? { knihovna_id: a.knihovna_id } : { nazev: a.nazev, obor: a.obor, popis: a.popis, system_prompt: ta ? ta.value : a.system_prompt });
         });
-        akce(b, 'Ukládám tým…', async function () { CASE = (await api('POST', '/pripady/' + CASE.id + '/tym', { agenti: vyber })).pripad; NAVRH = []; vykresli(); seznam(); });
+        akce(this, 'Ukládám tým…', async function () { CASE = (await api('POST', '/pripady/' + CASE.id + '/tym', { agenti: vyber })).pripad; NAVRH = []; vykresli(); seznam(); });
       };
-      if ((b = $('odeslat'))) b.onclick = function () { akce(b, 'Ukládám…', async function () {
+      if ((b = $('odeslat'))) b.onclick = function () { akce(this, 'Ukládám…', async function () {
         var t = $('odp').value.trim(); if (!t) throw new Error('Napište odpověď.');
         CASE = (await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t })).pripad; vykresli(); }); };
-      if ((b = $('kolo'))) b.onclick = function () { akce(b, 'Experti pracují (až minuta)…', async function () {
+      if ((b = $('kolo'))) b.onclick = function () { akce(this, 'Experti pracují (až minuta)…', async function () {
         var t = $('odp').value.trim();
         if (t) await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t });
         CASE = (await api('POST', '/pripady/' + CASE.id + '/kolo')).pripad; vykresli(); seznam(); }); };
-      if ((b = $('souhrn'))) b.onclick = function () { akce(b, 'Hlavní agent shrnuje…', async function () {
+      if ((b = $('souhrn'))) b.onclick = function () { akce(this, 'Hlavní agent shrnuje…', async function () {
         var t = $('odp').value.trim();
         if (t) await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t });
         CASE = (await api('POST', '/pripady/' + CASE.id + '/souhrn')).pripad; vykresli(); seznam(); }); };
