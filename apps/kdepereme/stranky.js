@@ -632,26 +632,28 @@ function provozovny(o, url) {
   const sS = p.filter((x) => x.lat != null && x.lng != null);
   const telo = `<section><div class="wrap">
     ${hlava1('Kde nás najdete', 'Zadejte město nebo adresu, případně použijte svou polohu — ukážeme vám tři nejbližší prádelny' + (p.length ? ` z ${p.length}` : '') + '.', 'Najít prádelnu')}
-    ${sS.length ? `<form class="naj" id="naj" autocomplete="off">
+    ${p.length ? `<form class="naj" id="naj" autocomplete="off">
       <input type="search" id="kde" placeholder="Město nebo adresa, např. Tábor" aria-label="Město nebo adresa" enterkeyhint="search">
       <button class="btn" type="submit">${ic('pin', 18)} Hledat</button>
       <button class="btn o" type="button" id="poloha">${ic('pin', 18)} Moje poloha</button>
     </form>
     <p class="naj-st" id="stav"></p>
     <div class="naj-v" id="vysl"></div>
-    <div id="mapa"></div>` : '<p class="lead">Seznam provozoven právě doplňujeme. Zavolejte nám a rádi vám nejbližší prádelnu poradíme.</p>'}
+    ${sS.length ? '<div id="mapa"></div>' : ''}` : '<p class="lead">Seznam provozoven právě doplňujeme. Zavolejte nám a rádi vám nejbližší prádelnu poradíme.</p>'}
   </div></section>
   <script>
   (function(){
-    var body=${JSON.stringify(sS.map((x) => ({ n: x.nazev, a: x.adresa || '', m: x.mesto || '', lat: x.lat, lng: x.lng })))};
-    if(!body.length)return;
+    var vse=${JSON.stringify(p.map((x) => ({ n: x.nazev, a: x.adresa || '', m: x.mesto || '', lat: x.lat == null ? null : x.lat, lng: x.lng == null ? null : x.lng })))};
+    var body=vse.filter(function(b){return b.lat!=null&&b.lng!=null});
+    if(!vse.length)return;
     var el=document.getElementById('mapa'),stav=document.getElementById('stav'),vysl=document.getElementById('vysl');
     function h(t){return String(t||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
     function norm(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim()}
     function km(a,b,c,d){var R=6371,x=(c-a)*Math.PI/180,y=(d-b)*Math.PI/180,s=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(y/2)*Math.sin(y/2);return 2*R*Math.asin(Math.sqrt(s))}
     var mapa=null,vrstva=null,ikona=null,ikona2=null;
     function pripravMapu(){
-      if(mapa||!window.L){if(!window.L)el.style.display='none';return;}
+      if(mapa||!el||!body.length)return;
+      if(!window.L){el.style.display='none';return;}
       mapa=L.map('mapa',{scrollWheelZoom:false}).setView([49.8,15.5],7);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; přispěvatelé OpenStreetMap'}).addTo(mapa);
       ikona=L.divIcon({className:'',html:'<div style="width:14px;height:14px;border-radius:50%;background:#0ea5a4;border:2px solid #fff;box-shadow:0 2px 6px rgba(7,20,31,.35)"></div>',iconSize:[14,14],iconAnchor:[7,7]});
@@ -672,10 +674,18 @@ function provozovny(o, url) {
       mapa.fitBounds(body2,{padding:[40,40],maxZoom:14});
       if(window.innerWidth<700)vysl.scrollIntoView({behavior:'smooth',block:'start'});
     }
+    function textem(q){
+      var nq=norm(q),sl=nq.split(/[\s,]+/).filter(Boolean);
+      var nal=vse.map(function(b){var t=norm(b.n+' '+b.a+' '+b.m),sk=0;if(norm(b.m)===nq)sk+=10;sl.forEach(function(w){if(t.indexOf(w)>=0)sk++});return{b:b,s:sk}}).filter(function(x){return x.s>0}).sort(function(x,y){return y.s-x.s}).slice(0,3);
+      if(!nal.length){stav.textContent='Pro „'+q+'" jsme prádelnu nenašli. Zkuste jiné město nebo nám zavolejte.';vysl.innerHTML='';return;}
+      stav.textContent='Prádelny pro „'+q+'":';
+      vysl.innerHTML=nal.map(function(t,i){var b=t.b,cil=b.lat!=null?b.lat+','+b.lng:encodeURIComponent(b.a+' '+b.m);return '<div class="naj-k"><span class="naj-c">'+(i+1)+'</span><div><b>'+h(b.n)+'</b><span>'+h(b.a)+'</span></div><a class="btn o" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+cil+'">Navigovat</a></div>'}).join('');
+    }
     pripravMapu();
     document.getElementById('naj').addEventListener('submit',function(e){
       e.preventDefault();
       var q=document.getElementById('kde').value.trim(); if(q.length<2){stav.textContent='Napište město nebo adresu.';return;}
+      if(!body.length){textem(q);return;}
       stav.textContent='Hledám…'; vysl.innerHTML='';
       // nejdřív v našich provozovnách (město) — bez dotazu ven
       var nq=norm(q),shoda=body.filter(function(b){return norm(b.m)===nq});
@@ -689,6 +699,7 @@ function provozovny(o, url) {
       });
     });
     document.getElementById('poloha').addEventListener('click',function(){
+      if(!body.length){stav.textContent='Hledání podle polohy brzy spustíme — zatím prosím napište město.';return;}
       if(!navigator.geolocation){stav.textContent='Váš prohlížeč polohu neumí — napište prosím město.';return;}
       stav.textContent='Zjišťuji vaši polohu…'; vysl.innerHTML='';
       navigator.geolocation.getCurrentPosition(function(p){ukaz(p.coords.latitude,p.coords.longitude,'u vás');},
