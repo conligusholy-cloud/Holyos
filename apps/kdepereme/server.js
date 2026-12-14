@@ -84,7 +84,7 @@ const GEO = require('./geo');
 app.get('/provozovny', async (req, res, next) => {
   try {
     const o = await OBSAH.obsah();
-    const o2 = Object.assign({}, o, { provozovny: GEO.doplnit(o.provozovny) }); GEO.spust();
+    const o2 = Object.assign({}, o, { provozovny: GEO.doplnit(o.provozovny), _geo: GEO.pocty(o.provozovny) }); GEO.spust();
     posli(res, S.provozovny(o2, url));
   } catch (e) { next(e); }
 });

@@ -639,6 +639,7 @@ function provozovny(o, url) {
       <button class="btn o" type="button" id="poloha">${ic('pin', 18)} Moje poloha</button>
     </form>
     <p class="naj-st" id="stav"></p>
+    ${o._geo && o._geo.hotovo < o._geo.celkem ? `<p class="small" style="color:var(--ink2);margin:-6px 0 12px">Polohy prádelen právě doplňujeme (${o._geo.hotovo} z ${o._geo.celkem}) — výsledky se během pár minut zpřesní.</p>` : ''}
     <div class="naj-v" id="vysl"></div>
     ${sS.length ? '<div id="mapa"></div>' : ''}` : '<p class="lead">Seznam provozoven právě doplňujeme. Zavolejte nám a rádi vám nejbližší prádelnu poradíme.</p>'}
   </div></section>

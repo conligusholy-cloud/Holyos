@@ -32,7 +32,8 @@ async function zpracuj() {
       if (mapa[k]) continue;
       const zeme = ZEME[String(p.poznamka || '').trim()] || 'cz,sk,pl,ie';
       const ulice = String(p.adresa || '').replace(/\./g, ',');
-      const pokusy = [[ulice, p.mesto].filter(Boolean).join(', '), ulice, p.mesto].filter((x, i, a) => x && a.indexOf(x) === i);
+      // celá adresa s městem, pak jen město — samotnou ulici ne (OSM by ji našel kdekoli)
+      const pokusy = [[ulice, p.mesto].filter(Boolean).join(', '), p.mesto].filter((x, i, a) => x && a.indexOf(x) === i);
       let g = null;
       for (const q of pokusy) { g = await dotaz(q, zeme).catch(() => null); if (g) break; }
       mapa[k] = g || { nenalezeno: true, at: Date.now() };
@@ -46,7 +47,7 @@ function doplnit(provozovny) {
   const tyden = 7 * 864e5;
   return (provozovny || []).map((p) => {
     if (p.lat != null && p.lng != null) return p;
-    if (!p.adresa && !p.mesto) return p;
+    if (!p.mesto) return p; // stroj bez adresy (jen kód) — nehledat, na mapě by skončil kdekoli
     const g = mapa[klic(p)];
     if (g && g.lat != null) return Object.assign({}, p, { lat: g.lat, lng: g.lng });
     if (!g || (g.nenalezeno && Date.now() - g.at > tyden)) { if (g) delete mapa[klic(p)]; if (!fronta.some((x) => klic(x) === klic(p))) fronta.push(p); }
@@ -55,4 +56,9 @@ function doplnit(provozovny) {
 }
 function spust() { if (fronta.length) zpracuj().catch(() => {}); }
 
-module.exports = { doplnit, spust, stav: () => ({ vCache: Object.keys(mapa).length, fronta: fronta.length, bezi }) };
+function pocty(provozovny) {
+  const s = (provozovny || []).filter((p) => p.mesto);
+  return { celkem: s.length, hotovo: s.filter((p) => (p.lat != null && p.lng != null) || (mapa[klic(p)] && mapa[klic(p)].lat != null)).length };
+}
+
+module.exports = { pocty, doplnit, spust, stav: () => ({ vCache: Object.keys(mapa).length, fronta: fronta.length, bezi }) };

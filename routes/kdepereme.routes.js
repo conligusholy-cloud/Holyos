@@ -219,12 +219,12 @@ adminRouter.post('/provozovny/geokodovat', async (req, res, next) => {
   try {
     const limit = Math.min(40, Math.max(1, Number(req.body && req.body.limit) || 20));
     const o = await nacti();
-    const chybi = (o.provozovny || []).filter((p) => (p.lat == null || p.lng == null) && !p.geo_nenalezeno && (p.adresa || p.mesto));
+    const chybi = (o.provozovny || []).filter((p) => (p.lat == null || p.lng == null) && !p.geo_nenalezeno && p.mesto);
     let hotovo = 0, nenalezeno = 0;
     for (const p of chybi.slice(0, limit)) {
       const zeme = ({ PL: 'pl', SK: 'sk', IE: 'ie' })[String(p.poznamka || '').trim()] || 'cz,sk,pl,ie';
       const ulice = String(p.adresa || '').replace(/\./g, ',');
-      const pokusy = [[ulice, p.mesto].filter(Boolean).join(', '), ulice, p.mesto].filter((x, i, a) => x && a.indexOf(x) === i);
+      const pokusy = [[ulice, p.mesto].filter(Boolean).join(', '), p.mesto].filter((x, i, a) => x && a.indexOf(x) === i);
       let g = null;
       for (const q of pokusy) { g = await geokoduj(q, zeme).catch(() => null); await geoCekej(1100); if (g) break; }
       if (g) { p.lat = g.lat; p.lng = g.lng; hotovo++; } else { p.geo_nenalezeno = true; nenalezeno++; }
@@ -233,7 +233,7 @@ adminRouter.post('/provozovny/geokodovat', async (req, res, next) => {
     // příznak „nenalezeno" si pamatujeme mimo čištění, ať se stejná adresa nezkouší pořád dokola
     ocistene.provozovny.forEach((p) => { const z = (o.provozovny || []).find((x) => x.id === p.id); if (z && z.geo_nenalezeno && p.lat == null) p.geo_nenalezeno = true; });
     await uloz(ocistene, req.user && req.user.id);
-    const zbyva = ocistene.provozovny.filter((p) => (p.lat == null || p.lng == null) && !p.geo_nenalezeno && (p.adresa || p.mesto)).length;
+    const zbyva = ocistene.provozovny.filter((p) => (p.lat == null || p.lng == null) && !p.geo_nenalezeno && p.mesto).length;
     res.json({ ok: true, hotovo, nenalezeno, zbyva, obsah: ocistene });
   } catch (e) { next(e); }
 });
