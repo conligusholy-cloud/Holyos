@@ -274,6 +274,7 @@ section.tma details .od{color:#9fb6c6}
 .naj-c{width:30px;height:30px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px}
 .naj-k b{display:block;font-size:15.5px}.naj-k span{display:block;font-size:13.5px;color:var(--ink2)}
 .naj-k .naj-c{display:grid;color:#fff;font-size:14px}
+.naj-k .naj-u{display:inline-block;width:auto;margin:3px 0 2px;padding:2px 9px;border-radius:999px;background:var(--soft);color:var(--ac2);font-size:12.5px;font-weight:700}
 .naj-k .naj-d{color:var(--ac2);font-weight:700;margin-top:4px}
 @media(max-width:860px){.naj-v{grid-template-columns:1fr}}
 @media(max-width:680px){.naj .btn{flex:1 1 40%;justify-content:center}}
@@ -649,7 +650,7 @@ function provozovny(o, url) {
   </div></section>
   <script>
   (function(){
-    var vse=${JSON.stringify(p.map((x) => ({ n: x.nazev, a: x.adresa || '', m: x.mesto || '', lat: x.lat == null ? null : x.lat, lng: x.lng == null ? null : x.lng })))};
+    var vse=${JSON.stringify(p.map((x) => ({ n: x.nazev, a: x.adresa || '', m: x.mesto || '', u: x.u || '', lat: x.lat == null ? null : x.lat, lng: x.lng == null ? null : x.lng })))};
     var body=vse.filter(function(b){return b.lat!=null&&b.lng!=null});
     if(!vse.length)return;
     var el=document.getElementById('mapa'),stav=document.getElementById('stav'),vysl=document.getElementById('vysl');
@@ -682,7 +683,7 @@ function provozovny(o, url) {
     }
     function vykresli(lat,lng,popis,tri){
       stav.textContent='Nejbližší prádelny '+popis+':';
-      vysl.innerHTML=tri.map(function(t,i){var b=t.b;var vz=t.silnice!=null?kmTxt(t.silnice)+' autem · '+minTxt(t.min):kmTxt(t.d)+' vzdušnou čarou';return '<div class="naj-k"><span class="naj-c">'+(i+1)+'</span><div><b>'+h(b.n)+'</b><span>'+h(b.a)+'</span><span class="naj-d">'+vz+'</span></div><a class="btn o" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+b.lat+','+b.lng+'">Navigovat</a></div>'}).join('');
+      vysl.innerHTML=tri.map(function(t,i){var b=t.b;var vz=t.silnice!=null?kmTxt(t.silnice)+' autem · '+minTxt(t.min):kmTxt(t.d)+' vzdušnou čarou';return '<div class="naj-k"><span class="naj-c">'+(i+1)+'</span><div><b>'+h(b.n)+'</b>'+(b.u?'<span class="naj-u">u '+h(b.u)+'</span>':'')+'<span>'+h(b.a)+'</span><span class="naj-d">'+vz+'</span></div><a class="btn o" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+b.lat+','+b.lng+'">Navigovat</a></div>'}).join('');
       if(!mapa)return;
       vrstva.clearLayers();
       var body2=[[lat,lng]];
@@ -696,7 +697,7 @@ function provozovny(o, url) {
       var nal=vse.map(function(b){var t=norm(b.n+' '+b.a+' '+b.m),sk=0;if(norm(b.m)===nq)sk+=10;sl.forEach(function(w){if(t.indexOf(w)>=0)sk++});return{b:b,s:sk}}).filter(function(x){return x.s>0}).sort(function(x,y){return y.s-x.s}).slice(0,3);
       if(!nal.length){stav.textContent='Pro „'+q+'" jsme prádelnu nenašli. Zkuste jiné město nebo nám zavolejte.';vysl.innerHTML='';return;}
       stav.textContent='Prádelny pro „'+q+'":';
-      vysl.innerHTML=nal.map(function(t,i){var b=t.b,cil=b.lat!=null?b.lat+','+b.lng:encodeURIComponent(b.a+' '+b.m);return '<div class="naj-k"><span class="naj-c">'+(i+1)+'</span><div><b>'+h(b.n)+'</b><span>'+h(b.a)+'</span></div><a class="btn o" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+cil+'">Navigovat</a></div>'}).join('');
+      vysl.innerHTML=nal.map(function(t,i){var b=t.b,cil=b.lat!=null?b.lat+','+b.lng:encodeURIComponent(b.a+' '+b.m);return '<div class="naj-k"><span class="naj-c">'+(i+1)+'</span><div><b>'+h(b.n)+'</b>'+(b.u?'<span class="naj-u">u '+h(b.u)+'</span>':'')+'<span>'+h(b.a)+'</span></div><a class="btn o" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+cil+'">Navigovat</a></div>'}).join('');
     }
     pripravMapu();
     document.getElementById('naj').addEventListener('submit',function(e){

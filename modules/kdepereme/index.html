@@ -85,8 +85,8 @@
       </div>
       <div id="seznam" style="overflow-x:auto">
         <table class="data-table" id="prov-tab"><thead><tr>
-          <th>Kód</th><th>Název</th><th>Adresa</th><th>Město</th><th>Země</th><th>Šířka</th><th>Délka</th><th>Na webu</th><th></th>
-        </tr></thead><tbody><tr><td colspan="9" class="muted">Načítání…</td></tr></tbody></table>
+          <th>Kód</th><th>Název</th><th>Adresa</th><th>Město</th><th>U čeho stojí</th><th>Země</th><th>Šířka</th><th>Délka</th><th>Na webu</th><th></th>
+        </tr></thead><tbody><tr><td colspan="10" class="muted">Načítání…</td></tr></tbody></table>
       </div>
     </div>
 
@@ -167,6 +167,7 @@
             { key: 'nazev', label: 'Název', type: 'text', ph: 'Název…', get: function (r) { return r.p.nazev; } },
             { key: 'adresa', label: 'Adresa', type: 'text', ph: 'Adresa…', get: function (r) { return r.p.adresa; } },
             { key: 'mesto', label: 'Město', type: 'text', ph: 'Město…', get: function (r) { return r.p.mesto; } },
+            { key: 'u', label: 'U čeho stojí', type: 'text', ph: 'Tesco…', get: function (r) { return r.p.u; } },
             { key: 'zeme', label: 'Země', type: 'text', ph: 'Země…', get: function (r) { return r.p.poznamka || 'CZ'; } },
             { key: 'lat', label: 'Šířka', type: 'num', sum: false, get: function (r) { return r.p.lat; } },
             { key: 'lng', label: 'Délka', type: 'num', sum: false, get: function (r) { return r.p.lng; } },
@@ -180,6 +181,7 @@
               '<td><input class="f-nazev" value="' + esc(p.nazev) + '" style="min-width:220px"></td>' +
               '<td><input class="f-adresa" value="' + esc(p.adresa) + '" style="min-width:220px"></td>' +
               '<td><input class="f-mesto" value="' + esc(p.mesto) + '" style="min-width:120px"></td>' +
+              '<td><input class="f-u" value="' + esc(p.u || '') + '" placeholder="Tesco, Kaufland…" style="min-width:120px"></td>' +
               '<td class="muted">' + esc(p.poznamka || 'CZ') + '</td>' +
               '<td><input class="f-lat" value="' + (p.lat == null ? '' : p.lat) + '" style="width:105px"></td>' +
               '<td><input class="f-lng" value="' + (p.lng == null ? '' : p.lng) + '" style="width:105px"></td>' +
@@ -195,7 +197,7 @@
     $('seznam').addEventListener('input', function (e) {
       var r = e.target.closest('.radek'); if (!r) return;
       var p = O.provozovny[+r.dataset.i]; if (!p) return;
-      var m = { 'f-nazev': 'nazev', 'f-adresa': 'adresa', 'f-mesto': 'mesto' };
+      var m = { 'f-nazev': 'nazev', 'f-adresa': 'adresa', 'f-mesto': 'mesto', 'f-u': 'u' };
       var cls = e.target.className;
       if (m[cls]) p[m[cls]] = e.target.value;
       else if (cls === 'f-lat' || cls === 'f-lng') { var n = parseFloat(String(e.target.value).replace(',', '.')); p[cls === 'f-lat' ? 'lat' : 'lng'] = isFinite(n) ? n : null; }

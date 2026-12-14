@@ -117,7 +117,7 @@ function ocisti(vstup) {
     provozovny: pole(b.provozovny).slice(0, 1000).map((x, i) => ({
       id: s(x.id, 40) || ('p' + Date.now().toString(36) + i),
       nazev: s(x.nazev, 160), adresa: s(x.adresa, 300), mesto: s(x.mesto, 120), kraj: s(x.kraj, 120),
-      lat: cislo(x.lat), lng: cislo(x.lng), kod: s(x.kod, 40),
+      lat: cislo(x.lat), lng: cislo(x.lng), kod: s(x.kod, 40), u: s(x.u, 80),
       otevreno: s(x.otevreno, 120), poznamka: s(x.poznamka, 300),
       verejne: x.verejne !== false,
       ...(x.geo_nenalezeno && (x.lat == null || x.lng == null) ? { geo_nenalezeno: true } : {}),
@@ -135,7 +135,7 @@ function proWeb(o) {
   const out = JSON.parse(JSON.stringify(o));
   out.provozovny = (o.provozovny || [])
     .filter((p) => p.verejne !== false && p.nazev)
-    .map((p) => ({ id: p.id, nazev: p.nazev, adresa: p.adresa, mesto: p.mesto, kraj: p.kraj, lat: p.lat, lng: p.lng, otevreno: p.otevreno }));
+    .map((p) => ({ id: p.id, nazev: p.nazev, adresa: p.adresa, mesto: p.mesto, kraj: p.kraj, lat: p.lat, lng: p.lng, otevreno: p.otevreno, u: p.u || '' }));
   return out;
 }
 
@@ -186,6 +186,17 @@ adminRouter.post('/provozovny/import', async (req, res, next) => {
 // se nemění — ruční úpravy zůstanou. `nahradit` smaže dosavadní seznam.
 // Doplní provozovny ze seznamu strojů v Compoundingu (všechny země). Stroje, které už v seznamu
 // jsou (podle kódu), se nemění — ruční úpravy zůstanou. `nahradit` smaže dosavadní seznam.
+// „U čeho stojí" — obchod / čerpačka podle názvu v lokalitě z Compoundingu (jen návrh; v modulu jde přepsat)
+const OBCHODY = [['TESCO', 'Tesco'], ['KAUFLAND', 'Kaufland'], ['LIDL', 'Lidl'], ['ALBERT', 'Albert'], ['BILLA', 'Billa'], ['PENNY', 'Penny'], ['GLOBUS', 'Globus'],
+  ['NORMA', 'Norma'], ['COOP', 'COOP'], ['HORNBACH', 'Hornbach'], ['OBI', 'OBI'], ['BAUMAX', 'Baumax'], ['ORLEN', 'ORLEN'], ['BENZINA', 'Benzina'], ['OMV', 'OMV'],
+  ['MOL', 'MOL'], ['SHELL', 'Shell'], ['EUROOIL', 'EuroOil'], ['ROBINOIL', 'Robin Oil'], ['MAKRO', 'Makro'], ['JIP', 'JIP'], ['KEMP', 'kemp'], ['CAMP', 'kemp'],
+  ['MARINA', 'marina'], ['NÁDRAŽÍ', 'nádraží'], ['NADRAZI', 'nádraží']];
+function uCeho(t) {
+  const T = String(t || '').toUpperCase();
+  const nal = OBCHODY.filter(([k]) => new RegExp('(^|[^A-ZÁ-Ž])' + k + '([^A-ZÁ-Ž]|$)').test(T)).map(([, v]) => v);
+  return Array.from(new Set(nal)).join(', ');
+}
+
 async function zCompoundingu({ nahradit = false, userId = null } = {}) {
   const list = (await require('../services/compounder/kiosk-visits').kioskList()).filter((k) => k.label);
   if (!list.length) return { pridano: 0, preskoceno: 0, prazdne: true };
@@ -200,9 +211,14 @@ async function zCompoundingu({ nahradit = false, userId = null } = {}) {
     const adresa = casti.length > 1 ? casti.slice(1).join(', ') : k.label;
     nove.push({ id: 'p' + Date.now().toString(36) + i, nazev: s(casti.slice(0, 2).join(', '), 160), adresa: s(adresa, 300), mesto: s(mesto, 120),
       kraj: '', lat: null, lng: null, kod: s(k.code, 40), otevreno: '', poznamka: k.country && k.country !== 'CZ' ? k.country : '',
+      u: s(uCeho(k.label), 80),
       verejne: k.label.trim() !== k.code }); // stroj bez adresy (lokalita = kód) na web nepouštět
   });
-  if (!nove.length && !nahradit) return { pridano: 0, preskoceno: list.length, celkem: dosud.length, obsah: ocisti(o) };
+  // stávajícím provozovnám bez „u čeho" ho zkusit doplnit z lokality (ruční hodnoty se nepřepisují)
+  let doplneno = 0;
+  const lab = new Map(list.map((k) => [k.code, k.label]));
+  dosud.forEach((p) => { if (!p.u && p.kod && lab.has(p.kod)) { const u = uCeho(lab.get(p.kod)); if (u) { p.u = u; doplneno++; } } });
+  if (!nove.length && !nahradit && !doplneno) return { pridano: 0, preskoceno: list.length, celkem: dosud.length, obsah: ocisti(o) };
   o.provozovny = dosud.concat(nove);
   const ocistene = ocisti(o);
   await uloz(ocistene, userId);
@@ -263,7 +279,27 @@ async function synchronizuj() {
     if (r && r.pridano) console.log('[kdepereme] nové provozovny z Compoundingu:', r.pridano);
   } finally { kpBezi = false; }
 }
+// Jednorázové doplnění obsahu (každá položka jen jednou — když ji pak v modulu smažeš, už se nevrátí)
+const DOPLNIT_FAQ = [
+  { id: 'faq_stitek_2026_12', otazka: 'Kdo odpovídá za to, jaký program zvolím?', odpoved: 'Vy. Než prádlo vložíte do pračky, podívejte se prosím na štítek s pokyny k údržbě — najdete na něm, na kolik stupňů se smí prát a jestli a jak se smí sušit v sušičce. Podle toho zvolte program praní i sušení. K prádlu v Prádlomatu nemáme přístup a program vybíráte sami, proto za poškození způsobené nevhodnou volbou programu neodpovídáme. Když si nejste jistí, zvolte nižší teplotu nebo zavolejte na zákaznickou linku — poradíme.' },
+];
+async function doplnObsah() {
+  try {
+    const hotovo = await settings.getSetting('kdepereme_doplneno', { type: 'json', defaultValue: [] }).catch(() => []);
+    const uz = new Set(Array.isArray(hotovo) ? hotovo : []);
+    const nove = DOPLNIT_FAQ.filter((f) => !uz.has(f.id));
+    if (!nove.length) return;
+    const o = await nacti();
+    o.faq = (o.faq || []).concat(nove.map((f) => ({ otazka: f.otazka, odpoved: f.odpoved })));
+    await uloz(ocisti(o), null);
+    nove.forEach((f) => uz.add(f.id));
+    await settings.setSetting('kdepereme_doplneno', Array.from(uz), { type: 'json', description: 'Kde pereme — jednorázově doplněný obsah' });
+    console.log('[kdepereme] doplněno do FAQ:', nove.length);
+  } catch (e) { console.warn('[kdepereme] doplnění obsahu:', e.message); }
+}
+
 function start() {
+  setTimeout(() => doplnObsah(), 20e3);
   const min = process.env.KP_SYNC_MIN === undefined ? 15 : Number(process.env.KP_SYNC_MIN);
   if (kpTimer || !(min > 0)) return;
   setTimeout(() => synchronizuj().catch(() => {}), 90e3);
