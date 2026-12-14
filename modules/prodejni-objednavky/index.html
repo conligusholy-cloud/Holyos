@@ -3175,7 +3175,7 @@
             '<td style="white-space:nowrap;text-align:right;">' +
               (saved && !saved.invoice ? '<button type="button" class="btn btn-sm btn-primary" ' + (PP.dirty ? 'disabled title="Nejdřív ulož rozložení plateb"' : 'title="Vystaví ' + (saved.kind === 'final' ? 'finální' : 'zálohovou') + ' fakturu k této splátce (koncept v Účetních dokladech)"') + ' onclick="ppInvoice(' + saved.id + ')">🧾 ' + (saved.kind === 'final' ? 'Finální faktura' : 'Zálohová faktura') + '</button> ' : '') +
               (saved && saved.invoice ? '<button type="button" class="btn btn-sm" onclick="openInvoicePane(' + saved.invoice.id + ',\'' + esc(saved.invoice.invoice_number || 'Faktura').replace(/\'/g, '') + '\')" title="Zobrazit fakturu vedle detailu">📄</button> ' : '') +
-              (!locked ? '<button type="button" class="btn btn-sm btn-danger" onclick="ppRemove(' + ri + ')" title="Odebrat splátku">🗑️</button>' : '<span title="Splátka má fakturu nebo je zaplacená — nelze měnit výši ani smazat" style="color:var(--text2);">🔒</span>') +
+              (!locked ? '<button type="button" class="btn btn-sm btn-danger" onclick="ppRemove(' + ri + ')" title="Odebrat splátku">🗑️</button>' : '<span title="Splátka má fakturu nebo je zaplacená — nelze měnit výši ani smazat" style="color:var(--text2);">🔒</span>' + (saved && saved.invoice && !saved.paid ? ' <button type="button" class="btn btn-sm" onclick="ppUnlock(' + saved.id + ')" title="Stornuje fakturu ' + esc(saved.invoice.invoice_number || '') + ' a odemkne splátku k úpravě částky">↺ Opravit</button>' : '')) +
             '</td></tr>';
         });
         h += '</tbody></table>';
@@ -3294,6 +3294,19 @@
       openOrderDetail(PP.orderId); // obnoví rozložení plateb, účetní doklady i historii
     }
     // Faktura k jedné splátce (záloha nebo finální — podle druhu splátky). skipConfirm = potvrzení už proběhlo výš.
+    async function ppUnlock(pid) {
+      var sp = PP.plan && PP.plan.payments.find(function (p) { return p.id === pid; });
+      var no = sp && sp.invoice ? sp.invoice.invoice_number : '';
+      if (!confirm('Stornovat fakturu ' + no + ' a odemknout splátku k opravě?\n\nFaktura se nesmaže, jen se označí jako stornovaná (číslo zůstane v evidenci). Pokud už ji zákazník dostal, dej mu vědět, že neplatí.\nPo opravě částky splátku ulož a vystav fakturu znovu.')) return;
+      try {
+        var res = await fetch('/api/wh/orders/' + PP.orderId + '/payments/' + pid + '/unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        var d = await res.json();
+        if (!res.ok) { alert('Nelze odemknout: ' + (d.error || res.status)); return; }
+        await loadPayPlan(PP.orderId);
+        if (typeof loadOrderHistory === 'function') loadOrderHistory(PP.orderId);
+        openOrderDetail(PP.orderId);
+      } catch (e) { alert('Chyba: ' + e.message); }
+    }
     async function ppInvoice(pid, skipConfirm) {
       var sp = PP.plan && PP.plan.payments.find(function (p) { return p.id === pid; });
       if (PP.plan && !PP.plan.payment_account_id) { alert('Nejdřív vyber „Účet pro platbu" v Rozložení plateb (povinné) — bez něj nelze fakturu vystavit.'); return false; }

@@ -289,6 +289,22 @@ async function setSent(paymentId, sent, opts = {}) {
   return { ok: true };
 }
 
+/** Zruší fakturu splátky a odemkne splátku (oprava chyby v částce). Jen u nezaplacené splátky;
+ *  faktura se nemaže, jen se stornuje (status cancelled) a odpojí — číslo dokladu zůstane v evidenci. */
+async function unlockPayment(paymentId, opts = {}) {
+  const db = opts.prisma || defaultPrisma;
+  const p = await db.orderPayment.findUnique({ where: { id: paymentId }, include: { invoice: true, order: true } });
+  if (!p) throw Object.assign(new Error('Splátka nenalezena'), { status: 404 });
+  if (p.paid) throw Object.assign(new Error('Splátka je zaplacená — nejdřív zruš zaplacení'), { status: 400 });
+  if (!p.invoice) throw Object.assign(new Error('Splátka nemá fakturu'), { status: 400 });
+  if (p.invoice.paid_amount && Number(p.invoice.paid_amount) > 0) throw Object.assign(new Error('K faktuře už je přiřazená platba — nelze zrušit'), { status: 400 });
+  await db.invoice.update({ where: { id: p.invoice.id }, data: { status: 'cancelled', note: ((p.invoice.note || '') + ' · Stornováno: oprava splátky').slice(0, 2000) } });
+  await db.orderPayment.update({ where: { id: p.id }, data: { invoice_id: null } });
+  if (p.order && p.order.final_invoice_id === p.invoice.id) await db.order.update({ where: { id: p.order_id }, data: { final_invoice_id: null } }).catch(() => {});
+  try { require('../order-events').logOrderEvent(p.order_id, { type: 'invoice_cancelled', label: 'Stornována faktura ke splátce (oprava) — ' + p.invoice.invoice_number, actor: opts.actor || null }); } catch (e) { /* log nepovinný */ }
+  return { ok: true, invoice_number: p.invoice.invoice_number };
+}
+
 /** Označí splátku zaplacenou / nezaplacenou; po zaplacení „release" splátky uvolní výrobu. */
 async function setPaid(paymentId, paid, opts = {}) {
   const db = opts.prisma || defaultPrisma;
@@ -331,4 +347,4 @@ const TEMPLATES = [
   { key: '100_after', label: '100 % po dodání', rows: [{ milestone: 'after_delivery', kind: 'final', percent: 100 }] },
 ];
 
-module.exports = { paymentAccountFields, MILESTONES, MILESTONE_LABEL, TEMPLATES, getPlan, savePlan, issueInvoiceForPayment, setPaid, setSent, amountOf, baseOf };
+module.exports = { unlockPayment, paymentAccountFields, MILESTONES, MILESTONE_LABEL, TEMPLATES, getPlan, savePlan, issueInvoiceForPayment, setPaid, setSent, amountOf, baseOf };
