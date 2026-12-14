@@ -205,6 +205,7 @@ section.tma .cis .n{color:var(--lt)}
 .cn .cena{font-size:50px;font-weight:800;letter-spacing:-.04em;line-height:1}
 .cn .cena small{font-size:20px;color:var(--ink2);margin-left:4px;letter-spacing:0}
 .cn h3{margin:12px 0 4px}
+.cn .cas{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:var(--ac2);margin:-8px 0 14px}
 .cn .dod{color:#b07400;font-weight:700;font-size:14px;margin-bottom:16px;min-height:21px}
 .cn ul{list-style:none;margin:0;padding:16px 0 0;border-top:1px solid var(--line)}
 .cn li{padding:6px 0 6px 28px;position:relative;color:var(--ink2);font-size:15px}
@@ -582,6 +583,7 @@ function cenikKarty(o) {
     <div class="cena">${esc(c.cena)}<small>${esc(c.mena || 'Kč')}</small></div>
     <h3>${esc(c.nazev)}</h3>
     <div class="dod">${c.dodatek ? esc(c.dodatek) : ''}</div>
+    ${/^\s*pračka/i.test(c.nazev || '') ? `<div class="cas">${ic('hodiny', 15)} praní trvá cca 30–40 minut</div>` : ''}
     ${(c.polozky || []).length ? `<ul>${(c.polozky || []).map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
   </div>`).join('')}</div>`;
 }
