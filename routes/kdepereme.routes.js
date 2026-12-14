@@ -178,13 +178,13 @@ adminRouter.post('/provozovny/import', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// POST /provozovny/z-compoundingu — doplní provozovny ze seznamu strojů v Compoundingu (jen Česko).
+// POST /provozovny/z-compoundingu — doplní provozovny ze seznamu strojů v Compoundingu (všechny země).
 // Lokalita „Město, ulice č., PSČ“ → město + adresa. Stroje, které už v seznamu jsou (podle kódu),
 // se nemění — ruční úpravy zůstanou. `nahradit` smaže dosavadní seznam.
 adminRouter.post('/provozovny/z-compoundingu', async (req, res, next) => {
   try {
     const nahradit = !!(req.body && req.body.nahradit);
-    const list = (await require('../services/compounder/kiosk-visits').kioskList()).filter((k) => k.country === 'CZ' && k.label);
+    const list = (await require('../services/compounder/kiosk-visits').kioskList()).filter((k) => k.label);
     if (!list.length) return res.status(400).json({ error: 'Seznam strojů z Compoundingu je zatím prázdný — zkus to za pár minut (data se načítají ze SIS).' });
     const o = await nacti();
     const dosud = nahradit ? [] : (o.provozovny || []);
@@ -196,7 +196,8 @@ adminRouter.post('/provozovny/z-compoundingu', async (req, res, next) => {
       const mesto = casti.length > 1 ? casti[0] : '';
       const adresa = casti.length > 1 ? casti.slice(1).join(', ') : k.label;
       nove.push({ id: 'p' + Date.now().toString(36) + i, nazev: s(casti.slice(0, 2).join(', '), 160), adresa: s(adresa, 300), mesto: s(mesto, 120),
-        kraj: '', lat: null, lng: null, kod: s(k.code, 40), otevreno: '', poznamka: '', verejne: true });
+        kraj: '', lat: null, lng: null, kod: s(k.code, 40), otevreno: '', poznamka: k.country && k.country !== 'CZ' ? k.country : '',
+        verejne: k.label.trim() !== k.code }); // stroj bez adresy (lokalita = kód) na web nepouštět
     });
     o.provozovny = dosud.concat(nove);
     const ocistene = ocisti(o);

@@ -66,7 +66,7 @@
         <span class="muted" id="pocet"></span>
         <button class="g" type="button" id="pridat">+ Přidat provozovnu</button>
         <button class="g" type="button" id="hromadne">Vložit hromadně</button>
-        <button class="g" type="button" id="z-comp" title="Doplní všechny české stroje z Compoundingu (lokalita → název a adresa). Ty, které už v seznamu jsou, nemění.">⇩ Načíst z Compoundingu</button>
+        <button class="g" type="button" id="z-comp" title="Doplní všechny stroje z Compoundingu (lokalita → název a adresa). Ty, které už v seznamu jsou, nemění.">⇩ Načíst z Compoundingu</button>
       </div>
       <div class="karta" id="imp" style="display:none">
         <h3>Hromadné vložení</h3>
@@ -189,7 +189,7 @@
     $('imp-zrus').addEventListener('click', function () { $('imp').style.display = 'none'; });
     $('z-comp').addEventListener('click', async function () {
       if (SPINAVE && !confirm('Máš neuložené změny — načtení z Compoundingu je přepíše. Pokračovat?')) return;
-      if (!confirm('Doplnit do seznamu všechny české prádlomaty z Compoundingu? Provozovny, které už tu jsou, zůstanou beze změny.')) return;
+      if (!confirm('Doplnit do seznamu všechny prádlomaty z Compoundingu (Česko, Polsko, Slovensko, Irsko)? Provozovny, které už tu jsou, zůstanou beze změny.')) return;
       try {
         stav('Načítám z Compoundingu…');
         var j = await api('POST', '/api/kdepereme/provozovny/z-compoundingu', {});
