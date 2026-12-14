@@ -57,6 +57,41 @@ const stranka = (fn) => async (req, res, next) => { try { posli(res, fn(await OB
 const GEO_CACHE = new Map();
 let geoPosledni = 0;
 const geoIp = new Map();
+const ZEME_OK = new Set(['CZ', 'SK', 'PL', 'IE']);
+async function nominatim(q) {
+  const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=cs&countrycodes=cz,sk,pl,ie&q=' + encodeURIComponent(q);
+  const r = await fetch(u, { headers: { 'User-Agent': 'kdepereme.cz (vyhledani nejblizsi pradelny)' }, signal: AbortSignal.timeout(8000) });
+  const j = await r.json();
+  return Array.isArray(j) && j[0] ? { lat: Number(j[0].lat), lng: Number(j[0].lon), nazev: String(j[0].display_name || q).split(',').slice(0, 2).join(',') } : null;
+}
+// Photon (komoot) — toleruje překlepy a chybějící diakritiku; přednost má Česko (bias na střed ČR)
+async function photonVse(q, limit) {
+  const u = 'https://photon.komoot.io/api/?limit=' + (limit || 8) + '&lat=49.8&lon=15.5&q=' + encodeURIComponent(q);
+  const r = await fetch(u, { headers: { 'User-Agent': 'kdepereme.cz (vyhledani nejblizsi pradelny)' }, signal: AbortSignal.timeout(8000) });
+  const j = await r.json();
+  return (j.features || []).filter((f) => f && f.properties && ZEME_OK.has(String(f.properties.countrycode || '').toUpperCase())).map((f) => {
+    const pr = f.properties, c = f.geometry.coordinates;
+    const misto = pr.name || pr.city || pr.town || pr.village || '';
+    const kde = [pr.street && pr.housenumber ? pr.street + ' ' + pr.housenumber : pr.street, pr.city && pr.city !== misto ? pr.city : '', pr.county || pr.state].filter(Boolean)[0] || '';
+    return { lat: c[1], lng: c[0], nazev: misto, popis: kde, typ: pr.osm_value || '' };
+  });
+}
+async function photon(q) { const a = await photonVse(q, 5).catch(() => []); return a[0] || null; }
+
+// Našeptávač pro pole „Město nebo adresa" (od 3 znaků, toleruje překlepy)
+const NAS_CACHE = new Map();
+app.get('/api/naseptat', async (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 80);
+  if (q.length < 3) return res.json([]);
+  const k = q.toLowerCase();
+  if (NAS_CACHE.has(k)) return res.json(NAS_CACHE.get(k));
+  try {
+    const a = (await photonVse(q, 10)).filter((x) => x.nazev).slice(0, 6);
+    if (NAS_CACHE.size > 3000) NAS_CACHE.clear();
+    NAS_CACHE.set(k, a); res.json(a);
+  } catch (e) { res.json([]); }
+});
+
 app.get('/api/geo', async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 120);
   if (q.length < 2) return res.status(400).json({ error: 'Zadejte město nebo adresu.' });
@@ -69,10 +104,9 @@ app.get('/api/geo', async (req, res) => {
   const cekej = Math.max(0, geoPosledni + 1100 - ted); geoPosledni = ted + cekej;
   if (cekej) await new Promise((r) => setTimeout(r, cekej));
   try {
-    const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=cs&countrycodes=cz,sk,pl,ie&q=' + encodeURIComponent(q);
-    const r = await fetch(u, { headers: { 'User-Agent': 'kdepereme.cz (vyhledani nejblizsi pradelny)' }, signal: AbortSignal.timeout(8000) });
-    const j = await r.json();
-    const v = Array.isArray(j) && j[0] ? { lat: Number(j[0].lat), lng: Number(j[0].lon), nazev: String(j[0].display_name || q).split(',').slice(0, 2).join(',') } : { nenalezeno: true };
+    let v = await nominatim(q);
+    if (!v) v = await photon(q); // překlepy: Photon (OpenStreetMap) hledá i „podobné" názvy
+    if (!v) v = { nenalezeno: true };
     if (GEO_CACHE.size > 2000) GEO_CACHE.clear();
     GEO_CACHE.set(klic, v);
     res.json(v);

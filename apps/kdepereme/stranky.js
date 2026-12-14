@@ -267,6 +267,12 @@ section.tma details .od{color:#9fb6c6}
 .naj{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px}
 .naj input{flex:1 1 260px;padding:15px 20px;border:1px solid var(--line);border-radius:999px;font:inherit;font-size:16px;background:#fff;min-width:0}
 .naj input:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 4px var(--soft)}
+.naj-in{flex:1 1 260px;position:relative;min-width:0;display:flex}
+.naj-in input{flex:1}
+.nasep{position:absolute;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 40px -18px rgba(7,20,31,.35);z-index:80;overflow:hidden}
+.nasep div{padding:11px 18px;cursor:pointer;font-size:15px}
+.nasep div small{display:block;color:var(--ink2);font-size:12.5px}
+.nasep div:hover,.nasep div.on{background:var(--soft)}
 .naj-st{color:var(--ink2);font-weight:700;margin:6px 0 12px;min-height:1.2em}
 .naj-v{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
 .naj-k{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:start}
@@ -640,7 +646,7 @@ function provozovny(o, url) {
   const telo = `<section><div class="wrap">
     ${hlava1('Kde nás najdete', 'Zadejte město nebo adresu, případně použijte svou polohu — ukážeme vám tři nejbližší prádelny.', 'Najít prádelnu')}
     ${p.length ? `<form class="naj" id="naj" autocomplete="off">
-      <input type="search" id="kde" placeholder="Město nebo adresa, např. Tábor" aria-label="Město nebo adresa" enterkeyhint="search">
+      <div class="naj-in"><input type="search" id="kde" placeholder="Město nebo adresa, např. Tábor" aria-label="Město nebo adresa" enterkeyhint="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="nasep"><div class="nasep" id="nasep" role="listbox" hidden></div></div>
       <button class="btn" type="submit">${ic('pin', 18)} Hledat</button>
       <button class="btn o" type="button" id="poloha">${ic('pin', 18)} Moje poloha</button>
     </form>
@@ -692,6 +698,11 @@ function provozovny(o, url) {
       mapa.fitBounds(body2,{padding:[40,40],maxZoom:14});
       if(window.innerWidth<700)vysl.scrollIntoView({behavior:'smooth',block:'start'});
     }
+    // poslední záchrana při překlepu: nejpodobnější město, kde máme prádelnu (Levenshtein bez diakritiky)
+    function lev(a,b){var m=a.length,n=b.length,d=[];for(var i=0;i<=m;i++){d[i]=[i];}for(var j=1;j<=n;j++)d[0][j]=j;for(i=1;i<=m;i++)for(j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n];}
+    function podobne(q){var nq=norm(q),best=null,bd=1e9,mesta={};body.forEach(function(b){if(b.m)(mesta[b.m]=mesta[b.m]||[]).push(b)});
+      Object.keys(mesta).forEach(function(m){var d=lev(nq,norm(m));if(d<bd){bd=d;best=m;}});
+      return best&&bd<=Math.max(2,Math.round(best.length*0.25))?{m:best,list:mesta[best]}:null;}
     function textem(q){
       var nq=norm(q),sl=nq.split(/[\s,]+/).filter(Boolean);
       var nal=vse.map(function(b){var t=norm(b.n+' '+b.a+' '+b.m),sk=0;if(norm(b.m)===nq)sk+=10;sl.forEach(function(w){if(t.indexOf(w)>=0)sk++});return{b:b,s:sk}}).filter(function(x){return x.s>0}).sort(function(x,y){return y.s-x.s}).slice(0,3);
@@ -699,6 +710,16 @@ function provozovny(o, url) {
       stav.textContent='Prádelny pro „'+q+'":';
       vysl.innerHTML=nal.map(function(t,i){var b=t.b,cil=b.lat!=null?b.lat+','+b.lng:encodeURIComponent(b.a+' '+b.m);return '<div class="naj-k"><span class="naj-c">'+(i+1)+'</span><div><b>'+h(b.n)+'</b>'+(b.u?'<span class="naj-u">u '+h(b.u)+'</span>':'')+'<span>'+h(b.a)+'</span></div><a class="btn o" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+cil+'">Navigovat</a></div>'}).join('');
     }
+    // našeptávač (toleruje překlepy) — výběr rovnou hledá
+    var kde=document.getElementById('kde'),nas=document.getElementById('nasep'),nasT=null,nasData=[],nasI=-1,vybrano=null;
+    function nasSkryj(){nas.hidden=true;nasI=-1;}
+    function nasKresli(){nas.innerHTML=nasData.map(function(x,i){return '<div role="option" data-i="'+i+'"'+(i===nasI?' class="on"':'')+'>'+h(x.nazev)+(x.popis?'<small>'+h(x.popis)+'</small>':'')+'</div>'}).join('');nas.hidden=!nasData.length;}
+    kde.addEventListener('input',function(){vybrano=null;clearTimeout(nasT);var q=kde.value.trim();if(q.length<3){nasData=[];nasSkryj();return;}
+      nasT=setTimeout(function(){fetch('/api/naseptat?q='+encodeURIComponent(q)).then(function(r){return r.json()}).then(function(a){if(kde.value.trim()!==q)return;nasData=Array.isArray(a)?a:[];nasI=-1;nasKresli();}).catch(function(){});},250);});
+    kde.addEventListener('keydown',function(e){if(nas.hidden)return;if(e.key==='ArrowDown'){nasI=Math.min(nasData.length-1,nasI+1);nasKresli();e.preventDefault();}else if(e.key==='ArrowUp'){nasI=Math.max(0,nasI-1);nasKresli();e.preventDefault();}else if(e.key==='Enter'&&nasI>=0){e.preventDefault();vyber(nasI);}else if(e.key==='Escape')nasSkryj();});
+    nas.addEventListener('mousedown',function(e){var d=e.target.closest('[data-i]');if(d){e.preventDefault();vyber(+d.dataset.i);}});
+    kde.addEventListener('blur',function(){setTimeout(nasSkryj,150)});
+    function vyber(i){var x=nasData[i];if(!x)return;vybrano=x;kde.value=x.nazev+(x.popis?', '+x.popis:'');nasSkryj();ukaz(x.lat,x.lng,'u místa „'+x.nazev+'"');}
     pripravMapu();
     document.getElementById('naj').addEventListener('submit',function(e){
       e.preventDefault();
@@ -708,9 +729,10 @@ function provozovny(o, url) {
       // nejdřív v našich provozovnách (město) — bez dotazu ven
       var nq=norm(q),shoda=body.filter(function(b){return norm(b.m)===nq});
       fetch('/api/geo?q='+encodeURIComponent(q)).then(function(r){return r.json()}).then(function(g){
-        if(g&&g.lat!=null)ukaz(g.lat,g.lng,'u místa „'+q+'"');
+        if(g&&g.lat!=null)ukaz(g.lat,g.lng,'u místa „'+(g.nazev&&norm(g.nazev).indexOf(norm(q).split(/[ ,]/)[0])<0?g.nazev.split(',')[0]:q)+'"');
         else if(shoda.length){var la=0,ln=0;shoda.forEach(function(b){la+=b.lat;ln+=b.lng});ukaz(la/shoda.length,ln/shoda.length,'ve městě '+q);}
-        else stav.textContent=(g&&g.error)||'Místo „'+q+'" jsme nenašli. Zkuste jiný zápis nebo „Moje poloha".';
+        else { var pod=podobne(q); if(pod){var la=0,ln=0;pod.list.forEach(function(b){la+=b.lat;ln+=b.lng});ukaz(la/pod.list.length,ln/pod.list.length,'ve městě '+pod.m+' (místo „'+q+'")');}
+          else stav.textContent=(g&&g.error)||'Místo „'+q+'" jsme nenašli. Zkuste jiný zápis nebo „Moje poloha".'; }
       }).catch(function(){
         if(shoda.length){var la=0,ln=0;shoda.forEach(function(b){la+=b.lat;ln+=b.lng});ukaz(la/shoda.length,ln/shoda.length,'ve městě '+q);}
         else stav.textContent='Hledání teď nefunguje, zkuste „Moje poloha".';
