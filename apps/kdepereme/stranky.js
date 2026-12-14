@@ -537,7 +537,7 @@ ${galerie.length ? `<section class="bila"><div class="wrap">
 </div></section>` : ''}
 
 ${(o.cenik || []).length ? `<section><div class="wrap">
-  <div class="sh" data-rv><span class="nad">Ceník</span><h2>Žádné členství, žádné překvapení</h2>
+  <div class="sh" data-rv><span class="nad">Ceník</span><h2>Jasné ceny za každé praní</h2>
     <p class="lead">Prací prostředky jsou v ceně. Platíte jen za to, co opravdu vyperete.</p></div>
   ${cenikKarty(o)}
   <p style="margin-top:26px"><a class="btn o" href="/cenik">Podrobný ceník ${ic('sipka', 17)}</a></p>
