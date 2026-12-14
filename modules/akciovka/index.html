@@ -157,7 +157,7 @@
     <div class="ai-in"><textarea id="ai-q" placeholder="Zeptejte se stratéga… (Enter odešle, Shift+Enter nový řádek)"></textarea><button class="btn on" id="ai-send" style="align-self:stretch">Odeslat</button></div>
   </div>
 
-  <script src="modules/akciovka/model.js?v=6"></script>
+  <script src="modules/akciovka/model.js?v=7"></script>
   <script>
   (function () {
     var M = window.AkcModel, KEY = 'holyos.akciovka.v1';
@@ -241,6 +241,21 @@
         g += '<path d="M' + p1 + ' A' + r + ',' + r + ' 0 ' + lg + ' 1 ' + p2 + ' L' + p3 + ' A' + ri + ',' + ri + ' 0 ' + lg + ' 0 ' + p4 + 'Z" fill="' + x[2] + '"><title>' + esc(x[0]) + ': ' + fm(v / tot * 100, 1) + ' %</title></path>'; a0 = a1; });
       return g;
     }
+    // Skládaný sloupcový graf (série nad sebou)
+    function stackChart(title, labels, series, note) {
+      var W = 640, H = 260, L = 52, Rr = 12, T = 14, Bm = 26, n = labels.length;
+      var tot = labels.map(function (_, i) { return series.reduce(function (a, s) { return a + Math.max(0, s.data[i] || 0); }, 0); });
+      var mx = Math.max.apply(null, tot.concat([1]));
+      var xw = (W - L - Rr) / Math.max(1, n), X = function (i) { return L + xw * i + xw * 0.15; }, Y = function (v) { return T + (H - T - Bm) * (1 - v / mx); };
+      var g = '';
+      for (var k = 0; k <= 4; k++) { var v = mx * k / 4, yy = Y(v); g += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + yy + '" y2="' + yy + '" stroke="rgba(255,255,255,.07)"/><text x="' + (L - 6) + '" y="' + (yy + 3) + '" fill="#8b93a7" font-size="10" text-anchor="end">' + fm(v) + '</text>'; }
+      labels.forEach(function (lb, i) {
+        if (n <= 12 || i % Math.ceil(n / 12) === 0) g += '<text x="' + (X(i) + xw * 0.35) + '" y="' + (H - 8) + '" fill="#8b93a7" font-size="10" text-anchor="middle">' + lb + '</text>';
+        var base = 0, tip = 'Rok ' + lb + ': ' + series.map(function (s) { return s.n + ' ' + fm(s.data[i] || 0, 1); }).join(' · ') + ' (celkem ' + fm(tot[i]) + ')';
+        series.forEach(function (s) { var v = Math.max(0, s.data[i] || 0); if (!v) return; var y1 = Y(base + v), y0 = Y(base); g += '<rect x="' + X(i) + '" y="' + y1 + '" width="' + (xw * 0.7) + '" height="' + Math.max(0, y0 - y1) + '" fill="' + s.c + '"><title>' + esc(tip) + '</title></rect>'; base += v; });
+      });
+      return '<div class="card"><h3>' + title + '</h3><svg class="ch" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' + g + '</svg><div class="leg">' + series.map(function (s) { return '<span style="--c:' + s.c + '">' + esc(s.n) + '</span>'; }).join('') + '</div>' + (note ? '<p class="note" style="margin:6px 0 0">' + note + '</p>' : '') + '</div>';
+    }
     function renderInvestor() {
       var p = R.p, NW = R.net, C = NW.chosen, H = p.horizont, k = Math.max(1, p.kupuji_akcii), inv = k * p.akcie_cena;
       var PM = R.pm, cumC = PM.cumPerShare * k; // velká čísla = celý plán (síť + 2. kolo + IPO), stejně jako záložka Akcie a výnos
@@ -267,6 +282,16 @@
         chart('Kumulovaně na akcii — všechny strategie vs. cena akcie', lb, NW.strategies.map(function (r, i) { var c = 0; return { n: r.label, c: colors[i], data: r.dpsPaid.map(function (d) { c += d; return c; }) }; }), { hline: p.akcie_cena, hlabel: 'Cena akcie' }) +
         chart('Počet kiosků v provozu', lb, NW.strategies.map(function (r, i) { return { n: r.label, c: colors[i], data: r.years.map(function (y) { return y.active; }) }; })) +
         chart('Úvěry a volná hotovost — ' + esc(C.label), lb, [{ n: 'Zůstatek úvěrů', c: '#f97316', data: C.years.map(function (y) { return y.loanBal; }) }, { n: 'Volná hotovost', c: '#38bdf8', data: C.years.map(function (y) { return y.free; }) }]) + '</div>';
+      // Kiosky podle zdroje peněz — nejlepší strategie s reinvesticí
+      var RV = NW.strategies.filter(function (r) { return r.reinvest; }).sort(function (a, b) { return b.cumPerShare - a.cumPerShare; })[0];
+      if (RV && RV.years.length && RV.years[0].zdroj) {
+        var bp = RV.bank ? p.banka_pct / 100 : 0, own = 1 - bp;
+        var ZA = RV.years.map(function (y) { return y.zdroj.akc.e + y.zdroj.akc.b * own; }), ZR = RV.years.map(function (y) { return y.zdroj.reinv.e + y.zdroj.reinv.b * own; }), ZB = RV.years.map(function (y) { return (y.zdroj.akc.b + y.zdroj.reinv.b) * bp; });
+        var last = RV.years.length - 1, cel = RV.years[last].active;
+        h += '<div style="margin-top:14px">' + stackChart('Kiosky v provozu podle zdroje peněz — ' + esc(RV.label), lb,
+          [{ n: 'Peníze akcionářů (emise, kola)', c: '#a855f7', data: ZA }, { n: 'Reinvestice ze zisku', c: '#22c55e', data: ZR }].concat(RV.bank ? [{ n: 'Banka (úvěr ' + fm(p.banka_pct) + ' %)', c: '#f97316', data: ZB }] : []),
+          'Přepočteno na celé kiosky podle toho, kdo je zaplatil: kiosek s úvěrem je z ' + fm(p.banka_pct) + ' % bankou a z ' + fm(100 - p.banka_pct) + ' % vlastními penězi. Za ' + H + ' let ' + fm(cel) + ' kiosků: akcionáři ' + fm(ZA[last], 0) + ' (' + fm(ZA[last] / Math.max(1, cel) * 100, 0) + ' %), reinvestice ' + fm(ZR[last], 0) + ' (' + fm(ZR[last] / Math.max(1, cel) * 100, 0) + ' %)' + (RV.bank ? ', banka ' + fm(ZB[last], 0) + ' (' + fm(ZB[last] / Math.max(1, cel) * 100, 0) + ' %)' : '') + '.') + '</div>';
+      }
       // Koláč na jeden kiosek: zvolená strategie + pro srovnání druhá varianta financování (s úvěrem / bez úvěru)
       var Y = Math.max(2, Math.min(H, Math.round(p.cil_rok)));
       function kolacKarta(bank, nadpis) {

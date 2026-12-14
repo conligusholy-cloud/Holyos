@@ -515,13 +515,15 @@
     const dm = Math.max(1, Math.min(12, Math.round(p.dan_mesic)));
     const startsE = new Array(T + 1).fill(0), startsB = new Array(T + 1).fill(0);
     let queue = [];                      // naplánované kiosky čekající na kapacitu: 'e' | 'b'
-    for (let i = 0; i < plan.b; i++) queue.push('b');
-    for (let i = 0; i < plan.e; i++) queue.push('e');
+    let qsrc = [];                       // odkud jsou peníze na vlastní podíl: 'akc' (emise / kola) | 'reinv' (reinvestice)
+    const zdroj = { akc: { b: 0, e: 0 }, reinv: { b: 0, e: 0 } }; // postavené kiosky podle zdroje a financování
+    for (let i = 0; i < plan.b; i++) { queue.push('b'); qsrc.push('akc'); }
+    for (let i = 0; i < plan.e; i++) { queue.push('e'); qsrc.push('akc'); }
     const maxK = p.max_kiosku != null ? p.max_kiosku : Infinity;
     const cap = p.max_uver != null ? p.max_uver : Infinity;
     let built = 0, committed = 0, loanNew = 0;
     queue.forEach((q) => { committed += q === 'b' ? K.ownB : K.ownE; if (q === 'b') loanNew += K.loanB; });
-    const schedule = (t) => { let n = 0; while (queue.length && n < pace && built < maxK) { const q = queue.shift(); if (q === 'b') { startsB[t]++; loanNew -= K.loanB; } else startsE[t]++; committed -= q === 'b' ? K.ownB : K.ownE; built++; n++; } };
+    const schedule = (t) => { let n = 0; while (queue.length && n < pace && built < maxK) { const q = queue.shift(); const zs = qsrc.shift() || 'akc'; zdroj[zs][q]++; if (q === 'b') { startsB[t]++; loanNew -= K.loanB; } else startsE[t]++; committed -= q === 'b' ? K.ownB : K.ownE; built++; n++; } };
     let taxPayable = 0, taxDue = {}, taxPaid = 0, paid = 0, unpaid = 0, declaredTotal = 0, cumNet = 0, yBase = 0, yAcc = 0, yNet = 0;
     const retainedStart = p.pocatecni_nerozdeleny - p.minule_ztraty;
     let minFree = Infinity, minFreeT = 0, maxLoan = 0;
@@ -546,7 +548,7 @@
       while (built + queue.length < maxK) {
         const useBank = opts.bank && ((a ? a.loan : 0) + loanNew + K.loanB <= cap);
         const u = useBank ? K.ownB : K.ownE; if (avail < u) break;
-        queue.push(useBank ? 'b' : 'e'); committed += u; if (useBank) loanNew += K.loanB; avail -= u;
+        queue.push(useBank ? 'b' : 'e'); qsrc.push('akc'); committed += u; if (useBank) loanNew += K.loanB; avail -= u;
       }
     };
     schedule(0);
@@ -592,11 +594,11 @@
               const useBank = opts.bank && (a.loan + loanNew + K.loanB <= cap);
               const u = useBank ? K.ownB : K.ownE;
               if (avail < u) break;
-              queue.push(useBank ? 'b' : 'e'); committed += u; if (useBank) loanNew += K.loanB; avail -= u; ya.newKiosks++;
+              queue.push(useBank ? 'b' : 'e'); qsrc.push('reinv'); committed += u; if (useBank) loanNew += K.loanB; avail -= u; ya.newKiosks++;
             }
           }
         }
-        years.push(Object.assign(ya, { injected: extra, declared, active: a.active, loanBal: a.loan, fund: a.fund, cash, free: cash - a.fund - reserve - taxPayable - unpaid - committed, paid: ya.paid || 0 }));
+        years.push(Object.assign(ya, { zdroj: JSON.parse(JSON.stringify(zdroj)), injected: extra, declared, active: a.active, loanBal: a.loan, fund: a.fund, cash, free: cash - a.fund - reserve - taxPayable - unpaid - committed, paid: ya.paid || 0 }));
         yBase = 0; yAcc = 0;
       }
     }
