@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Právník AI | HOLYOS</title>
+  <link rel="icon" type="image/svg+xml" href="../../logo-holyos-icon.svg">
+  <base href="../../">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <style>
+    /* HolyOS — Právník AI: hlavní agent + tým expertů */
+    .main-wrapper { margin-left: var(--sidebar-w); flex: 1; min-height: 100vh; display: flex; flex-direction: column; }
+    .page-header { display:flex; align-items:center; gap:12px; padding:20px 24px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+    .page-header h1 { font-size:18px; font-weight:700; margin:0; }
+    .page-header .sub { font-size:13px; color:var(--text2); flex:1 1 320px; }
+    .tabs { display:flex; gap:4px; padding:0 24px; border-bottom:1px solid var(--border); }
+    .tab-btn { background:none; border:none; border-bottom:2px solid transparent; color:var(--text2); padding:10px 14px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+    .tab-btn.active { color:var(--text); border-bottom-color:#8b5cf6; }
+    .layout { display:grid; grid-template-columns:260px 1fr; gap:16px; padding:16px 24px 32px; align-items:start; }
+    .side, .karta { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+    .karta { margin-bottom:12px; padding:14px 16px; }
+    .karta h3 { margin:0 0 10px; font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--text2); }
+    .pr { display:block; width:100%; text-align:left; background:none; border:1px solid transparent; border-radius:8px; padding:8px 10px; color:var(--text); font:inherit; font-size:13px; cursor:pointer; margin-bottom:4px; }
+    .pr:hover { background:var(--surface2); }
+    .pr.on { background:var(--surface2); border-color:#8b5cf6; }
+    .pr small { display:block; color:var(--text2); font-size:11px; }
+    button.p, button.g, button.d { border-radius:8px; padding:8px 14px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; border:1px solid var(--border); }
+    button.p { background:#8b5cf6; border-color:#8b5cf6; color:#fff; }
+    button.g { background:var(--surface2); color:var(--text); }
+    button.d { background:none; color:#ef4444; border-color:rgba(239,68,68,.4); }
+    button:disabled { opacity:.5; cursor:default; }
+    input, textarea { background:var(--surface2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font:inherit; font-size:13px; width:100%; box-sizing:border-box; }
+    textarea { resize:vertical; min-height:90px; }
+    .k { font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; margin:8px 0 3px; display:block; }
+    .muted { color:var(--text2); font-size:12px; }
+    .krok { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
+    .krok span { font-size:12px; padding:4px 10px; border-radius:99px; background:var(--surface2); color:var(--text2); }
+    .krok span.hot { background:#8b5cf6; color:#fff; } .krok span.ok { color:#22c55e; }
+    .upoz { font-size:12px; color:var(--text2); border-left:3px solid #f59e0b; padding:6px 10px; margin-bottom:12px; background:var(--surface); border-radius:0 8px 8px 0; }
+    .exp { border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:10px; background:var(--surface2); }
+    .exp .hl { display:flex; gap:10px; align-items:center; }
+    .exp .hl b { flex:1; font-size:14px; }
+    .exp details { margin-top:8px; }
+    .exp summary { cursor:pointer; font-size:12px; color:var(--text2); }
+    .zpr { border-left:3px solid #8b5cf6; padding:8px 12px; margin-bottom:10px; background:var(--surface2); border-radius:0 8px 8px 0; }
+    .zpr.user { border-left-color:#22c55e; }
+    .zpr .kdo { font-size:12px; font-weight:700; margin-bottom:4px; }
+    .zpr ul { margin:2px 0 6px 18px; padding:0; font-size:13px; }
+    .zpr h5 { margin:8px 0 2px; font-size:11px; text-transform:uppercase; letter-spacing:.5px; color:var(--text2); }
+    .z-vysoka { color:#ef4444; font-weight:700; } .z-stredni { color:#f59e0b; font-weight:700; } .z-nizka { color:#22c55e; font-weight:700; }
+    .lista { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+    .chyba { color:#ef4444; font-size:13px; margin:8px 0; }
+    .cek { display:flex; gap:8px; align-items:flex-start; }
+    .cek input { width:auto; margin-top:3px; }
+    @media (max-width:900px) { .layout { grid-template-columns:1fr; } .main-wrapper { margin-left:0; } }
+  </style>
+</head>
+<body>
+  <aside id="sidebar" class="sidebar"></aside>
+  <div class="main-wrapper">
+    <div class="page-header">
+      <h1>⚖️ Právník AI</h1>
+      <span class="sub">Hlavní agent určí problematiku a navrhne odborníky. Experti se vás ptají, upozorní na rizika a doporučí postup.</span>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="pripady" type="button">Případy</button>
+      <button class="tab-btn" data-tab="agenti" type="button">Knihovna agentů</button>
+    </div>
+    <div class="layout" id="t-pripady">
+      <div class="side">
+        <button class="p" id="novy" type="button" style="width:100%;margin-bottom:10px">＋ Nový případ</button>
+        <div id="seznam"></div>
+      </div>
+      <div id="detail"><div class="karta muted">Vyberte případ vlevo, nebo založte nový.</div></div>
+    </div>
+    <div class="layout" id="t-agenti" style="display:none;grid-template-columns:1fr">
+      <div id="knihovna"></div>
+    </div>
+  </div>
+
+  <script>
+    var s = document.createElement('script');
+    s.src = 'js/sidebar.js?v=' + Date.now();
+    s.onload = function () { renderSidebar('pravnik'); };
+    document.head.appendChild(s);
+  </script>
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    var CASE = null, LIST = [], BUSY = false, NAVRH = [];
+
+    async function api(method, url, body) {
+      var r = await fetch('/api/pravnik' + url, { method: method, credentials: 'include', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok || j.ok === false) throw new Error(j.error || ('Chyba ' + r.status));
+      return j;
+    }
+    function dt(x) { try { return new Date(x).toLocaleString('cs-CZ'); } catch (e) { return ''; } }
+    var STAVY = { zadano: 'Zadáno', rozbor: 'Rozbor', tym: 'Tým', v_praci: 'V práci', hotovo: 'Hotovo' };
+
+    async function seznam() {
+      var j = await api('GET', '/pripady'); LIST = j.pripady;
+      $('seznam').innerHTML = LIST.length ? LIST.map(function (p) {
+        return '<button class="pr' + (CASE && CASE.id === p.id ? ' on' : '') + '" data-id="' + p.id + '">' + esc(p.nazev) + '<small>' + (STAVY[p.stav] || p.stav) + ' · ' + dt(p.updated_at) + '</small></button>';
+      }).join('') : '<div class="muted">Zatím žádný případ.</div>';
+      [].forEach.call($('seznam').querySelectorAll('[data-id]'), function (b) { b.onclick = function () { otevri(Number(b.getAttribute('data-id'))); }; });
+    }
+    async function otevri(id) { CASE = (await api('GET', '/pripady/' + id)).pripad; NAVRH = []; vykresli(); seznam(); }
+
+    function kroky() {
+      var st = { zadano: 0, rozbor: 1, tym: 2, v_praci: 2, hotovo: 3 }[CASE.stav] || 0;
+      return '<div class="krok">' + ['1 Zadání', '2 Rozbor a tým', '3 Otázky a rizika', '4 Souhrn'].map(function (t, i) {
+        return '<span class="' + (i === st ? 'hot' : i < st ? 'ok' : '') + '">' + (i < st ? '✓ ' : '') + t + '</span>'; }).join('') + '</div>';
+    }
+    function upoz() { return '<div class="upoz">AI není advokát. Výstupy berte jako podklad pro rozhodnutí; u zápisu do rejstříku, smluv, daní a sporů si je ověřte u advokáta, notáře či daňového poradce.</div>'; }
+    function seznamUl(a) { return a && a.length ? '<ul>' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : ''; }
+    function rizikaHtml(r) { return r && r.length ? '<ul>' + r.map(function (x) { return '<li><span class="z-' + esc(x.zavaznost) + '">' + esc(x.zavaznost === 'vysoka' ? 'VYSOKÉ' : x.zavaznost === 'stredni' ? 'STŘEDNÍ' : 'NÍZKÉ') + '</span> ' + esc(x.text) + (x.zdroj ? ' <span class="muted">(' + esc(x.zdroj) + ')</span>' : '') + '</li>'; }).join('') + '</ul>' : ''; }
+
+    function vykresli() {
+      var c = CASE; if (!c) return;
+      var h = upoz() + kroky() + '<div class="karta"><h3>Případ: ' + esc(c.nazev) + '</h3><div style="white-space:pre-wrap;font-size:13px">' + esc(c.zadani) + '</div>'
+        + '<div class="lista"><button class="d" id="smaz" type="button">Smazat případ</button></div></div>';
+      if (c.stav === 'zadano') {
+        h += '<div class="karta"><h3>Rozbor hlavním agentem</h3><p class="muted">Hlavní agent určí problematiku, rozdělí ji na oblasti a navrhne profily expertů. Trvá to cca 30–60 s.</p>'
+          + '<button class="p" id="rozbor" type="button">Spustit rozbor</button></div>';
+      }
+      if (c.plan && (c.stav === 'rozbor' || NAVRH.length)) h += rozborHtml(c);
+      else if (c.plan) h += '<details class="karta"><summary class="muted" style="cursor:pointer">Rozbor hlavního agenta</summary>' + rozborInfo(c.plan) + '</details>';
+      if (c.stav === 'tym' || c.stav === 'v_praci' || c.stav === 'hotovo') h += pruchodHtml(c);
+      if (c.souhrn) h += souhrnHtml(c.souhrn);
+      $('detail').innerHTML = h + '<div id="chyba" class="chyba"></div>';
+      zapoj();
+    }
+    function rozborInfo(p) {
+      return '<p><b>' + esc(p.problematika) + '</b></p><p style="font-size:13px">' + esc(p.shrnuti) + '</p>'
+        + (p.oblasti && p.oblasti.length ? '<div class="k">Oblasti</div>' + seznamUl(p.oblasti) : '')
+        + (p.upresneni && p.upresneni.length ? '<div class="k">Hlavní agent se ptá</div>' + seznamUl(p.upresneni) : '');
+    }
+    function rozborHtml(c) {
+      var p = c.plan;
+      return '<div class="karta"><h3>Rozbor hlavního agenta</h3>' + rozborInfo(p)
+        + '<div class="k">Navržení experti — zaškrtněte, koho chcete v týmu (prompt můžete upravit)</div>'
+        + p.agenti.map(function (a, i) {
+          return '<div class="exp"><label class="cek"><input type="checkbox" data-i="' + i + '" checked><div style="flex:1"><b>' + esc(a.nazev) + '</b>'
+            + (a.knihovna_id ? ' <span class="muted">(už v knihovně #' + a.knihovna_id + ')</span>' : '')
+            + '<div class="muted">' + esc(a.obor) + '</div><div style="font-size:13px;margin-top:4px">' + esc(a.popis) + '</div></div></label>'
+            + (a.knihovna_id ? '' : '<details><summary>Systémový prompt experta</summary><textarea data-p="' + i + '" style="min-height:160px">' + esc(a.system_prompt) + '</textarea></details>') + '</div>';
+        }).join('')
+        + '<div class="lista"><button class="p" id="tym" type="button">Sestavit tým a uložit experty do knihovny</button></div></div>';
+    }
+    function pruchodHtml(c) {
+      var h = '<div class="karta"><h3>Průběh — experti a vaše odpovědi</h3>';
+      if (!c.vlakno.length) h += '<p class="muted">Tým je sestavený. Spusťte první kolo: každý expert posoudí případ ze svého pohledu.</p>';
+      h += c.vlakno.map(function (m) {
+        if (m.role === 'user') return '<div class="zpr user"><div class="kdo">Vy · ' + dt(m.at) + '</div><div style="white-space:pre-wrap;font-size:13px">' + esc(m.text) + '</div></div>';
+        var d = m.data;
+        var body = d ? ((d.otazky && d.otazky.length ? '<h5>Ptá se vás</h5>' + seznamUl(d.otazky) : '')
+          + (d.rizika && d.rizika.length ? '<h5>Rizika</h5>' + rizikaHtml(d.rizika) : '')
+          + (d.doporuceni && d.doporuceni.length ? '<h5>Doporučení</h5>' + seznamUl(d.doporuceni) : '')
+          + (d.poznamka ? '<div class="muted" style="margin-top:6px">' + esc(d.poznamka) + '</div>' : '')) : '<div style="white-space:pre-wrap;font-size:13px">' + esc(m.text) + '</div>';
+        return '<div class="zpr"><div class="kdo">⚖️ ' + esc(m.agent) + ' · ' + dt(m.at) + '</div>' + body + '</div>';
+      }).join('');
+      h += '<span class="k">Vaše odpovědi expertům (volně, můžete odpovídat na víc otázek najednou)</span><textarea id="odp" placeholder="Např.: 1) Zakladatelé jsou tři, vklad 2 mil. Kč…"></textarea>'
+        + '<div class="lista"><button class="g" id="odeslat" type="button">Uložit odpověď</button>'
+        + '<button class="p" id="kolo" type="button">' + (c.vlakno.length ? 'Další kolo expertů' : 'Spustit první kolo') + '</button>'
+        + (c.vlakno.some(function (m) { return m.role === 'agent'; }) ? '<button class="g" id="souhrn" type="button">Sestavit souhrn</button>' : '') + '</div></div>';
+      return h;
+    }
+    function souhrnHtml(s) {
+      return '<div class="karta" style="border-color:#8b5cf6"><h3>Souhrn hlavního agenta · ' + dt(s.at) + '</h3><p style="font-size:13px">' + esc(s.shrnuti) + '</p>'
+        + (s.rizika.length ? '<div class="k">Rizika (od nejzávažnějších)</div>' + rizikaHtml(s.rizika.slice().sort(function (a, b) { var o = { vysoka: 0, stredni: 1, nizka: 2 }; return o[a.zavaznost] - o[b.zavaznost]; })) : '')
+        + (s.doporuceni.length ? '<div class="k">Doporučení</div>' + seznamUl(s.doporuceni) : '')
+        + (s.dalsi_kroky.length ? '<div class="k">Další kroky</div><ul>' + s.dalsi_kroky.map(function (k) { return '<li>' + esc(k.krok) + ' <span class="muted">— ' + esc(k.kdo) + (k.termin ? ', ' + esc(k.termin) : '') + '</span></li>'; }).join('') + '</ul>' : '')
+        + (s.rozpory.length ? '<div class="k">Rozpory mezi experty</div>' + seznamUl(s.rozpory) : '')
+        + (s.otevrene_otazky.length ? '<div class="k">Otevřené otázky</div>' + seznamUl(s.otevrene_otazky) : '')
+        + (s.nutny_odbornik ? '<div class="k">Kdy je nutný advokát / notář</div><p style="font-size:13px">' + esc(s.nutny_odbornik) + '</p>' : '') + '</div>';
+    }
+
+    async function akce(tl, popis, fn) {
+      if (BUSY) return; BUSY = true;
+      var puv = tl.textContent; tl.disabled = true; tl.textContent = popis;
+      try { await fn(); } catch (e) { var ch = $('chyba'); if (ch) ch.textContent = e.message; tl.disabled = false; tl.textContent = puv; }
+      BUSY = false;
+    }
+    function zapoj() {
+      var b;
+      if ((b = $('smaz'))) b.onclick = async function () { if (!confirm('Smazat celý případ?')) return; await api('DELETE', '/pripady/' + CASE.id); CASE = null; $('detail').innerHTML = '<div class="karta muted">Případ smazán.</div>'; seznam(); };
+      if ((b = $('rozbor'))) b.onclick = function () { akce(b, 'Hlavní agent analyzuje…', async function () { CASE = (await api('POST', '/pripady/' + CASE.id + '/rozbor')).pripad; vykresli(); seznam(); }); };
+      if ((b = $('tym'))) b.onclick = function () {
+        var vyber = [];
+        [].forEach.call(document.querySelectorAll('[data-i]'), function (cb) {
+          if (!cb.checked) return;
+          var a = CASE.plan.agenti[Number(cb.getAttribute('data-i'))];
+          var ta = document.querySelector('[data-p="' + cb.getAttribute('data-i') + '"]');
+          vyber.push(a.knihovna_id ? { knihovna_id: a.knihovna_id } : { nazev: a.nazev, obor: a.obor, popis: a.popis, system_prompt: ta ? ta.value : a.system_prompt });
+        });
+        akce(b, 'Ukládám tým…', async function () { CASE = (await api('POST', '/pripady/' + CASE.id + '/tym', { agenti: vyber })).pripad; NAVRH = []; vykresli(); seznam(); });
+      };
+      if ((b = $('odeslat'))) b.onclick = function () { akce(b, 'Ukládám…', async function () {
+        var t = $('odp').value.trim(); if (!t) throw new Error('Napište odpověď.');
+        CASE = (await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t })).pripad; vykresli(); }); };
+      if ((b = $('kolo'))) b.onclick = function () { akce(b, 'Experti pracují (až minuta)…', async function () {
+        var t = $('odp').value.trim();
+        if (t) await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t });
+        CASE = (await api('POST', '/pripady/' + CASE.id + '/kolo')).pripad; vykresli(); seznam(); }); };
+      if ((b = $('souhrn'))) b.onclick = function () { akce(b, 'Hlavní agent shrnuje…', async function () {
+        var t = $('odp').value.trim();
+        if (t) await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t });
+        CASE = (await api('POST', '/pripady/' + CASE.id + '/souhrn')).pripad; vykresli(); seznam(); }); };
+    }
+
+    $('novy').onclick = function () {
+      CASE = null;
+      $('detail').innerHTML = upoz() + '<div class="karta"><h3>Nový případ</h3><span class="k">Název (nepovinný)</span><input id="n-nazev" placeholder="Např. Založení akciové společnosti">'
+        + '<span class="k">Popište, co řešíte</span><textarea id="n-zadani" style="min-height:180px" placeholder="Co chcete udělat, kdo je zapojený, jaké jsou cíle, termíny, co už máte hotové…"></textarea>'
+        + '<div class="lista"><button class="p" id="n-ulozit" type="button">Založit případ</button></div><div id="chyba" class="chyba"></div></div>';
+      $('n-ulozit').onclick = function () { akce($('n-ulozit'), 'Zakládám…', async function () {
+        var j = await api('POST', '/pripady', { nazev: $('n-nazev').value, zadani: $('n-zadani').value });
+        CASE = j.pripad; vykresli(); seznam(); }); };
+    };
+
+    // ── Knihovna agentů ──
+    async function knihovna() {
+      var j = await api('GET', '/agenti');
+      $('knihovna').innerHTML = upoz() + (j.agenti.length ? j.agenti.map(function (a) {
+        return '<div class="karta" data-a="' + a.id + '"><span class="k">Název</span><input data-f="nazev" value="' + esc(a.nazev) + '">'
+          + '<span class="k">Obor</span><input data-f="obor" value="' + esc(a.obor) + '">'
+          + '<span class="k">Popis</span><textarea data-f="popis" style="min-height:60px">' + esc(a.popis || '') + '</textarea>'
+          + '<span class="k">Systémový prompt</span><textarea data-f="system_prompt" style="min-height:180px">' + esc(a.system_prompt) + '</textarea>'
+          + '<div class="lista"><button class="p" data-ul="' + a.id + '" type="button">Uložit</button><button class="d" data-sm="' + a.id + '" type="button">Smazat</button><span class="muted">' + (a.z_hlavniho ? 'vytvořil hlavní agent' : 'ruční') + ' · ' + dt(a.updated_at) + '</span></div></div>';
+      }).join('') : '<div class="karta muted">Knihovna je zatím prázdná. Experty vytvoří hlavní agent při rozboru prvního případu.</div>');
+      [].forEach.call($('knihovna').querySelectorAll('[data-ul]'), function (b) { b.onclick = async function () {
+        var k = b.closest('[data-a]'), body = {};
+        [].forEach.call(k.querySelectorAll('[data-f]'), function (f) { body[f.getAttribute('data-f')] = f.value; });
+        try { await api('PUT', '/agenti/' + b.getAttribute('data-ul'), body); b.textContent = 'Uloženo ✓'; } catch (e) { alert(e.message); } }; });
+      [].forEach.call($('knihovna').querySelectorAll('[data-sm]'), function (b) { b.onclick = async function () {
+        if (!confirm('Smazat experta z knihovny?')) return; await api('DELETE', '/agenti/' + b.getAttribute('data-sm')); knihovna(); }; });
+    }
+
+    [].forEach.call(document.querySelectorAll('.tab-btn'), function (b) { b.onclick = function () {
+      [].forEach.call(document.querySelectorAll('.tab-btn'), function (x) { x.classList.toggle('active', x === b); });
+      var t = b.getAttribute('data-tab');
+      $('t-pripady').style.display = t === 'pripady' ? '' : 'none';
+      $('t-agenti').style.display = t === 'agenti' ? '' : 'none';
+      if (t === 'agenti') knihovna();
+    }; });
+
+    seznam().catch(function (e) { $('seznam').innerHTML = '<div class="chyba">' + esc(e.message) + '</div>'; });
+  })();
+  </script>
+</body>
+</html>

@@ -405,6 +405,7 @@ async function externalSectionsFor(user) {
       out.push({ id: 'ads', name: 'Centrum reklamy', icon: '&#128227;', color: '#f59e0b', href: '/modules/centrum-reklamy/index.html', internal: true });
       out.push({ id: 'akciovka', name: 'Akciovka', icon: '&#128200;', color: '#22c55e', href: '/modules/akciovka/index.html', internal: true }); // kalkulačka Prádlomatu, dividend a ceny akcie
       out.push({ id: 'kdepereme', name: 'Kde pereme', icon: '&#129532;', color: '#0ea5a4', href: '/modules/kdepereme/index.html', internal: true }); // obsah webu kdepereme.cz
+      out.push({ id: 'pravnik', name: 'Právník AI', icon: '&#9878;&#65039;', color: '#8b5cf6', href: '/modules/pravnik-ai/index.html', internal: true }); // hlavní právní agent + tým expertů
       out.push({ id: 'milionar', name: 'Laundromat Tycoon (hra)', icon: '&#127918;', color: '#7c5cff', href: '/modules/milionar/index.html', internal: true });
     }
   } catch (e) { /* bez sekce */ }

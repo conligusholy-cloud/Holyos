@@ -1,0 +1,281 @@
+// HolyOS — Právník AI: hlavní právní agent + tým expertních agentů
+// =============================================================================
+// Postup případu (průvodce):
+//   1. POST /pripady                 zadání případu
+//   2. POST /pripady/:id/rozbor      hlavní agent určí problematiku a navrhne profily expertů
+//   3. POST /pripady/:id/tym         vybrané/upravené experty uloží do knihovny a sestaví tým
+//   4. POST /pripady/:id/kolo        každý expert se ptá, upozorní na rizika, doporučí
+//      POST /pripady/:id/odpoved     odpovědi uživatele (další kolo navazuje)
+//   5. POST /pripady/:id/souhrn      hlavní agent shrne rizika, doporučení a další kroky
+// Přístup: jen přihlášení s oprávněním do sekce Soukromé (bs2Allowed).
+// AI není advokát — každý agent to má v promptu a UI to ukazuje.
+
+const express = require('express');
+const router = express.Router();
+const Anthropic = require('@anthropic-ai/sdk');
+const { prisma } = require('../config/database');
+const { requireAuth } = require('../middleware/auth');
+const { messagesCreate, humanizeAiError } = require('../services/anthropic-retry');
+
+router.use(express.json({ limit: '1mb' }));
+router.use(requireAuth);
+router.use(async (req, res, next) => {
+  try { if (await require('./auth.routes').bs2Allowed(req.user)) return next(); } catch (e) { /* bez přístupu */ }
+  res.status(403).json({ error: 'Nemáte přístup k Právníkovi AI.' });
+});
+
+const MODEL = process.env.PRAVNIK_MODEL || 'claude-sonnet-4-6';
+const MAX_TYM = 8;
+const MAX_VLAKNO_ZNAKU = 24000;
+
+const UPOZORNENI = 'Jsi AI asistent, ne advokát: nikdy netvrď, že tvé závěry jsou závazné právní služby. '
+  + 'U kroků s vysokým dopadem (zápis do rejstříku, smlouvy, daně, spory) výslovně uveď, kdy je nutný advokát, notář nebo daňový poradce. '
+  + 'Vycházíš z českého práva (a práva EU, pokud je relevantní). Pokud si nejsi jistý zněním předpisu nebo judikaturou, řekni to a neuváděj vymyšlená čísla paragrafů ani rozhodnutí.';
+
+const HLAVNI_PROMPT = 'Jsi hlavní právní agent (koordinátor) v systému Právník AI pro českou firmu Best Series s.r.o. '
+  + 'Tvým úkolem není případ vyřešit sám, ale: (1) přesně identifikovat právní problematiku, (2) rozložit ji na samostatné oblasti, '
+  + '(3) pro každou oblast navrhnout profil specializovaného agenta-experta včetně kvalitního systémového promptu, '
+  + '(4) později z výstupů expertů sestavit celkové shrnutí. Piš česky, věcně, bez vaty. ' + UPOZORNENI;
+
+function client() {
+  if (!process.env.ANTHROPIC_API_KEY) throw Object.assign(new Error('Chybí ANTHROPIC_API_KEY.'), { status: 500 });
+  return new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+}
+
+function extractJson(text) {
+  const s = String(text || '');
+  const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const kandidati = [fence && fence[1], s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)];
+  for (const k of kandidati) {
+    if (!k) continue;
+    try { return JSON.parse(k); } catch (e) { /* zkus další */ }
+  }
+  return null;
+}
+
+async function zavolej(system, user, maxTokens) {
+  const resp = await messagesCreate(client(), {
+    model: MODEL, max_tokens: maxTokens || 4000, system,
+    messages: [{ role: 'user', content: user }],
+  }, { label: 'pravnik-ai' });
+  return (resp.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+}
+
+const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+const pole = (v, max, n) => (Array.isArray(v) ? v : []).map((x) => str(typeof x === 'string' ? x : (x && x.text) || '', max)).filter(Boolean).slice(0, n);
+const kdo = (req) => str((req.user && (req.user.username || (req.user.person && (req.user.person.first_name + ' ' + req.user.person.last_name)))) || '', 120);
+
+// Vlákno jako čitelný text pro další volání AI (od nejnovějšího se krátí starší část)
+function vlaknoText(vlakno) {
+  const radky = (vlakno || []).map((m) => {
+    if (m.role === 'user') return 'UŽIVATEL: ' + m.text;
+    const hlava = (m.role === 'hlavni' ? 'HLAVNÍ AGENT' : 'EXPERT ' + (m.agent || '')) + ':';
+    const d = m.data || {};
+    const casti = [];
+    if (d.otazky && d.otazky.length) casti.push('Otázky: ' + d.otazky.join(' | '));
+    if (d.rizika && d.rizika.length) casti.push('Rizika: ' + d.rizika.map((r) => '[' + r.zavaznost + '] ' + r.text).join(' | '));
+    if (d.doporuceni && d.doporuceni.length) casti.push('Doporučení: ' + d.doporuceni.join(' | '));
+    if (d.poznamka) casti.push(d.poznamka);
+    return hlava + ' ' + (casti.join(' ') || m.text || '');
+  });
+  let t = radky.join('\n\n');
+  if (t.length > MAX_VLAKNO_ZNAKU) t = '…(starší část vlákna zkrácena)…\n' + t.slice(-MAX_VLAKNO_ZNAKU);
+  return t;
+}
+
+function pripad(c) {
+  return { id: c.id, nazev: c.nazev, zadani: c.zadani, stav: c.stav, plan: c.plan || null, tym: c.tym || [],
+    vlakno: c.vlakno || [], souhrn: c.souhrn || null, created_at: c.created_at, updated_at: c.updated_at };
+}
+async function nacti(id) {
+  const c = await prisma.legalCase.findUnique({ where: { id } });
+  return c;
+}
+const idParam = (req) => parseInt(req.params.id, 10);
+const wrap = (fn) => async (req, res, next) => {
+  try { await fn(req, res, next); }
+  catch (e) {
+    if (e && (e.status || e.statusCode)) return res.status(200).json({ ok: false, error: humanizeAiError(e) });
+    next(e);
+  }
+};
+
+// ─── Knihovna agentů ─────────────────────────────────────────────────────────
+router.get('/agenti', wrap(async (req, res) => {
+  const rows = await prisma.legalAgent.findMany({ where: { active: true }, orderBy: { updated_at: 'desc' } });
+  res.json({ ok: true, agenti: rows });
+}));
+router.put('/agenti/:id', wrap(async (req, res) => {
+  const id = idParam(req), b = req.body || {};
+  const data = {};
+  if (b.nazev !== undefined) data.nazev = str(b.nazev, 160);
+  if (b.obor !== undefined) data.obor = str(b.obor, 200);
+  if (b.popis !== undefined) data.popis = str(b.popis, 2000);
+  if (b.system_prompt !== undefined) data.system_prompt = str(b.system_prompt, 12000);
+  if (data.nazev === '' || data.system_prompt === '') return res.status(400).json({ error: 'Název a prompt nesmí být prázdné.' });
+  const a = await prisma.legalAgent.update({ where: { id }, data });
+  res.json({ ok: true, agent: a });
+}));
+router.delete('/agenti/:id', wrap(async (req, res) => {
+  await prisma.legalAgent.update({ where: { id: idParam(req) }, data: { active: false } });
+  res.json({ ok: true });
+}));
+
+// ─── Případy ─────────────────────────────────────────────────────────────────
+router.get('/pripady', wrap(async (req, res) => {
+  const rows = await prisma.legalCase.findMany({ orderBy: { updated_at: 'desc' }, select: { id: true, nazev: true, stav: true, updated_at: true, created_at: true } });
+  res.json({ ok: true, pripady: rows });
+}));
+router.post('/pripady', wrap(async (req, res) => {
+  const b = req.body || {};
+  const zadani = str(b.zadani, 12000);
+  if (zadani.length < 10) return res.status(400).json({ error: 'Popište případ alespoň několika větami.' });
+  const nazev = str(b.nazev, 200) || zadani.slice(0, 80);
+  const c = await prisma.legalCase.create({ data: { nazev, zadani, stav: 'zadano', vlakno: [], tym: [], created_by: kdo(req) } });
+  res.status(201).json({ ok: true, pripad: pripad(c) });
+}));
+router.get('/pripady/:id', wrap(async (req, res) => {
+  const c = await nacti(idParam(req));
+  if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
+  res.json({ ok: true, pripad: pripad(c) });
+}));
+router.delete('/pripady/:id', wrap(async (req, res) => {
+  await prisma.legalCase.delete({ where: { id: idParam(req) } });
+  res.json({ ok: true });
+}));
+
+// ─── 1) Rozbor hlavním agentem ───────────────────────────────────────────────
+router.post('/pripady/:id/rozbor', wrap(async (req, res) => {
+  const c = await nacti(idParam(req));
+  if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
+  const knihovna = await prisma.legalAgent.findMany({ where: { active: true }, select: { id: true, nazev: true, obor: true } });
+  const user = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani
+    + '\n\nUŽ EXISTUJÍCÍ EXPERTI V KNIHOVNĚ (pokud některý vyhovuje, uveď jeho id v "knihovna_id" a nevytvářej duplicitu):\n'
+    + (knihovna.length ? knihovna.map((a) => '#' + a.id + ' ' + a.nazev + ' — ' + a.obor).join('\n') : '(zatím žádní)')
+    + '\n\nVrať POUZE JSON v tomto tvaru:\n'
+    + '{"problematika":"1–2 věty, co přesně se řeší",'
+    + '"shrnuti":"stručný rozbor situace a hlavních právních otázek",'
+    + '"oblasti":["právní oblasti, kterých se případ týká"],'
+    + '"upresneni":["otázky na uživatele, bez kterých nejde rozbor dokončit (max 6)"],'
+    + '"agenti":[{"nazev":"např. Expert na akciové společnosti – zakládání","obor":"přesná oblast","popis":"co bude řešit a proč je potřeba","knihovna_id":null,'
+    + '"system_prompt":"Kompletní profesionální systémový prompt pro tohoto experta: role, rozsah odbornosti, hranice (co už je mimo), '
+    + 'postup práce, jak se má ptát uživatele, jak hodnotit rizika (nízké/střední/vysoké), formát odpovědi, upozornění na nutnost advokáta/notáře."}]}\n'
+    + 'Navrhni 2 až ' + MAX_TYM + ' expertů, každý s jasně ohraničenou oblastí (žádné překryvy). Prompty piš česky, konkrétně pro tento případ.';
+  const text = await zavolej(HLAVNI_PROMPT, user, 8000);
+  const plan = extractJson(text);
+  if (!plan || !Array.isArray(plan.agenti)) return res.json({ ok: false, error: 'Hlavní agent nevrátil použitelný rozbor. Zkuste to prosím znovu.' });
+  plan.agenti = plan.agenti.slice(0, MAX_TYM).map((a) => ({
+    nazev: str(a.nazev, 160), obor: str(a.obor, 200), popis: str(a.popis, 2000), system_prompt: str(a.system_prompt, 12000),
+    knihovna_id: Number.isInteger(a.knihovna_id) && knihovna.some((k) => k.id === a.knihovna_id) ? a.knihovna_id : null,
+  })).filter((a) => a.nazev && (a.system_prompt || a.knihovna_id));
+  plan.problematika = str(plan.problematika, 1000); plan.shrnuti = str(plan.shrnuti, 4000);
+  plan.oblasti = pole(plan.oblasti, 200, 12); plan.upresneni = pole(plan.upresneni, 500, 8);
+  const u = await prisma.legalCase.update({ where: { id: c.id }, data: { plan, stav: 'rozbor' } });
+  res.json({ ok: true, pripad: pripad(u) });
+}));
+
+// ─── 2) Sestavení týmu (uložení expertů do knihovny) ─────────────────────────
+// body.agenti: [{ knihovna_id } | { nazev, obor, popis, system_prompt }]  (už případně upravené uživatelem)
+router.post('/pripady/:id/tym', wrap(async (req, res) => {
+  const c = await nacti(idParam(req));
+  if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
+  const vstup = Array.isArray((req.body || {}).agenti) ? req.body.agenti.slice(0, MAX_TYM) : [];
+  if (!vstup.length) return res.status(400).json({ error: 'Vyberte alespoň jednoho experta.' });
+  const ids = [];
+  for (const a of vstup) {
+    if (Number.isInteger(a.knihovna_id)) {
+      const ex = await prisma.legalAgent.findUnique({ where: { id: a.knihovna_id } });
+      if (ex && ex.active) { ids.push(ex.id); continue; }
+    }
+    const nazev = str(a.nazev, 160), prompt = str(a.system_prompt, 12000);
+    if (!nazev || !prompt) continue;
+    const vytvoreny = await prisma.legalAgent.create({ data: {
+      nazev, obor: str(a.obor, 200) || nazev, popis: str(a.popis, 2000) || null, system_prompt: prompt,
+      z_hlavniho: true, created_by: kdo(req) } });
+    ids.push(vytvoreny.id);
+  }
+  if (!ids.length) return res.status(400).json({ error: 'Žádný z expertů nemá vyplněný název a prompt.' });
+  const u = await prisma.legalCase.update({ where: { id: c.id }, data: { tym: ids, stav: 'tym' } });
+  res.json({ ok: true, pripad: pripad(u) });
+}));
+
+// ─── 3) Kolo expertů: otázky, rizika, doporučení ─────────────────────────────
+router.post('/pripady/:id/kolo', wrap(async (req, res) => {
+  const c = await nacti(idParam(req));
+  if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
+  const tymIds = Array.isArray(c.tym) ? c.tym : [];
+  if (!tymIds.length) return res.status(400).json({ error: 'Nejdřív sestavte tým.' });
+  const agenti = await prisma.legalAgent.findMany({ where: { id: { in: tymIds }, active: true } });
+  const plan = c.plan || {};
+  const vlakno = Array.isArray(c.vlakno) ? c.vlakno : [];
+  const kontext = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani
+    + (plan.shrnuti ? '\n\nROZBOR HLAVNÍHO AGENTA:\n' + plan.shrnuti : '')
+    + '\n\nDOSAVADNÍ PRŮBĚH (otázky expertů, odpovědi uživatele):\n' + (vlaknoText(vlakno) || '(zatím nic)');
+  const instrukce = '\n\nTvůj úkol: posuď případ výhradně z pohledu své oblasti. Neopakuj, co už zaznělo, navazuj na odpovědi uživatele. '
+    + 'Ptej se jen na to, co opravdu potřebuješ (max 5 otázek, konkrétních). Rizika hodnoť nizka/stredni/vysoka. '
+    + 'Doporučení musí být proveditelná. Pokud je něco mimo tvou oblast, jen to krátce označ v poznámce a řekni, který expert to má řešit.\n'
+    + 'Vrať POUZE JSON: {"otazky":["…"],"rizika":[{"text":"…","zavaznost":"nizka|stredni|vysoka"}],"doporuceni":["…"],"poznamka":"krátká poznámka nebo prázdný řetězec"}';
+  const vysledky = await Promise.all(agenti.map(async (a) => {
+    try {
+      const text = await zavolej(a.system_prompt + '\n\n' + UPOZORNENI, kontext + instrukce, 3500);
+      const d = extractJson(text);
+      if (!d) return { agent: a, data: null, text: str(text, 4000) };
+      const data = {
+        otazky: pole(d.otazky, 600, 6),
+        rizika: (Array.isArray(d.rizika) ? d.rizika : []).slice(0, 10).map((r) => ({
+          text: str(r && (r.text || r), 800), zavaznost: ['nizka', 'stredni', 'vysoka'].includes(r && r.zavaznost) ? r.zavaznost : 'stredni' })).filter((r) => r.text),
+        doporuceni: pole(d.doporuceni, 800, 10), poznamka: str(d.poznamka, 1200),
+      };
+      return { agent: a, data };
+    } catch (e) {
+      return { agent: a, chyba: humanizeAiError(e) };
+    }
+  }));
+  const at = new Date().toISOString();
+  const nove = vysledky.map((v) => ({ role: 'agent', agent_id: v.agent.id, agent: v.agent.nazev, at,
+    data: v.data || null, text: v.chyba ? 'Chyba: ' + v.chyba : (v.data ? '' : v.text) }));
+  // znovu načíst, ať se nepřepíše odpověď, kterou uživatel mezitím poslal
+  const cerstvy = await nacti(c.id);
+  const u = await prisma.legalCase.update({ where: { id: c.id }, data: { vlakno: [...(cerstvy.vlakno || []), ...nove], stav: 'v_praci' } });
+  res.json({ ok: true, pripad: pripad(u) });
+}));
+
+// ─── Odpověď uživatele ───────────────────────────────────────────────────────
+router.post('/pripady/:id/odpoved', wrap(async (req, res) => {
+  const c = await nacti(idParam(req));
+  if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
+  const text = str((req.body || {}).text, 8000);
+  if (!text) return res.status(400).json({ error: 'Napište odpověď.' });
+  const u = await prisma.legalCase.update({ where: { id: c.id }, data: {
+    vlakno: [...(c.vlakno || []), { role: 'user', text, at: new Date().toISOString() }] } });
+  res.json({ ok: true, pripad: pripad(u) });
+}));
+
+// ─── 4) Závěrečné shrnutí hlavním agentem ────────────────────────────────────
+router.post('/pripady/:id/souhrn', wrap(async (req, res) => {
+  const c = await nacti(idParam(req));
+  if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
+  if (!(c.vlakno || []).some((m) => m.role === 'agent')) return res.status(400).json({ error: 'Nejdřív nechte experty projít případ.' });
+  const user = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani + '\n\nCELÝ PRŮBĚH:\n' + vlaknoText(c.vlakno)
+    + '\n\nSestav celkové shrnutí pro majitele firmy. Sluč duplicitní rizika, odhal rozpory mezi experty a uveď je. '
+    + 'Seřaď rizika od nejzávažnějších. Vrať POUZE JSON:\n'
+    + '{"shrnuti":"co je situace a kam směřujeme","rizika":[{"text":"…","zavaznost":"nizka|stredni|vysoka","zdroj":"který expert"}],'
+    + '"doporuceni":["…"],"dalsi_kroky":[{"krok":"…","kdo":"já / advokát / notář / daňový poradce / jiný","termin":"jak naléhavé"}],'
+    + '"otevrene_otazky":["co ještě chybí vyjasnit"],"rozpory":["kde se experti liší"],"nutny_odbornik":"kdy a proč je nutný advokát/notář"}';
+  const text = await zavolej(HLAVNI_PROMPT, user, 6000);
+  const s = extractJson(text);
+  if (!s) return res.json({ ok: false, error: 'Souhrn se nepodařilo zpracovat. Zkuste to prosím znovu.' });
+  const souhrn = {
+    shrnuti: str(s.shrnuti, 4000),
+    rizika: (Array.isArray(s.rizika) ? s.rizika : []).slice(0, 20).map((r) => ({ text: str(r && (r.text || r), 800),
+      zavaznost: ['nizka', 'stredni', 'vysoka'].includes(r && r.zavaznost) ? r.zavaznost : 'stredni', zdroj: str(r && r.zdroj, 160) })).filter((r) => r.text),
+    doporuceni: pole(s.doporuceni, 800, 15),
+    dalsi_kroky: (Array.isArray(s.dalsi_kroky) ? s.dalsi_kroky : []).slice(0, 15).map((k) => ({ krok: str(k && (k.krok || k), 500), kdo: str(k && k.kdo, 120), termin: str(k && k.termin, 120) })).filter((k) => k.krok),
+    otevrene_otazky: pole(s.otevrene_otazky, 500, 12), rozpory: pole(s.rozpory, 600, 8),
+    nutny_odbornik: str(s.nutny_odbornik, 1200), at: new Date().toISOString(),
+  };
+  const u = await prisma.legalCase.update({ where: { id: c.id }, data: { souhrn, stav: 'hotovo' } });
+  res.json({ ok: true, pripad: pripad(u) });
+}));
+
+module.exports = router;

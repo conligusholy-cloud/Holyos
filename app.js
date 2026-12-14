@@ -740,6 +740,7 @@ const bsWebRoutes = require('./routes/bs-web.routes');
 app.use('/api/public/bs-web', bsWebRoutes.publicRouter);
 app.use('/api/bs-web', bsWebRoutes.adminRouter);
 app.use('/api/akciovka', require('./routes/akciovka.routes')); // Akciovka — AI stratég dividendové politiky (Soukromé)
+app.use('/api/pravnik', require('./routes/pravnik-ai.routes')); // Právník AI — hlavní právní agent + tým expertů (Soukromé)
 // Kde pereme (kdepereme.cz) — obsah veřejného webu pro zákazníky; web si ho bere přes /api/auth/kp
 app.use('/api/kdepereme', require('./routes/kdepereme.routes').adminRouter);
 app.get('/poptavka/:token', (req, res) => {
