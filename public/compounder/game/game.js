@@ -566,16 +566,76 @@ function hlidejKatastrofy(dt) {
   return ztrata;
 }
 // Hráč opravu zaplatí, od té chvíle se pracuje a za pár dní stroj zase jede.
-function zaplatOpravu(u) {
-  var k = u.katastrofa;
-  if (!k || k.hotovo) return;
-  if (S.cash < k.platim) return toast(esc(tx('hra.na_opravu_nemas_dost_hotovosti')), 'err');
+// `davka` = platím jich najednou spoustu. Pak se tady neukládá, nepřekresluje
+// ani nehlásí — volající to udělá jednou na konci. Stejný důvod jako u vyslání
+// techniků: dvě stě uložení celého stavu po sobě prohlížeč nedá.
+function zaplatOpravu(u, davka) {
+  var k = u && u.katastrofa;
+  if (!k || k.hotovo) return false;
+  if (S.cash < k.platim) {
+    if (!davka) toast(esc(tx('hra.na_opravu_nemas_dost_hotovosti')), 'err');
+    return false;
+  }
   S.cash -= k.platim;
   zapis('nakup', tx('veta.oprava', { p1: k.t, p2: (u.name || '') }), -k.platim);
   k.hotovo = Date.now() + k.dnu * (MONTH_MS / 30);   // herní den = 24 skutečných minut
+  if (davka) return true;
   save(); paint(); drawMap(); syncState(true);
   toast(esc(tx('hra.oprava_zaplacena')) + ' ' + (u.name || esc(tx('hra.pradlomat_6'))) + ' pojede za '
     + etaText(k.hotovo - Date.now()).replace('za ', '') + '.', 'ok');
+  return true;
+}
+// Katastrofy, které ještě nikdo nezaplatil — od nejlevnější. Platí se v tomhle
+// pořadí schválně: když hotovost nestačí na všechny, rozjede se jich co nejvíc.
+function katastrofyKOprave() {
+  return (S.units || []).filter(function (u) {
+    return u && u.katastrofa && !u.katastrofa.hotovo;
+  }).sort(function (a, b) { return a.katastrofa.platim - b.katastrofa.platim; });
+}
+// Kolik z nich hotovost utáhne a za kolik.
+function opravyDoHotovosti(fronta) {
+  var zbyva = S.cash, kolik = 0, cena = 0;
+  (fronta || []).forEach(function (u) {
+    var p = u.katastrofa.platim;
+    if (p > zbyva) return;
+    zbyva -= p; cena += p; kolik++;
+  });
+  return { kolik: kolik, cena: cena };
+}
+function opravitVsechnySheet() {
+  var fronta = katastrofyKOprave();
+  if (!fronta.length) return;
+  var vse = fronta.reduce(function (a, u) { return a + u.katastrofa.platim; }, 0);
+  var lze = opravyDoHotovosti(fronta);
+  sheet('<h3>' + esc(tx('servis.opravit_nadpis')) + '</h3>'
+    + '<p class="muted small">' + esc(tx('servis.opravit_popis')) + '</p>'
+    + '<div class="kv"><span>' + esc(tx('servis.opravit_kolik')) + '</span><b>' + fronta.length + '</b></div>'
+    + '<div class="kv"><span>' + esc(tx('servis.opravit_celkem')) + '</span><b class="warn">' + kcFull(vse) + '</b></div>'
+    + '<div class="kv"><span>' + esc(tx('servis.opravit_hotovost')) + '</span><b>' + kcFull(S.cash) + '</b></div>'
+    + '<div class="kv"><span>' + esc(tx('servis.opravit_zaplatim')) + '</span><b class="ok">'
+      + lze.kolik + ' · ' + kcFull(lze.cena) + '</b></div>'
+    + (lze.kolik < fronta.length
+        ? '<div class="kv"><span>' + esc(tx('servis.opravit_zbyde')) + '</span><b class="err">'
+          + (fronta.length - lze.kolik) + '</b></div>'
+        : '')
+    + (lze.kolik
+        ? '<button class="btn big" id="do-opravit-vse" style="width:100%;margin-top:12px">'
+          + tx('veta.servis_opravit_potvrdit', { p1: kcFull(lze.cena) }) + '</button>'
+        : '<p class="fine err" style="margin-top:12px">' + esc(tx('servis.opravit_nic')) + '</p>'));
+  var b = $('do-opravit-vse');
+  if (b) b.onclick = function () {
+    b.disabled = true;
+    var kolik = 0, cena = 0;
+    katastrofyKOprave().forEach(function (u) {
+      var p = u.katastrofa.platim;
+      if (zaplatOpravu(u, true)) { kolik++; cena += p; }
+    });
+    if (kolik) {
+      save(); paint(); drawMap(); syncState(true);
+      toast(tx('veta.servis_opraveno', { p1: kolik, p2: kcFull(cena) }), 'ok');
+    }
+    servisSheet();
+  };
 }
 // Hotové opravy pustí stroj zpátky do provozu.
 function hlidejOpravy() {
@@ -4177,6 +4237,15 @@ function servisSheet() {
     + (st.stoji.length > 1
         ? tx('hra.button_class_btn_big_id_do', { p1: st.stoji.length })
         : '')
+    // Katastrofu technik nespraví, platí se oprava — a klikat ji po jedné
+    // u dvou set strojů je práce, ne rozhodování.
+    + (katastrofyKOprave().length > 1
+        ? '<button class="btn sec" id="do-opravit-kat" style="width:100%;margin-bottom:12px">'
+          + tx('veta.servis_opravit_tlacitko', { p1: katastrofyKOprave().length,
+              p2: kcFull(katastrofyKOprave().reduce(function (a2, u) {
+                return a2 + u.katastrofa.platim; }, 0)) })
+          + '</button>'
+        : '')
     + (poradi.length
         ? '<div class="srv">' + poradi.map(servisRadek).join('') + '</div>'
         : '<div class="empty">' + esc(tx('hra.zatim_nemas_zadny_pradlomat')) + '</div>')
@@ -4184,6 +4253,8 @@ function servisSheet() {
         ? tx('hra.p_class_fine_warn_style_margin_2', { p1: zaMoremSlovy(zaMorem().length) })
         : '')
     + tx('veta.p_class_fine_style_margin_top_2'));
+  var ok2 = $('do-opravit-kat');
+  if (ok2) ok2.onclick = opravitVsechnySheet;
   var vs = $('do-vsechny');
   if (vs) vs.onclick = function () {
     // Jedno uložení a jedno překreslení na celou dávku, ne na každý stroj.

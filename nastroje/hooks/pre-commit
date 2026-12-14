@@ -1030,6 +1030,16 @@ if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|ser
   fi
 fi
 
+# Hromadné placení oprav po katastrofách. Platí se od nejlevnější a nikdy víc,
+# než na co hráč má; v dávce se neukládá po každém stroji.
+if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|services/game/texty/cs\.json'; then
+  if ! node nastroje/topravydavka.js; then
+    echo ""
+    echo "STOP: hromadné opravy nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Hromadné vyslání techniků. Uložení a překreslení patří na konec dávky, ne
 # za každý stroj — u dvou tisíc strojů se prohlížeč jinak zasekne.
 if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|services/game/texty/cs\.json'; then
