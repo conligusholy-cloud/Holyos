@@ -362,7 +362,20 @@
 
     // ── Aktuální omezení provozu (ze servisních požadavků, stav ≠ Vyřešeno) ──
     var _omz=[], _omzCounts={total:0}, _lastRows=null;
-    var OMZ_ICON={site_out:'⛔',out:'🔴',limited:'🟠',known:'🟡'}, OMZ_LBL={site_out:'CELÝ PRÁDLOMAT MIMO PROVOZ',out:'MIMO PROVOZ',limited:'OMEZENÝ PROVOZ',known:'ZNÁMÝ PROBLÉM'};
+    var OMZ_ICON={site_out:'⛔',out:'🔴',limited:'🟠',known:'🟡',none:'⚪'}, OMZ_LBL={site_out:'CELÝ PRÁDLOMAT MIMO PROVOZ',out:'MIMO PROVOZ',limited:'OMEZENÝ PROVOZ',known:'ZNÁMÝ PROBLÉM',none:'BEZ OMEZENÍ PROVOZU'};
+    // Dopad chodí ze serveru tak, jak je v požadavku — a tam je výchozí hodnota
+    // 'none' (každý nový požadavek). Když se na popisek sáhlo přímo přes mapu,
+    // u takového požadavku vyšlo undefined a .toLowerCase() shodilo CELÝ výpis
+    // hovorů: po přihlášení zbyla jen červená hláška. Proto se dopad čte vždycky
+    // přes tyhle tři funkce, které mají záložní hodnotu. (Požadavek #166)
+    function omzIcon(r){ return OMZ_ICON[(r&&r.impact)||''] || 'ℹ️'; }
+    function omzLbl(r){
+      var k=(r&&r.impact)||'';
+      if(OMZ_LBL[k]) return OMZ_LBL[k];
+      // Neznámý dopad: použij popisek ze serveru (impact_label), jinak holý kód.
+      return String((r&&r.impact_label)||k||'NEURČENO').toUpperCase();
+    }
+    function omzDevices(r){ var d=(r&&Array.isArray(r.devices))?r.devices.filter(Boolean):[]; return d.join(', ')||'Zařízení'; }
     function nrm(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); }
     var LOC_GENERIC={tesco:1,albert:1,kaufland:1,lidl:1,penny:1,billa:1,globus:1,coop:1,obi:1,ulice:1,namesti:1,pradlomat:1,parkoviste:1};
     function locMatch(a,b){ var na=nrm(a).trim(), nb=nrm(b).trim(); if(!na||!nb) return false; if(na.indexOf(nb)>=0||nb.indexOf(na)>=0) return true;
@@ -371,7 +384,7 @@
     function omzFmt(d){ var x=new Date(d); return x.toLocaleDateString('cs-CZ',{day:'numeric',month:'numeric'})+' '+x.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}); }
     function omzForLocation(loc){ if(!loc) return []; return _omz.filter(function(r){ return locMatch(r.location, loc); }); }
     function omzAlert(c){ var m=omzForLocation(c.location); if(!m.length) return ''; var f=m[0];
-      return '<div class="alert"><b>🚨 '+esc(c.location)+' – známá závada'+(m.length>1?' ('+m.length+')':'')+'</b>'+OMZ_ICON[f.impact]+' '+esc((f.impact==='site_out'?'Celý prádlomat':(f.devices.join(', ')||'Zařízení'))+' – '+OMZ_LBL[f.impact].toLowerCase())+(f.infoline_note?'<div class="d">'+esc(f.infoline_note)+'</div>':'')+'<a class="ln" href="#" data-loc="'+esc(c.location)+'" onclick="omzOpen(this.getAttribute(\'data-loc\'));return false;">Zobrazit detail →</a></div>'; }
+      return '<div class="alert"><b>🚨 '+esc(c.location)+' – známá závada'+(m.length>1?' ('+m.length+')':'')+'</b>'+omzIcon(f)+' '+esc((f.impact==='site_out'?'Celý prádlomat':omzDevices(f))+' – '+omzLbl(f).toLowerCase())+(f.infoline_note?'<div class="d">'+esc(f.infoline_note)+'</div>':'')+'<a class="ln" href="#" data-loc="'+esc(c.location)+'" onclick="omzOpen(this.getAttribute(\'data-loc\'));return false;">Zobrazit detail →</a></div>'; }
     window.loadOmz = async function(rerender){
       try{ var r=await api('/api/service/restrictions'); if(!r.ok) return; var j=await r.json(); _omz=j.items||[]; _omzCounts=j.counts||{total:0}; }catch(e){ return; }
       var p=$('omz'); p.classList.remove('hidden'); var c=_omzCounts;
@@ -391,8 +404,8 @@
       if(!rows.length){ body.innerHTML='<div class="empty">'+(q?'Nic neodpovídá hledání.':'✅ Žádná aktivní omezení.')+'</div>'; return; }
       body.innerHTML=rows.map(function(r){ var site=r.impact==='site_out';
         return '<div class="oc '+r.impact+'">'+
-          '<div class="loc">'+OMZ_ICON[r.impact]+' '+esc(r.location)+'</div>'+
-          '<div class="dev'+(r.impact==='out'||site?' out':'')+'">'+esc(site?'CELÝ PRÁDLOMAT':(r.devices.join(', ')||'Zařízení'))+' – '+OMZ_LBL[r.impact]+'</div>'+
+          '<div class="loc">'+omzIcon(r)+' '+esc(r.location)+'</div>'+
+          '<div class="dev'+(r.impact==='out'||site?' out':'')+'">'+esc((site?'CELÝ PRÁDLOMAT':omzDevices(r))+' – '+omzLbl(r))+'</div>'+
           (r.problem?'<div class="p">'+esc(r.problem)+'</div>':'')+
           '<div class="cust"><small>Pro zákazníka</small>'+esc(r.infoline_note||(site?'Servis pracuje na odstranění závady.':'—'))+'</div>'+
           '<div class="since">Od: '+omzFmt(r.since)+' · servis: '+esc(r.status_label)+(r.assignee_name?' ('+esc(r.assignee_name)+')':'')+'</div>'+
