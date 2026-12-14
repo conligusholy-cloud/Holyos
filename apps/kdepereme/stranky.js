@@ -600,7 +600,7 @@ function cenik(o, url) {
       <div class="ka" data-rv><div class="ik">${ic('kapka', 24)}</div><h3>Co se do ceny počítá</h3>
         <p>Voda, ohřev, prací prostředek i jeho dávkování. Aviváž si přikoupíte při volbě programu, sušení se platí zvlášť podle délky.</p></div>
       <div class="ka" data-rv="1"><div class="ik">${ic('karta', 24)}</div><h3>Jak se platí</h3>
-        <p>Kartou vždy, v některých kioscích i hotově. Pozor: Prádlomat nevrací drobné, takže s hotovostí počítejte přesně.</p></div>
+        <p>Nejčastěji kartou — stačí ji přiložit. Stejně snadno zaplatíte telefonem nebo chytrými hodinkami přes Apple Pay či Google Pay.</p></div>
     </div>
     <p style="margin-top:30px"><a class="btn" href="/provozovny">${ic('pin', 19)} Najít nejbližší prádelnu</a></p>
   </div></section>`;
