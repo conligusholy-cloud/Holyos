@@ -98,6 +98,7 @@ const idParam = (req) => parseInt(req.params.id, 10);
 const wrap = (fn) => async (req, res, next) => {
   try { await fn(req, res, next); }
   catch (e) {
+    console.error('[pravnik-ai]', req.method, req.originalUrl, e && (e.stack || e.message || e));
     if (e && (e.status || e.statusCode)) return res.status(200).json({ ok: false, error: humanizeAiError(e) });
     next(e);
   }

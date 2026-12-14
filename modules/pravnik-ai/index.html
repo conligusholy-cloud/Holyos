@@ -54,6 +54,7 @@
     .drop { border:2px dashed var(--border); border-radius:10px; padding:14px; text-align:center; color:var(--text2); font-size:13px; margin-top:8px; cursor:pointer; }
     .drop.over { border-color:#8b5cf6; color:var(--text); }
     .prac { position:fixed; top:16px; left:50%; transform:translateX(-50%); z-index:9999; display:flex; align-items:center; gap:12px; background:#1e1b2e; border:1px solid #8b5cf6; border-radius:12px; padding:12px 20px; box-shadow:0 8px 30px rgba(0,0,0,.5); font-size:14px; font-weight:600; color:#fff; }
+    .prac.err { border-color:#ef4444; background:#2a1517; }
     .prac small { font-weight:400; color:var(--text2); }
     .spin { width:20px; height:20px; border:3px solid rgba(139,92,246,.3); border-top-color:#8b5cf6; border-radius:50%; animation:otoc .8s linear infinite; flex:none; }
     @keyframes otoc { to { transform:rotate(360deg); } }
@@ -100,7 +101,8 @@
 
     async function api(method, url, body) {
       var r = await fetch('/api/pravnik' + url, { method: method, credentials: 'include', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
-      var j = await r.json().catch(function () { return {}; });
+      var j = await r.json().catch(function () { return null; });
+      if (!j) throw new Error('Server nevrátil odpověď (kód ' + r.status + '). Pravděpodobně vypršel časový limit nebo se server restartuje — zkuste to za chvíli znovu.');
       if (!r.ok || j.ok === false) throw new Error(j.error || ('Chyba ' + r.status));
       return j;
     }
@@ -206,6 +208,13 @@
         + (s.nutny_odbornik ? '<div class="k">Kdy je nutný advokát / notář</div><p style="font-size:13px">' + esc(s.nutny_odbornik) + '</p>' : '') + '</div>';
     }
 
+    function ukazChybu(t) {
+      var e = document.createElement('div'); e.className = 'prac err';
+      e.innerHTML = '<div style="flex:1"><b>Nepovedlo se</b><br><small style="color:#fca5a5"></small></div><button class="g" type="button">Zavřít</button>';
+      e.querySelector('small').textContent = t;
+      e.querySelector('button').onclick = function () { e.remove(); };
+      document.body.appendChild(e);
+    }
     async function akce(tl, popis, fn) {
       if (BUSY) return; BUSY = true;
       var puv = tl.textContent; tl.disabled = true; tl.textContent = popis;
@@ -215,8 +224,10 @@
       pr.querySelector('#prac-t').textContent = popis;
       document.body.appendChild(pr);
       var t0 = Date.now(), iv = setInterval(function () { var e = pr.querySelector('#prac-s'); if (e) e.textContent = Math.round((Date.now() - t0) / 1000); }, 500);
-      try { await fn(); } catch (e) { var ch = $('chyba'); if (ch) { ch.textContent = e.message; ch.scrollIntoView({ block: 'center' }); } tl.disabled = false; tl.textContent = puv; }
+      var chybaTxt = null;
+      try { await fn(); } catch (e) { chybaTxt = e.message || String(e); var ch = $('chyba'); if (ch) ch.textContent = chybaTxt; tl.disabled = false; tl.textContent = puv; }
       clearInterval(iv); pr.remove();
+      if (chybaTxt) ukazChybu(chybaTxt);
       BUSY = false;
     }
     function zapoj() {
