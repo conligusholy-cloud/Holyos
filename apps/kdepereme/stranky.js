@@ -162,6 +162,10 @@ section.tma .ka .ik{background:rgba(94,234,212,.14);color:var(--lt)}
 .vej b{display:block;font-size:16px}
 .vej span{font-size:13.5px;color:var(--ink2)}
 @media(max-width:680px){.vej{grid-template-columns:1fr 1fr}}
+.vej-plus{display:flex;gap:16px;align-items:center;margin-top:16px;background:var(--soft);border:1px solid rgba(14,165,164,.25);border-radius:16px;padding:20px 24px}
+.vej-plus .i{color:var(--ac);flex:none}
+.vej-plus b{display:block;font-size:16.5px;margin-bottom:2px}
+.vej-plus span{font-size:14.5px;color:var(--ink2)}
 
 /* srovnání */
 .srv{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:880px}
@@ -491,6 +495,7 @@ function domu(o, url) {
     <h2>Deka na balkoně schne tři dny. Tady půl hodiny.</h2>
     <p class="lead">Domácí pračka na devět kilo si s peřinou neporadí — a i kdyby, nemáte ji kam usušit. Naše stroje berou dvojnásobek a sušička jede hned vedle.</p></div>
   <div class="vej" data-rv>${VEJDE.map(([i, n, p]) => `<div>${ic(i, 30)}<b>${esc(n)}</b><span>${esc(p)}</span></div>`).join('')}</div>
+  <div class="vej-plus" data-rv>${ic('buben', 26)}<div><b>A samozřejmě i běžné prádlo</b><span>Trička, povlečení, ručníky, pracovní oblečení — klidně celý týden najednou. Vyperete a usušíte všechno na jedno zastavení.</span></div></div>
 </div></section>
 
 <section class="tma"><div class="wrap">
