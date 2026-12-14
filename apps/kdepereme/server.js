@@ -80,7 +80,16 @@ app.get('/api/geo', async (req, res) => {
 });
 
 app.get('/', stranka(S.domu));
-app.get('/provozovny', stranka(S.provozovny));
+const GEO = require('./geo');
+app.get('/provozovny', async (req, res, next) => {
+  try {
+    const o = await OBSAH.obsah();
+    const o2 = Object.assign({}, o, { provozovny: GEO.doplnit(o.provozovny) }); GEO.spust();
+    posli(res, S.provozovny(o2, url));
+  } catch (e) { next(e); }
+});
+// při startu rovnou dohledat chybějící souřadnice (na pozadí)
+setTimeout(() => { OBSAH.obsah().then((o) => { GEO.doplnit(o.provozovny); GEO.spust(); }).catch(() => {}); }, 5000);
 app.get('/cenik', stranka(S.cenik));
 app.get('/faq', stranka(S.faq));
 app.get('/kontakt', stranka(S.kontakt));

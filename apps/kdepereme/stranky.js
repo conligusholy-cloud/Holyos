@@ -269,6 +269,7 @@ section.tma details .od{color:#9fb6c6}
 .naj-k .btn{grid-column:1/-1;justify-content:center;padding:10px 14px;font-size:14.5px}
 .naj-c{width:30px;height:30px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px}
 .naj-k b{display:block;font-size:15.5px}.naj-k span{display:block;font-size:13.5px;color:var(--ink2)}
+.naj-k .naj-c{display:grid;color:#fff;font-size:14px}
 .naj-k .naj-d{color:var(--ac2);font-weight:700;margin-top:4px}
 @media(max-width:860px){.naj-v{grid-template-columns:1fr}}
 @media(max-width:680px){.naj .btn{flex:1 1 40%;justify-content:center}}
