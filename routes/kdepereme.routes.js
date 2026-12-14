@@ -35,7 +35,7 @@ const VYCHOZI = {
     { cislo: '03', nadpis: 'Podpora', text: 'Pokud si nevíte s praním rady, stačí zavolat na linku podpory. Je vám k dispozici 24/7 a vyřeší s vámi vše na dálku.' },
   ],
   cisla: [
-    { hodnota: '20', jednotka: 'kg', popis: 'Vyperete až 20 kg prádla na jedno praní. Nejmodernější kiosky mají velkou pračku i sušičku.' },
+    { hodnota: '18', jednotka: 'kg', popis: 'Vyperete až 18 kg prádla na jedno praní. Nejmodernější kiosky mají velkou pračku i sušičku.' },
     { hodnota: '30', jednotka: 'min', popis: 'Zabere vyprání velké pračky. Dojděte si v klidu nakoupit — až bude prádlo hotové, pošleme vám SMS.' },
   ],
   cenik: [
@@ -85,6 +85,8 @@ async function nacti() {
   Object.keys(out).forEach((k) => { if (v[k] != null) out[k] = v[k]; });
   out.kontakt = Object.assign({}, VYCHOZI.kontakt, v.kontakt || {});
   out.texty = Object.assign({}, VYCHOZI.texty, v.texty || {});
+  // oprava starého údaje: kapacita velké pračky je 18 kg (dřív uloženo 20 kg)
+  (out.cisla || []).forEach((c) => { if (c && String(c.hodnota) === '20' && c.jednotka === 'kg') { c.hodnota = '18'; c.popis = String(c.popis || '').replace(/20\s*kg/g, '18 kg'); } });
   return out;
 }
 
