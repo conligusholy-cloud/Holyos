@@ -493,7 +493,7 @@ function domu(o, url) {
 <section class="bila"><div class="wrap">
   <div class="sh" data-rv><span class="nad">${ic('perina', 14)} Co doma nevyperete</span>
     <h2>Deka na balkoně schne tři dny. Tady půl hodiny.</h2>
-    <p class="lead">Domácí pračka na devět kilo si s peřinou neporadí — a i kdyby, nemáte ji kam usušit. Naše stroje berou dvojnásobek a sušička jede hned vedle.</p></div>
+    <p class="lead">Běžná domácí pračka na 5–7 kg si s peřinou neporadí — a i kdyby, nemáte ji kam usušit. Naše stroje berou až 18 kg a sušička jede hned vedle.</p></div>
   <div class="vej" data-rv>${VEJDE.map(([i, n, p]) => `<div>${ic(i, 30)}<b>${esc(n)}</b><span>${esc(p)}</span></div>`).join('')}</div>
   <div class="vej-plus" data-rv>${ic('buben', 26)}<div><b>A samozřejmě i běžné prádlo</b><span>Trička, povlečení, ručníky, pracovní oblečení — klidně celý týden najednou. Vyperete a usušíte všechno na jedno zastavení.</span></div></div>
 </div></section>
@@ -502,7 +502,7 @@ function domu(o, url) {
   <div class="sh" data-rv><span class="nad">Proč k nám</span><h2>Jedno odpoledne, nebo 40 minut?</h2></div>
   <div class="srv" data-rv>
     <div class="doma"><h3>Doma</h3><ul>
-      <li>Pračka na 9 kg, peřina se nevejde</li>
+      <li>Pračka na 5–7 kg, peřina se nevejde</li>
       <li>Tři cykly a celá sobota pryč</li>
       <li>Sušák přes půl obýváku, vlhko</li>
       <li>Velké kusy do čistírny a čekat</li>
