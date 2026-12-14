@@ -3239,6 +3239,11 @@
     "other": "{cislo:n} prádlomatů"
   },
   "obecne.rok": "rok",
+  "obecne.techniku": {
+    "one": "{cislo:n} technik",
+    "few": "{cislo:n} technici",
+    "other": "{cislo:n} techniků"
+  },
   "obecne.tisic": "{p1} tis.",
   "obecne.tyden": "týden",
   "obhlidky.obsazeno": "obsazeno",
@@ -4323,6 +4328,7 @@
   "veta.se_ke_stroji_nedostane_vykop_nema": "{p1} se ke stroji nedostane — výkop nemá kudy obejít druhý stroj.",
   "veta.server_neodpovedel_do_s": "server neodpověděl do {p1} s",
   "veta.server_odpovedel": "server odpověděl {p1}",
+  "veta.servis_vyslano_davka": "Vyjelo {p1} techniků. Trasy se nekreslí, auta jedou napřímo.",
   "veta.sidlo_firmy_mas_v_zmenit_se": "Sídlo firmy máš v {p1}. Změnit se nedá.",
   "veta.sidlo_firmy_mas_v_zmenit_se_2": "Sídlo firmy máš v {p1}. Změnit se nedá.",
   "veta.sit_uz_mas_kampan_se_vyplati": "Síť už máš. Kampaň se vyplatí právě teď — zvedne návštěvnost ve všech prádlomatech najednou a platí natrvalo.",

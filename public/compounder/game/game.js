@@ -787,18 +787,26 @@ function vyjezdZblizka(u) {
 }
 // `ticho` používá vedoucí servisu: když vyjede k třiceti strojům najednou,
 // nemá hráči probliknout třicet hlášek — dostane jednu souhrnnou.
-function vyslatTechnika(u, ticho) {
+// `davka` = vysílám jich najednou spoustu. Pak se tady NEUKLÁDÁ, nepřekresluje
+// ani nestahuje trasa — volající to udělá jednou na konci. Bez toho znamenalo
+// „vyslat na všechny" u dvou tisíc stojících strojů dva tisíce uložení celého
+// stavu, dva tisíce překreslení mapy a dva tisíce dotazů na trasu. Prohlížeč
+// to nedal: tlačítko se tvářilo, že nic neudělalo, a než se prokousal frontou,
+// neprošlo ani uložení hry — hráči pak mizely i prádlomaty postavené potom.
+function vyslatTechnika(u, ticho, davka) {
   if (!u || !jeVPoruse(u) || u.technik) return false;
   var v = vyjezdOdhad(u);
-  if (!v) { toast(esc(tx('hra.nemas_zakladnu_odkud_technika_poslat_2')), 'err'); return false; }
+  if (!v) { if (!ticho) toast(esc(tx('hra.nemas_zakladnu_odkud_technika_poslat_2')), 'err'); return false; }
   var ted = Date.now();
   u.technik = {
     z: { lat: v.zakladna.lat, lon: v.zakladna.lon, name: v.zakladna.name || esc(tx('hra.sidlo_2')) },
     km: Math.round(v.km), zpusob: v.zpusob.kod, start: ted, prijezd: ted + v.jizda,
     hotovo: ted + v.jizda + v.oprava, navrat: ted + 2 * v.jizda + v.oprava
   };
-  save(); paint(); drawMap(); drawAuta(); syncState(true);
-  nactiTrasu(u);
+  if (!davka) {
+    save(); paint(); drawMap(); drawAuta(); syncState(true);
+    nactiTrasu(u);
+  }
   if (!ticho) toast(tx('veta.technik_vyrazil_na_miste_bude', { p1: v.zpusob.nazev, p2: etaText(v.jizda) }), 'ok');
   return true;
 }
@@ -4178,7 +4186,15 @@ function servisSheet() {
     + tx('veta.p_class_fine_style_margin_top_2'));
   var vs = $('do-vsechny');
   if (vs) vs.onclick = function () {
-    servisStav().stoji.forEach(vyslatTechnika);
+    // Jedno uložení a jedno překreslení na celou dávku, ne na každý stroj.
+    var kolik = 0;
+    servisStav().stoji.forEach(function (u) { if (vyslatTechnika(u, true, true)) kolik++; });
+    if (kolik) {
+      save(); paint(); drawMap(); drawAuta(); syncState(true);
+      toast(tx('veta.servis_vyslano_davka', { p1: kolik }), 'ok');
+    } else {
+      toast(esc(tx('hra.nemas_zakladnu_odkud_technika_poslat_2')), 'err');
+    }
     servisSheet();
   };
   [].forEach.call(document.querySelectorAll('#sheet-body [data-vada]'), function (b) {

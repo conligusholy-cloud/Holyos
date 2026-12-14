@@ -1030,6 +1030,16 @@ if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|ser
   fi
 fi
 
+# Hromadné vyslání techniků. Uložení a překreslení patří na konec dávky, ne
+# za každý stroj — u dvou tisíc strojů se prohlížeč jinak zasekne.
+if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js|services/game/texty/cs\.json'; then
+  if ! node nastroje/tservisdavka.js; then
+    echo ""
+    echo "STOP: hromadné vyslání techniků nesedí (viz výš)."
+    exit 1
+  fi
+fi
+
 # Rozdělení strojů na hromadně převzatá místa. Bez průběžného krácení skladu
 # si všechna místa vyberou tentýž model a většina zůstane prázdná.
 if git diff --cached --name-only | grep -qE 'public/compounder/game/game\.js'; then

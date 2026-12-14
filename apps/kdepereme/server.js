@@ -79,6 +79,29 @@ app.get('/api/geo', async (req, res) => {
   } catch (e) { res.status(502).json({ error: 'Hledání místa teď nefunguje, zkuste prosím „Moje poloha".' }); }
 });
 
+// Vzdálenost po silnici (autem) z hledaného místa k nejbližším prádelnám — OSRM (OpenStreetMap).
+// GET /api/trasy?z=lat,lng&do=lat,lng;lat,lng;…  (max 10 cílů) → { km:[…], min:[…] }
+const TRASY_CACHE = new Map();
+app.get('/api/trasy', async (req, res) => {
+  const num = (t) => { const [a, b] = String(t || '').split(',').map(Number); return isFinite(a) && isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180 ? [a, b] : null; };
+  const z = num(req.query.z); const cile = String(req.query.do || '').split(';').map(num).filter(Boolean).slice(0, 10);
+  if (!z || !cile.length) return res.status(400).json({ error: 'Chybí souřadnice' });
+  const zr = (x) => x.map((v) => v.toFixed(4)).join(',');
+  const klic = zr(z) + '|' + cile.map(zr).join(';');
+  if (TRASY_CACHE.has(klic)) return res.json(TRASY_CACHE.get(klic));
+  try {
+    const body = [z].concat(cile).map(([la, ln]) => ln.toFixed(5) + ',' + la.toFixed(5)).join(';');
+    const u = 'https://router.project-osrm.org/table/v1/driving/' + body + '?sources=0&annotations=distance,duration';
+    const r = await fetch(u, { headers: { 'User-Agent': 'kdepereme.cz (vzdalenost k pradelne)' }, signal: AbortSignal.timeout(8000) });
+    const j = await r.json();
+    if (j.code !== 'Ok') throw new Error(j.code || 'OSRM');
+    const out = { km: j.distances[0].slice(1).map((m) => (m == null ? null : m / 1000)), min: j.durations[0].slice(1).map((s2) => (s2 == null ? null : s2 / 60)) };
+    if (TRASY_CACHE.size > 3000) TRASY_CACHE.clear();
+    TRASY_CACHE.set(klic, out);
+    res.json(out);
+  } catch (e) { res.status(502).json({ error: 'Trasy teď nejdou spočítat' }); }
+});
+
 app.get('/', stranka(S.domu));
 const GEO = require('./geo');
 app.get('/provozovny', async (req, res, next) => {

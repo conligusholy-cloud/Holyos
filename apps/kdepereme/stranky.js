@@ -662,11 +662,22 @@ function provozovny(o, url) {
       vrstva=L.layerGroup().addTo(mapa);
     }
     function cil(i){return L.divIcon({className:'',html:'<div style="width:34px;height:34px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:#0ea5a4;border:3px solid #fff;box-shadow:0 6px 14px rgba(7,20,31,.45);display:grid;place-items:center"><b style="transform:rotate(45deg);color:#fff;font-size:14px">'+i+'</b></div>',iconSize:[34,34],iconAnchor:[17,34],popupAnchor:[0,-30]})}
+    function kmTxt(d){return d<1?Math.round(d*1000)+' m':(d<10?d.toFixed(1).replace('.',','):Math.round(d))+' km'}
+    function minTxt(m){m=Math.max(1,Math.round(m));return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'}
     function ukaz(lat,lng,popis){
       pripravMapu();
-      var tri=body.map(function(b){return{b:b,d:km(lat,lng,b.lat,b.lng)}}).sort(function(x,y){return x.d-y.d}).slice(0,3);
+      stav.textContent='Počítám trasy…';
+      var kand=body.map(function(b){return{b:b,d:km(lat,lng,b.lat,b.lng)}}).sort(function(x,y){return x.d-y.d}).slice(0,8);
+      var url='/api/trasy?z='+lat+','+lng+'&do='+kand.map(function(t){return t.b.lat+','+t.b.lng}).join(';');
+      fetch(url).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(tr){
+        if(tr&&tr.km){kand.forEach(function(t,i){if(tr.km[i]!=null){t.silnice=tr.km[i];t.min=tr.min[i];}});
+          kand.sort(function(x,y){return (x.silnice!=null?x.silnice:x.d*1.35)-(y.silnice!=null?y.silnice:y.d*1.35)});}
+        vykresli(lat,lng,popis,kand.slice(0,3));
+      });
+    }
+    function vykresli(lat,lng,popis,tri){
       stav.textContent='Nejbližší prádelny '+popis+':';
-      vysl.innerHTML=tri.map(function(t,i){var b=t.b;return '<div class="naj-k"><span class="naj-c">'+(i+1)+'</span><div><b>'+h(b.n)+'</b><span>'+h(b.a)+'</span><span class="naj-d">'+(t.d<1?Math.round(t.d*1000)+' m':(t.d<10?t.d.toFixed(1).replace('.',','):Math.round(t.d))+' km')+' vzdušnou čarou</span></div><a class="btn o" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+b.lat+','+b.lng+'">Navigovat</a></div>'}).join('');
+      vysl.innerHTML=tri.map(function(t,i){var b=t.b;var vz=t.silnice!=null?kmTxt(t.silnice)+' autem · '+minTxt(t.min):kmTxt(t.d)+' vzdušnou čarou';return '<div class="naj-k"><span class="naj-c">'+(i+1)+'</span><div><b>'+h(b.n)+'</b><span>'+h(b.a)+'</span><span class="naj-d">'+vz+'</span></div><a class="btn o" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+b.lat+','+b.lng+'">Navigovat</a></div>'}).join('');
       if(!mapa)return;
       vrstva.clearLayers();
       var body2=[[lat,lng]];
