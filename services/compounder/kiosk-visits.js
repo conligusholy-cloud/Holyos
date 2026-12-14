@@ -213,4 +213,10 @@ function start() {
   timer = setInterval(tick, INTERVAL_MS);
 }
 
-module.exports = { start, refreshAll, getReport, report, isRunning: () => !!running, progress: () => progress };
+// Seznam strojů (stejný jako Compounding, včetně strojů mimo SIS) — kód, lokalita, provozovatel, země
+async function kioskList() {
+  const st = await loadState();
+  return Object.entries(st.kiosks || {}).map(([code, e]) => ({ code, label: e.label || '', company: e.company || '', country: country(code, e.currency, e.label) }));
+}
+
+module.exports = { start, kioskList, refreshAll, getReport, report, isRunning: () => !!running, progress: () => progress };

@@ -66,6 +66,7 @@
         <span class="muted" id="pocet"></span>
         <button class="g" type="button" id="pridat">+ Přidat provozovnu</button>
         <button class="g" type="button" id="hromadne">Vložit hromadně</button>
+        <button class="g" type="button" id="z-comp" title="Doplní všechny české stroje z Compoundingu (lokalita → název a adresa). Ty, které už v seznamu jsou, nemění.">⇩ Načíst z Compoundingu</button>
       </div>
       <div class="karta" id="imp" style="display:none">
         <h3>Hromadné vložení</h3>
@@ -186,6 +187,16 @@
     });
     $('hromadne').addEventListener('click', function () { $('imp').style.display = $('imp').style.display === 'none' ? '' : 'none'; });
     $('imp-zrus').addEventListener('click', function () { $('imp').style.display = 'none'; });
+    $('z-comp').addEventListener('click', async function () {
+      if (SPINAVE && !confirm('Máš neuložené změny — načtení z Compoundingu je přepíše. Pokračovat?')) return;
+      if (!confirm('Doplnit do seznamu všechny české prádlomaty z Compoundingu? Provozovny, které už tu jsou, zůstanou beze změny.')) return;
+      try {
+        stav('Načítám z Compoundingu…');
+        var j = await api('POST', '/api/kdepereme/provozovny/z-compoundingu', {});
+        O = j.obsah; SPINAVE = false; $('ulozit').disabled = true;
+        kresliVse(); stav('Doplněno ' + j.pridano + (j.preskoceno ? ' · už bylo ' + j.preskoceno : '') + ' · celkem ' + j.celkem, 'ok');
+      } catch (e) { stav(e.message, 'err'); }
+    });
     $('imp-ok').addEventListener('click', async function () {
       if (SPINAVE && !confirm('Máš neuložené změny — hromadné vložení je přepíše. Pokračovat?')) return;
       try {
