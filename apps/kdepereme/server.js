@@ -52,6 +52,33 @@ app.use('/foto', express.static(path.join(__dirname, 'public', 'foto'), { maxAge
 const posli = (res, html) => res.set('Content-Type', 'text/html; charset=utf-8').set('Cache-Control', 'public, max-age=60').send(html);
 const stranka = (fn) => async (req, res, next) => { try { posli(res, fn(await OBSAH.obsah(), url)); } catch (e) { next(e); } };
 
+// Hledání místa (město / adresa → souřadnice) pro „nejbližší prádelnu". Prohlížeč se neptá
+// OpenStreetMap napřímo: odpovědi držíme v paměti a hlídáme počet dotazů (Nominatim: max ~1/s).
+const GEO_CACHE = new Map();
+let geoPosledni = 0;
+const geoIp = new Map();
+app.get('/api/geo', async (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 120);
+  if (q.length < 2) return res.status(400).json({ error: 'Zadejte město nebo adresu.' });
+  const klic = q.toLowerCase();
+  if (GEO_CACHE.has(klic)) return res.json(GEO_CACHE.get(klic));
+  const ip = req.ip || 'x', ted = Date.now();
+  const z = (geoIp.get(ip) || []).filter((t) => ted - t < 60000);
+  if (z.length >= 20) return res.status(429).json({ error: 'Příliš mnoho hledání, zkuste to za chvíli.' });
+  z.push(ted); geoIp.set(ip, z);
+  const cekej = Math.max(0, geoPosledni + 1100 - ted); geoPosledni = ted + cekej;
+  if (cekej) await new Promise((r) => setTimeout(r, cekej));
+  try {
+    const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=cs&countrycodes=cz,sk,pl,ie&q=' + encodeURIComponent(q);
+    const r = await fetch(u, { headers: { 'User-Agent': 'kdepereme.cz (vyhledani nejblizsi pradelny)' }, signal: AbortSignal.timeout(8000) });
+    const j = await r.json();
+    const v = Array.isArray(j) && j[0] ? { lat: Number(j[0].lat), lng: Number(j[0].lon), nazev: String(j[0].display_name || q).split(',').slice(0, 2).join(',') } : { nenalezeno: true };
+    if (GEO_CACHE.size > 2000) GEO_CACHE.clear();
+    GEO_CACHE.set(klic, v);
+    res.json(v);
+  } catch (e) { res.status(502).json({ error: 'Hledání místa teď nefunguje, zkuste prosím „Moje poloha".' }); }
+});
+
 app.get('/', stranka(S.domu));
 app.get('/provozovny', stranka(S.provozovny));
 app.get('/cenik', stranka(S.cenik));

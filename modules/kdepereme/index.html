@@ -66,6 +66,7 @@
         <span class="muted" id="pocet"></span>
         <button class="g" type="button" id="pridat">+ Přidat provozovnu</button>
         <button class="g" type="button" id="hromadne">Vložit hromadně</button>
+        <button class="g" type="button" id="geo" title="Dohledá zeměpisnou šířku a délku podle adresy (OpenStreetMap). Bez souřadnic se provozovna nenajde jako nejbližší.">📍 Doplnit souřadnice</button>
         <button class="g" type="button" id="z-comp" title="Doplní všechny stroje z Compoundingu (lokalita → název a adresa). Ty, které už v seznamu jsou, nemění.">⇩ Načíst z Compoundingu</button>
       </div>
       <div class="karta" id="imp" style="display:none">
@@ -187,6 +188,20 @@
     });
     $('hromadne').addEventListener('click', function () { $('imp').style.display = $('imp').style.display === 'none' ? '' : 'none'; });
     $('imp-zrus').addEventListener('click', function () { $('imp').style.display = 'none'; });
+    $('geo').addEventListener('click', async function () {
+      if (SPINAVE && !confirm('Máš neuložené změny — doplnění souřadnic je přepíše. Pokračovat?')) return;
+      var btn = this; btn.disabled = true; var celkem = 0, nen = 0;
+      try {
+        for (var kolo = 0; kolo < 40; kolo++) {
+          stav('Dohledávám souřadnice… hotovo ' + celkem + (nen ? ', nenalezeno ' + nen : ''));
+          var j = await api('POST', '/api/kdepereme/provozovny/geokodovat', { limit: 10 });
+          celkem += j.hotovo; nen += j.nenalezeno; O = j.obsah; SPINAVE = false; $('ulozit').disabled = true; kresliProvozovny();
+          if (!j.zbyva || (!j.hotovo && !j.nenalezeno)) break;
+        }
+        stav('Souřadnice doplněny: ' + celkem + (nen ? ' · nenalezeno ' + nen + ' (doplň ručně)' : ''), 'ok');
+      } catch (e) { stav(e.message, 'err'); }
+      btn.disabled = false;
+    });
     $('z-comp').addEventListener('click', async function () {
       if (SPINAVE && !confirm('Máš neuložené změny — načtení z Compoundingu je přepíše. Pokračovat?')) return;
       if (!confirm('Doplnit do seznamu všechny prádlomaty z Compoundingu (Česko, Polsko, Slovensko, Irsko)? Provozovny, které už tu jsou, zůstanou beze změny.')) return;
