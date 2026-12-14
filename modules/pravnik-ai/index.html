@@ -53,6 +53,10 @@
     .dok b { flex:1; word-break:break-all; font-weight:600; }
     .drop { border:2px dashed var(--border); border-radius:10px; padding:14px; text-align:center; color:var(--text2); font-size:13px; margin-top:8px; cursor:pointer; }
     .drop.over { border-color:#8b5cf6; color:var(--text); }
+    .prac { position:fixed; top:16px; left:50%; transform:translateX(-50%); z-index:9999; display:flex; align-items:center; gap:12px; background:#1e1b2e; border:1px solid #8b5cf6; border-radius:12px; padding:12px 20px; box-shadow:0 8px 30px rgba(0,0,0,.5); font-size:14px; font-weight:600; color:#fff; }
+    .prac small { font-weight:400; color:var(--text2); }
+    .spin { width:20px; height:20px; border:3px solid rgba(139,92,246,.3); border-top-color:#8b5cf6; border-radius:50%; animation:otoc .8s linear infinite; flex:none; }
+    @keyframes otoc { to { transform:rotate(360deg); } }
     .chyba { color:#ef4444; font-size:13px; margin:8px 0; }
     .cek { display:flex; gap:8px; align-items:flex-start; }
     .cek input { width:auto; margin-top:3px; }
@@ -205,7 +209,14 @@
     async function akce(tl, popis, fn) {
       if (BUSY) return; BUSY = true;
       var puv = tl.textContent; tl.disabled = true; tl.textContent = popis;
-      try { await fn(); } catch (e) { var ch = $('chyba'); if (ch) ch.textContent = e.message; tl.disabled = false; tl.textContent = puv; }
+      // Viditelný ukazatel práce nahoře (tlačítko bývá pod okrajem obrazovky)
+      var pr = document.createElement('div'); pr.className = 'prac';
+      pr.innerHTML = '<div class="spin"></div><div><span id="prac-t"></span><br><small>Neopouštějte stránku. Trvá to obvykle 30–90 s, uplynulo <span id="prac-s">0</span> s.</small></div>';
+      pr.querySelector('#prac-t').textContent = popis;
+      document.body.appendChild(pr);
+      var t0 = Date.now(), iv = setInterval(function () { var e = pr.querySelector('#prac-s'); if (e) e.textContent = Math.round((Date.now() - t0) / 1000); }, 500);
+      try { await fn(); } catch (e) { var ch = $('chyba'); if (ch) { ch.textContent = e.message; ch.scrollIntoView({ block: 'center' }); } tl.disabled = false; tl.textContent = puv; }
+      clearInterval(iv); pr.remove();
       BUSY = false;
     }
     function zapoj() {
