@@ -617,7 +617,7 @@
       list-style: none;
       cursor: pointer;
       display: grid;
-      grid-template-columns: 18px 70px 110px 1fr 90px 90px 1fr 1fr;
+      grid-template-columns: 18px 70px 110px 1fr 90px 90px 1fr 1fr 96px;
       align-items: center;
       gap: 8px;
       padding: 6px 8px;
@@ -636,7 +636,7 @@
     .wf-tree-container details[open] > summary::before { transform: rotate(90deg); }
     .wf-tree-container .wf-leaf {
       display: grid;
-      grid-template-columns: 18px 70px 110px 1fr 90px 90px 1fr 1fr;
+      grid-template-columns: 18px 70px 110px 1fr 90px 90px 1fr 1fr 96px;
       align-items: center;
       gap: 8px;
       padding: 6px 8px;
@@ -652,9 +652,14 @@
     .wf-tree-container .wf-type[data-t="Polotovar"] { color: #a855f7; }
     .wf-tree-container .wf-type[data-t="Materiál"] { color: #10b981; }
     .wf-tree-container .wf-op, .wf-tree-container .wf-ws { color: var(--text2); font-size: 11px; }
+    /* Sloupec Pracovníci — pokrytí operací lidmi (Požadavek #169) */
+    .wf-tree-container .wf-people { text-align: center; font-size: 13px; cursor: help; }
+    .wf-tree-container .wf-people.ok { color: #22c55e; }
+    .wf-tree-container .wf-people.bad { color: #ef4444; font-weight: 700; }
+    .wf-tree-container .wf-people.na { color: var(--text2); opacity: 0.5; cursor: default; }
     .wf-tree-header {
       display: grid;
-      grid-template-columns: 18px 70px 110px 1fr 90px 90px 1fr 1fr;
+      grid-template-columns: 18px 70px 110px 1fr 90px 90px 1fr 1fr 96px;
       gap: 8px;
       padding: 8px 8px;
       background: var(--surface2);
@@ -4558,6 +4563,41 @@
       return rawType || '';
     }
 
+    // Pokrytí operací pracovníky (Požadavek #169).
+    // „Přiřazený pracovník" = operace má vyplněné „kdo ji smí dělat"
+    // (ProductOperation.allowed_people) — stejné pravidlo, jaké hlídá
+    // souhrnná karta „👥 Lidé u operací" nad postupem.
+    // Nekontrolují se: pomocné operace z FY importu (nejsou skutečná práce)
+    // a operace na externím pracovišti (kooperace — dělá je dodavatel).
+    function wfPeopleState(ops) {
+      const vsechny = Array.isArray(ops) ? ops : [];
+      const jePomocna = (op) => op.is_staging || /^FY import/i.test(op.name || '');
+      const jeExterni = (op) => !!(op.workstation && op.workstation.is_external);
+      if (!vsechny.length) return null; // položka nemá vlastní postup
+      const kontrolovane = vsechny.filter((o) => !jePomocna(o) && !jeExterni(o));
+      // Postup existuje, ale celý ho dělá kooperace nebo jsou to jen pomocné
+      // operace — pak není koho přiřazovat a červený křížek by byl falešný.
+      if (!kontrolovane.length) return { ok: true, chybi: 0, celkem: 0, jmena: [], nenioKoho: true };
+      const chybi = kontrolovane.filter((o) => !((o.allowed_people || []).length));
+      return {
+        ok: chybi.length === 0,
+        chybi: chybi.length,
+        celkem: kontrolovane.length,
+        jmena: chybi.slice(0, 8).map((o) => (o.step_number != null ? o.step_number + '. ' : '') + (o.name || 'operace')),
+      };
+    }
+
+    function wfPeopleCell(stav) {
+      if (!stav) return '<span class="wf-people na" title="Tahle položka nemá vlastní pracovní postup — není u čeho přiřazovat pracovníky.">—</span>';
+      if (stav.nenioKoho) return '<span class="wf-people na" title="Postup nemá žádnou vlastní operaci k obsazení — dělá ho kooperace (externí pracoviště).">—</span>';
+      if (stav.ok) {
+        const kolik = stav.celkem === 1 ? 'Jediná operace má' : ('Všech ' + stav.celkem + ' operací má');
+        return '<span class="wf-people ok" title="' + kolik + ' přiřazené pracovníky.">✔</span>';
+      }
+      const seznam = stav.jmena.join(', ') + (stav.chybi > stav.jmena.length ? ' …' : '');
+      return '<span class="wf-people bad" title="Bez přiřazených pracovníků: ' + stav.chybi + ' z ' + stav.celkem + ' operací — ' + esc(seznam) + '">✘ ' + stav.chybi + '</span>';
+    }
+
     function wfMakeRow(o, hasChildren, flags) {
       flags = flags || {};
       const qtyStr = o.qty != null && o.qty !== '' ? Number(o.qty).toLocaleString('cs-CZ', { maximumFractionDigits: 4 }) : '';
@@ -4585,6 +4625,7 @@
       html += typeCell;
       html += '<span class="wf-op" title="' + esc(o.op || '') + '">' + esc(o.op || '') + '</span>';
       html += '<span class="wf-ws" title="' + esc(o.ws || '') + '">' + esc(o.ws || '') + '</span>';
+      html += wfPeopleCell(o.people);
       return html;
     }
 
@@ -4611,6 +4652,10 @@
         type: material.type,
         op: op ? op.name : '',
         ws: op && op.workstation ? op.workstation.name : '',
+        // Pokrytí pracovníky se počítá z VLASTNÍHO postupu té položky. Materiál
+        // bez postupu tedy zůstane prázdný — není u čeho lidi přiřazovat.
+        // (Požadavek #169)
+        people: (lp && Array.isArray(lp.operations)) ? wfPeopleState(lp.operations) : null,
       };
 
       let broken = isBroken ? 1 : 0;
@@ -4748,6 +4793,7 @@
         type: 'Výrobek',
         op: '',
         ws: '',
+        people: wfPeopleState(rootProduct.operations),
       }, !!childrenHtml);
 
       const wfCodes = fyBuildWorkflowCodeSet(rootProduct);
@@ -4774,7 +4820,7 @@
       }
 
       // Sticky header
-      html += '<div class="wf-tree-header"><span></span><span>ID</span><span>Kód</span><span>Název</span><span>Množství</span><span>Typ</span><span>Operace</span><span>Pracoviště</span></div>';
+      html += '<div class="wf-tree-header"><span></span><span>ID</span><span>Kód</span><span>Název</span><span>Množství</span><span>Typ</span><span>Operace</span><span>Pracoviště</span><span title="Mají všechny operace tohoto postupu přiřazené pracovníky?">Pracovníci</span></div>';
       // Root + children
       if (childrenHtml) {
         html += '<details open><summary>' + rootRow + '</summary><div class="wf-children">' + childrenHtml + '</div></details>';
