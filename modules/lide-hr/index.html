@@ -594,6 +594,7 @@
         <div class="toolbar">
           <button class="btn btn-primary" onclick="openRoleModal()">+ Nová role</button>
           <span id="role-editors-box" style="margin-left:auto;font-size:12.5px;color:var(--text2)"></span>
+          <span id="person-scope-box" style="flex-basis:100%;font-size:12.5px;color:var(--text2)"></span>
         </div>
         <div id="roles-table"></div>
 
@@ -801,7 +802,18 @@
         const res = await fetch('/api/auth/me', { credentials: 'include', headers });
         if (res.ok) currentUser = (await res.json()).user || await res.json();
       } catch(e) {}
+      // Co smím v Lidech a HR — podle toho se skrývají pole, na která by server
+      // stejně vrátil 403. (Požadavek #159)
+      try {
+        const r = await fetch('/api/hr/muj-pristup', { credentials: 'include' });
+        if (r.ok) hrPristup = await r.json();
+      } catch(e) {}
     })();
+
+    // Výchozí stav do načtení: nic navíc neukazuj.
+    let hrPristup = { level: 'none', is_admin: false, can_edit_people: false, unlimited: false, person_id: null };
+    const jeHrAdmin = () => !!(hrPristup.is_admin || (currentUser && (currentUser.role === 'admin' || currentUser.isSuperAdmin)));
+    const smiUpravovatOsoby = () => !!(hrPristup.can_edit_people || jeHrAdmin());
 
     // ============================================================
     // TAB SWITCHING
@@ -1349,12 +1361,12 @@
               </div>
             </div>
 
-            ${(currentUser && (currentUser.role === 'admin' || currentUser.isSuperAdmin)) ? `<div id="admin-fields" style="${showEmp ? '' : 'display:none'}">
+            ${smiUpravovatOsoby() ? `<div id="admin-fields" style="${showEmp ? '' : 'display:none'}">
               <div class="form-grid" style="margin-top:12px;">
-                <div class="form-group" style="display:flex;align-items:center;gap:10px;padding-top:8px;">
+                ${jeHrAdmin() ? `<div class="form-group" style="display:flex;align-items:center;gap:10px;padding-top:8px;">
                   <input type="checkbox" name="is_super_admin" id="chk-super-admin" value="1" ${p.is_super_admin ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--primary);cursor:pointer;">
                   <label for="chk-super-admin" style="cursor:pointer;margin:0;">Super Admin</label>
-                </div>
+                </div>` : ''}
                 <div class="form-group" style="display:flex;align-items:center;gap:10px;padding-top:8px;">
                   <input type="checkbox" name="can_upload_cad" id="chk-can-upload-cad" value="1" ${p.can_upload_cad ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--primary);cursor:pointer;">
                   <label for="chk-can-upload-cad" style="cursor:pointer;margin:0;" title="Povolit odevzdávání SolidWorks výkresů přes HolyOS CAD Bridge">Může vkládat CAD</label>
@@ -2932,6 +2944,7 @@
       await loadRolesData();
       renderRoles();
       loadRoleEditors();
+      loadPersonScope();
     }
     // Kdo (kromě správců) smí upravovat role a oprávnění — nastavuje jen správce
     let roleEditors = { is_admin: false, can_edit: true, person_ids: [] };
@@ -2966,6 +2979,47 @@
       };
     }
     window.editRoleEditors = editRoleEditors;
+
+    // ─── Role bez omezení působnosti na kartě zaměstnance (Požadavek #159) ───
+    // Role s úrovní Úprava na modulu Lidé a HR smí měnit kartu zaměstnance
+    // včetně přihlašovacích údajů a hesla. Kdo je tady zaškrtnutý, dosáhne na
+    // všechny; ostatní jen na svou větev org. struktury (podřízené a lidi pod nimi).
+    let personScope = { is_admin: false, role_ids: [], roles: [] };
+    async function loadPersonScope() {
+      const box = document.getElementById('person-scope-box'); if (!box) return;
+      try { const r = await fetch('/api/hr/person-edit-scope'); if (r.ok) personScope = await r.json(); } catch (e) { return; }
+      const vybrane = (personScope.roles || []).filter(r => r.unlimited).map(r => r.name);
+      const vypis = vybrane.length ? vybrane.map(escRE).join(', ') : 'žádné — každý jen své podřízené';
+      box.innerHTML = '👤 Kartu kteréhokoli zaměstnance (včetně hesla) smí upravovat: <b>' + vypis + '</b>'
+        + (personScope.is_admin ? ' <button class="btn btn-secondary btn-sm" onclick="editPersonScope()">Upravit</button>' : '')
+        + '<div style="font-size:11.5px;color:var(--text2);margin-top:2px;">Ostatní role s úrovní <b>Úprava</b> na modulu Lidé a HR dosáhnou jen na své podřízené.</div>';
+    }
+
+    function editPersonScope() {
+      const list = (personScope.roles || []);
+      const ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px';
+      ov.innerHTML = '<div style="background:var(--surface,#1e1b2e);border:1px solid var(--border);border-radius:14px;padding:20px;width:min(460px,96vw);max-height:84vh;display:flex;flex-direction:column">'
+        + '<h3 style="margin:0 0 6px">Které role dosáhnou na všechny zaměstnance</h3>'
+        + '<p style="font-size:12.5px;color:var(--text2);margin:0 0 10px">Platí jen pro role, které mají u modulu <b>Lidé a HR</b> stav <b>Úprava</b>. Zaškrtnutá role upraví kartu kohokoli; nezaškrtnutá jen své podřízené a lidi pod nimi.</p>'
+        + '<input id="ps-q" placeholder="Hledat roli…" style="margin-bottom:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)">'
+        + '<div id="ps-list" style="overflow:auto;flex:1;border:1px solid var(--border);border-radius:8px;padding:4px 8px">'
+        + (list.length
+            ? list.map(r => '<label data-n="' + escRE(String(r.name || '').toLowerCase()) + '" style="display:flex;gap:8px;align-items:center;padding:5px 0;cursor:pointer"><input type="checkbox" value="' + r.id + '"' + (r.unlimited ? ' checked' : '') + '> ' + escRE(r.name) + (r.department ? ' <span style="color:var(--text2);font-size:11.5px">(' + escRE(r.department) + ')</span>' : '') + '</label>').join('')
+            : '<div style="padding:10px;color:var(--text2);font-size:12.5px">Žádné role zatím nejsou založené.</div>')
+        + '</div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn btn-secondary" data-x>Zrušit</button><button class="btn btn-primary" data-ok>Uložit</button></div></div>';
+      document.body.appendChild(ov);
+      ov.querySelector('#ps-q').addEventListener('input', function () { const v = this.value.trim().toLowerCase(); ov.querySelectorAll('#ps-list label').forEach(l => { l.style.display = !v || l.dataset.n.includes(v) ? '' : 'none'; }); });
+      ov.querySelector('[data-x]').onclick = () => ov.remove();
+      ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+      ov.querySelector('[data-ok]').onclick = async () => {
+        const ids = [...ov.querySelectorAll('#ps-list input:checked')].map(i => Number(i.value));
+        const r = await fetch('/api/hr/person-edit-scope', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role_ids: ids }) });
+        if (!r.ok) { const e = await r.json().catch(() => ({})); alert('Nepodařilo se uložit: ' + (e.error || r.status)); return; }
+        ov.remove(); loadPersonScope();
+      };
+    }
+    window.editPersonScope = editPersonScope;
 
     function renderRoles() {
       const el = document.getElementById('roles-table');

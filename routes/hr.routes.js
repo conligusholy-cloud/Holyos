@@ -6,7 +6,7 @@ const express = require('express');
 const router = express.Router();
 const { prisma } = require('../config/database');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
-const { requireHrWrite, stripSensitive, canSeeSensitive, requireLeaveEdit, canEditLeave, requireCompanyLeaveEdit, canEditCompanyLeave } = require('../middleware/hr-access');
+const { requireHrWrite, stripSensitive, canSeeSensitive, requireLeaveEdit, canEditLeave, requireCompanyLeaveEdit, canEditCompanyLeave, requirePersonEdit, canEditPerson } = require('../middleware/hr-access');
 const { logAudit: _logAuditHr } = require('../services/audit');
 const { logAudit, diffObjects, makeSnapshot } = require('../services/audit');
 const { z } = require('zod');
@@ -835,7 +835,7 @@ router.post('/people', requireHrWrite, async (req, res, next) => {
 });
 
 // PUT /api/hr/people/:id
-router.put('/people/:id', requireHrWrite, async (req, res, next) => {
+router.put('/people/:id', requireHrWrite, requirePersonEdit, async (req, res, next) => {
   try {
     const before = await prisma.person.findUnique({ where: { id: parseInt(req.params.id) } });
 
@@ -859,6 +859,18 @@ router.put('/people/:id', requireHrWrite, async (req, res, next) => {
       return res.status(403).json({ error: 'Na úpravu nároku na dovolenou nemáte oprávnění.' });
     }
 
+    // Vlastní pozici si nikdo nepřepíše. Jinak by si kdokoli s právem úpravy
+    // přiřadil roli bez omezení (Ředitel) a obešel celou působnost.
+    // (Požadavek #159)
+    const jeAdmin = !!(req.user && (req.user.role === 'admin' || req.user.isSuperAdmin));
+    const mojeOsoba = req.user && req.user.person && req.user.person.id;
+    if (!jeAdmin && mojeOsoba && before && before.id === mojeOsoba && 'role_id' in req.body) {
+      const nova = req.body.role_id ? parseInt(req.body.role_id, 10) : null;
+      if (nova !== (before.role_id || null)) {
+        return res.status(403).json({ error: 'Vlastní pozici si změnit nemůžete — požádejte správce HolyOS.' });
+      }
+    }
+
     const person = await prisma.person.update({
       where: { id: parseInt(req.params.id) },
       data: ensureFormerEndDate(sanitizePersonData(req.body, req.user, { mode: 'update' }), before),
@@ -879,7 +891,7 @@ router.put('/people/:id', requireHrWrite, async (req, res, next) => {
 });
 
 // DELETE /api/hr/people/:id (soft delete)
-router.delete('/people/:id', requireHrWrite, async (req, res, next) => {
+router.delete('/people/:id', requireHrWrite, requirePersonEdit, async (req, res, next) => {
   try {
     const before = await prisma.person.findUnique({ where: { id: parseInt(req.params.id) } });
     await prisma.person.update({
@@ -2844,8 +2856,69 @@ router.put('/document-notifications/:id', async (req, res, next) => {
 
 // ─── SPRÁVA ÚČTŮ ZAMĚSTNANCŮ ─────────────────────────────────────────────
 
+// GET /api/hr/muj-pristup → co přihlášený smí v Lidech a HR. Frontend podle
+// toho skrývá pole, na která by stejně dostal 403. (Požadavek #159)
+router.get('/muj-pristup', async (req, res, next) => {
+  try {
+    const { hrLevel, unlimitedRoleIds } = require('../middleware/hr-access');
+    const level = await hrLevel(req.user);
+    const me = req.user && req.user.person;
+    const bezOmezeni = await unlimitedRoleIds();
+    res.json({
+      level,                                   // admin | write | read | none
+      is_admin: level === 'admin',
+      can_edit_people: level === 'admin' || level === 'write',
+      // true = dosáhne na kohokoli; false = jen na své podřízené
+      unlimited: level === 'admin' || !!(me && me.role_id && bezOmezeni.includes(Number(me.role_id))),
+      person_id: (me && me.id) || null,
+    });
+  } catch (err) { next(err); }
+});
+
+// ─── Role bez omezení působnosti (požadavek #159) ────────────────────────────
+// Kdo je na seznamu, upraví kartu kteréhokoli zaměstnance. Kdo není a má na
+// modulu Lidé a HR úroveň Úprava, dosáhne jen na svou větev org. struktury.
+// GET vrátí seznam rolí s příznakem; PUT (jen správce) seznam přepíše.
+router.get('/person-edit-scope', async (req, res, next) => {
+  try {
+    const { unlimitedRoleIds } = require('../middleware/hr-access');
+    const ids = await unlimitedRoleIds();
+    const role = await prisma.role.findMany({
+      select: { id: true, name: true, department: { select: { name: true } } },
+      orderBy: { name: 'asc' },
+    });
+    const isAdmin = !!(req.user && (req.user.role === 'admin' || req.user.isSuperAdmin));
+    res.json({
+      is_admin: isAdmin,
+      role_ids: ids,
+      roles: role.map((r) => ({ id: r.id, name: r.name, department: r.department ? r.department.name : null, unlimited: ids.includes(r.id) })),
+    });
+  } catch (err) { next(err); }
+});
+
+router.put('/person-edit-scope', requireAdmin, async (req, res, next) => {
+  try {
+    const { UNLIMITED_ROLES_KEY } = require('../middleware/hr-access');
+    const ids = [...new Set(((req.body || {}).role_ids || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+    await require('../services/settings').setSetting(UNLIMITED_ROLES_KEY, ids, {
+      type: 'json', description: 'HR — role, které smí upravovat kartu kteréhokoli zaměstnance (bez omezení podřízeností)',
+      userId: req.user && req.user.id,
+    });
+    const jmena = await prisma.role.findMany({ where: { id: { in: ids } }, select: { name: true } }).catch(() => []);
+    await logAudit({
+      action: 'update', entity: 'settings', entity_id: 0,
+      description: 'Role bez omezení působnosti na kartě zaměstnance: ' + (jmena.map((r) => r.name).join(', ') || 'žádné'),
+      user: req.user,
+    }).catch(() => {});
+    res.json({ ok: true, role_ids: ids });
+  } catch (err) { next(err); }
+});
+
 // POST /api/hr/people/:id/account — vytvoří uživatelský účet pro osobu
-router.post('/people/:id/account', requireAdmin, async (req, res, next) => {
+// Účet zakládá role s úrovní Úprava na modulu Lidé a HR v rozsahu své
+// působnosti (Ředitel a Asistentka na všechny, ostatní na svou větev).
+// Roli administrátora dál přiděluje jen super admin — viz níž. (Požadavek #159)
+router.post('/people/:id/account', requireHrWrite, requirePersonEdit, async (req, res, next) => {
   try {
     const personId = parseInt(req.params.id);
     const person = await prisma.person.findUnique({ where: { id: personId } });
@@ -2879,7 +2952,9 @@ router.post('/people/:id/account', requireAdmin, async (req, res, next) => {
 });
 
 // PUT /api/hr/people/:id/password — změna hesla zaměstnance
-router.put('/people/:id/password', requireAdmin, async (req, res, next) => {
+// Heslo mění stejný okruh jako zakládá účet. Heslo administrátora dál smí
+// přepsat jen super admin — viz guard uvnitř. (Požadavek #159)
+router.put('/people/:id/password', requireHrWrite, requirePersonEdit, async (req, res, next) => {
   try {
     const person = await prisma.person.findUnique({ where: { id: parseInt(req.params.id) } });
     if (!person) return res.status(404).json({ error: 'Osoba nenalezena' });
