@@ -264,6 +264,52 @@ section.tma details .od{color:#9fb6c6}
 .lista .btn{flex:1;justify-content:center;padding:13px 10px;font-size:15px}
 @media(max-width:700px){.lista{display:flex}body{padding-bottom:78px}}
 
+/* ── telefon: kompaktnější, palcem ovladatelné ── */
+@media(max-width:680px){
+ .hd{height:62px}
+ nav{inset:62px 0 auto;max-height:calc(100vh - 62px);overflow:auto}
+ .logo{font-size:18px}.logo .b{width:34px;height:34px;border-radius:10px}
+ section{padding:52px 0}
+ h1{font-size:clamp(34px,10vw,44px)}
+ h2{font-size:clamp(25px,7.4vw,32px)}
+ .hero{padding:30px 0 40px}
+ .hero .wrap{gap:22px}
+ .kicker{font-size:12.5px;padding:6px 13px;margin-bottom:16px}
+ .hero .lead{font-size:16.5px}
+ .cta{margin-top:22px;gap:10px}
+ .cta .btn{flex:1 1 100%;justify-content:center}
+ .duv{margin-top:24px;padding-top:18px;gap:8px 18px}
+ .duv div{font-size:13.5px}
+ .prod{max-width:300px}
+ .prod img{animation:none}
+ .ka{padding:22px}
+ .ikr .ka{display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:start}
+ .ikr .ka .ik{grid-row:span 2;margin:0}
+ .ikr .ka h3{margin-top:2px}
+ .ikr .ka p{grid-column:2}
+ .vej{gap:10px}.vej div{padding:16px 10px}
+ .srv>div{padding:22px}
+ .osa{gap:18px}
+ .osa .kr{display:grid;grid-template-columns:44px 1fr;column-gap:14px}
+ .osa .c{width:44px;height:44px;font-size:16px;margin:0;grid-row:span 3;box-shadow:none}
+ .cis .ka{flex-direction:column;gap:8px}
+ .cis .n{font-size:50px}
+ .cn .cena{font-size:42px}
+ .cn ul{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
+ .cn .dod{margin-bottom:12px}
+ .recs{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin:0 -20px;padding:0 20px 6px;scrollbar-width:none}
+ .recs::-webkit-scrollbar{display:none}
+ .recs .rec{flex:0 0 84%;scroll-snap-align:start}
+ summary{padding:16px 18px;font-size:15.5px}
+ details .od{padding:0 18px 16px}
+ .pruh{padding:26px 22px;border-radius:20px}
+ .pruh .btn{width:100%;justify-content:center}
+ #mapa{height:340px}
+ .hled input{font-size:16px;max-width:none}
+ .mesta{grid-template-columns:1fr}
+ footer{padding:44px 0 26px}
+}
+
 /* patička */
 footer{background:#07141f;color:#92aabb;padding:64px 0 32px;font-size:14.5px}
 footer a{color:#dbe8ef;text-decoration:none}
@@ -309,7 +355,7 @@ function hlavicka(o, cesta, tmava) {
 
 function lista(o) {
   const k = o.kontakt || {};
-  return `<div class="lista"><a class="btn" href="/provozovny">${ic('pin', 18)} Najít prádelnu</a>${k.linka ? `<a class="btn o" href="tel:${esc(tel(k.linka))}">${ic('sluchatko', 18)}</a>` : ''}</div>`;
+  return `<div class="lista"><a class="btn" href="/provozovny">${ic('pin', 18)} Najít prádelnu</a>${k.linka ? `<a class="btn o" href="tel:${esc(tel(k.linka))}">${ic('sluchatko', 18)} Zavolat</a>` : ''}</div>`;
 }
 
 function paticka(o) {
@@ -464,7 +510,7 @@ ${(o.cisla || []).length ? `<section class="bila"><div class="wrap">
 
 ${(o.prednosti || []).length ? `<section><div class="wrap">
   <div class="sh" data-rv><span class="nad">Čím se lišíme</span><h2>Prádelna, do které se chcete vracet</h2></div>
-  <div class="mr m3">${(o.prednosti || []).map((p, i) => `<div class="ka" data-rv="${i}"><div class="ik">${ic(['hodiny', 'kapka', 'pin'][i % 3], 24)}</div><h3>${esc(p.nadpis)}</h3><p>${esc(p.text)}</p></div>`).join('')}</div>
+  <div class="mr m3 ikr">${(o.prednosti || []).map((p, i) => `<div class="ka" data-rv="${i}"><div class="ik">${ic(['hodiny', 'kapka', 'pin'][i % 3], 24)}</div><h3>${esc(p.nadpis)}</h3><p>${esc(p.text)}</p></div>`).join('')}</div>
 </div></section>` : ''}
 
 ${galerie.length ? `<section class="bila"><div class="wrap">
@@ -488,12 +534,12 @@ ${(o.cenik || []).length ? `<section><div class="wrap">
 
 ${(o.recenze || []).length ? `<section><div class="wrap">
   <div class="sh" data-rv><span class="nad">Recenze</span><h2>Co říkají ti, co už to zkusili</h2></div>
-  <div class="mr m3">${(o.recenze || []).map((r, i) => `<div class="rec" data-rv="${i}"><div class="hv">★★★★★</div><p>„${esc(r.text)}"</p><div class="a">${esc(r.autor)}${r.zdroj ? ' · ' + esc(r.zdroj) : ''}</div></div>`).join('')}</div>
+  <div class="mr m3 recs">${(o.recenze || []).map((r, i) => `<div class="rec" data-rv="${i}"><div class="hv">★★★★★</div><p>„${esc(r.text)}"</p><div class="a">${esc(r.autor)}${r.zdroj ? ' · ' + esc(r.zdroj) : ''}</div></div>`).join('')}</div>
 </div></section>` : ''}
 
 ${(o.kroky || []).length ? `<section class="bila"><div class="wrap">
   <div class="sh" data-rv><span class="nad">Co musíte vědět</span><h2>Nic, co byste nezvládli</h2></div>
-  <div class="mr m3">${(o.kroky || []).map((s2, i) => `<div class="ka" data-rv="${i}"><div class="ik">${ic(['zamek', 'karta', 'sluchatko'][i % 3], 24)}</div><h3>${esc(s2.nadpis)}</h3><p>${esc(s2.text)}</p></div>`).join('')}</div>
+  <div class="mr m3 ikr">${(o.kroky || []).map((s2, i) => `<div class="ka" data-rv="${i}"><div class="ik">${ic(['zamek', 'karta', 'sluchatko'][i % 3], 24)}</div><h3>${esc(s2.nadpis)}</h3><p>${esc(s2.text)}</p></div>`).join('')}</div>
 </div></section>` : ''}
 
 ${(o.faq || []).length ? `<section><div class="wrap">
