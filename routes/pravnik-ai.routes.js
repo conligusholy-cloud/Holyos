@@ -215,17 +215,37 @@ router.post('/pripady/:id/rozbor', wrap(async (req, res) => {
     + '"shrnuti":"stručný rozbor situace a hlavních právních otázek",'
     + '"oblasti":["právní oblasti, kterých se případ týká"],'
     + '"upresneni":["otázky na uživatele, bez kterých nejde rozbor dokončit (max 6)"],'
-    + '"agenti":[{"nazev":"např. Expert na akciové společnosti – zakládání","obor":"přesná oblast","popis":"co bude řešit a proč je potřeba","knihovna_id":null,'
-    + '"system_prompt":"Kompletní profesionální systémový prompt pro tohoto experta: role, rozsah odbornosti, hranice (co už je mimo), '
-    + 'postup práce, jak se má ptát uživatele, jak hodnotit rizika (nízké/střední/vysoké), formát odpovědi, upozornění na nutnost advokáta/notáře."}]}\n'
-    + 'Navrhni 2 až ' + MAX_TYM + ' expertů, každý s jasně ohraničenou oblastí (žádné překryvy). Prompty piš česky, konkrétně pro tento případ.';
-  const text = await zavolej(HLAVNI_PROMPT, user, 8000);
-  const plan = extractJson(text);
+    + '"agenti":[{"nazev":"např. Expert na akciové společnosti – zakládání","obor":"přesná oblast","popis":"co bude řešit a proč je potřeba (1–2 věty)","knihovna_id":null}]}\n'
+    + 'Navrhni 2 až ' + MAX_TYM + ' expertů, každý s jasně ohraničenou oblastí (žádné překryvy). Zatím NEPIŠ jejich prompty, jen název, obor a popis. Odpověz stručně.';
+  // Krok 1: rozbor (malý JSON). Při nepoužitelné odpovědi jedno opakování.
+  let plan = null;
+  for (let pokus = 0; pokus < 2 && !(plan && Array.isArray(plan.agenti)); pokus++) {
+    const text = await zavolej(HLAVNI_PROMPT, user, 6000);
+    plan = extractJson(text);
+    if (!(plan && Array.isArray(plan.agenti))) console.error('[pravnik-ai] rozbor: nepoužitelná odpověď (pokus ' + (pokus + 1) + '):', String(text).slice(0, 1500));
+  }
   if (!plan || !Array.isArray(plan.agenti)) return res.json({ ok: false, error: 'Hlavní agent nevrátil použitelný rozbor. Zkuste to prosím znovu.' });
   plan.agenti = plan.agenti.slice(0, MAX_TYM).map((a) => ({
-    nazev: str(a.nazev, 160), obor: str(a.obor, 200), popis: str(a.popis, 2000), system_prompt: str(a.system_prompt, 12000),
+    nazev: str(a.nazev, 160), obor: str(a.obor, 200), popis: str(a.popis, 2000), system_prompt: '',
     knihovna_id: Number.isInteger(a.knihovna_id) && knihovna.some((k) => k.id === a.knihovna_id) ? a.knihovna_id : null,
-  })).filter((a) => a.nazev && (a.system_prompt || a.knihovna_id));
+  })).filter((a) => a.nazev);
+  if (!plan.agenti.length) return res.json({ ok: false, error: 'Hlavní agent nenavrhl žádné experty. Zkuste to prosím znovu.' });
+  // Krok 2: prompty expertů paralelně, jako prostý text (žádný JSON, nic se neořízne ani nerozbije)
+  const kratkyKontext = 'PŘÍPAD:\n' + c.zadani + '\n\nROZBOR: ' + str(plan.shrnuti, 3000)
+    + '\n\nCELÝ TÝM (aby se oblasti nepřekrývaly):\n' + plan.agenti.map((a) => '- ' + a.nazev + ' — ' + a.obor).join('\n');
+  await Promise.all(plan.agenti.map(async (a) => {
+    if (a.knihovna_id) return;
+    try {
+      const t = await zavolej(HLAVNI_PROMPT,
+        kratkyKontext + '\n\nNapiš kompletní profesionální SYSTÉMOVÝ PROMPT pro experta „' + a.nazev + '" (oblast: ' + a.obor + '; úkol: ' + a.popis + '). '
+        + 'Prompt piš ve druhé osobě ("Jsi…"), česky, konkrétně pro tento případ. Obsahuje: roli a rozsah odbornosti, jasné hranice (co patří jiným expertům), '
+        + 'postup práce, jak se má ptát uživatele (konkrétní, ne obecné otázky), jak hodnotit rizika (nízké/střední/vysoké), '
+        + 'kdy je nutný advokát/notář, zákaz vymýšlení paragrafů a judikatury. Vrať JEN text promptu, bez úvodu a bez komentáře.', 2500);
+      a.system_prompt = str(t, 12000);
+    } catch (e) { console.error('[pravnik-ai] prompt experta selhal:', a.nazev, e.message); }
+    if (!a.system_prompt) a.system_prompt = 'Jsi expert na českém právu pro oblast: ' + a.obor + '. Úkol: ' + a.popis
+      + '. Posuzuj případ výhradně z pohledu své oblasti, ptej se konkrétně na chybějící informace, hodnoť rizika (nízké/střední/vysoké) a uváděj, kdy je nutný advokát nebo notář. Nevymýšlej paragrafy.';
+  }));
   plan.problematika = str(plan.problematika, 1000); plan.shrnuti = str(plan.shrnuti, 4000);
   plan.oblasti = pole(plan.oblasti, 200, 12); plan.upresneni = pole(plan.upresneni, 500, 8);
   const u = await prisma.legalCase.update({ where: { id: c.id }, data: { plan, stav: 'rozbor' } });
