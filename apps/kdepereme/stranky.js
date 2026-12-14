@@ -632,14 +632,14 @@ function provozovny(o, url) {
   const p = (o.provozovny || []).filter((x) => x.nazev);
   const sS = p.filter((x) => x.lat != null && x.lng != null);
   const telo = `<section><div class="wrap">
-    ${hlava1('Kde nás najdete', 'Zadejte město nebo adresu, případně použijte svou polohu — ukážeme vám tři nejbližší prádelny' + (p.length ? ` z ${p.length}` : '') + '.', 'Najít prádelnu')}
+    ${hlava1('Kde nás najdete', 'Zadejte město nebo adresu, případně použijte svou polohu — ukážeme vám tři nejbližší prádelny.', 'Najít prádelnu')}
     ${p.length ? `<form class="naj" id="naj" autocomplete="off">
       <input type="search" id="kde" placeholder="Město nebo adresa, např. Tábor" aria-label="Město nebo adresa" enterkeyhint="search">
       <button class="btn" type="submit">${ic('pin', 18)} Hledat</button>
       <button class="btn o" type="button" id="poloha">${ic('pin', 18)} Moje poloha</button>
     </form>
     <p class="naj-st" id="stav"></p>
-    ${o._geo && o._geo.hotovo < o._geo.celkem ? `<p class="small" style="color:var(--ink2);margin:-6px 0 12px">Polohy prádelen právě doplňujeme (${o._geo.hotovo} z ${o._geo.celkem}) — výsledky se během pár minut zpřesní.</p>` : ''}
+    ${o._geo && o._geo.hotovo < o._geo.celkem ? `<p class="small" style="color:var(--ink2);margin:-6px 0 12px">Polohy prádelen právě doplňujeme — výsledky se během pár minut zpřesní.</p>` : ''}
     <div class="naj-v" id="vysl"></div>
     ${sS.length ? '<div id="mapa"></div>' : ''}` : '<p class="lead">Seznam provozoven právě doplňujeme. Zavolejte nám a rádi vám nejbližší prádelnu poradíme.</p>'}
   </div></section>
