@@ -118,6 +118,7 @@ function ocisti(vstup) {
       lat: cislo(x.lat), lng: cislo(x.lng), kod: s(x.kod, 40),
       otevreno: s(x.otevreno, 120), poznamka: s(x.poznamka, 300),
       verejne: x.verejne !== false,
+      ...(x.geo_nenalezeno && (x.lat == null || x.lng == null) ? { geo_nenalezeno: true } : {}),
     })).filter((x) => x.nazev),
   };
 }
@@ -181,28 +182,35 @@ adminRouter.post('/provozovny/import', async (req, res, next) => {
 // POST /provozovny/z-compoundingu — doplní provozovny ze seznamu strojů v Compoundingu (všechny země).
 // Lokalita „Město, ulice č., PSČ“ → město + adresa. Stroje, které už v seznamu jsou (podle kódu),
 // se nemění — ruční úpravy zůstanou. `nahradit` smaže dosavadní seznam.
+// Doplní provozovny ze seznamu strojů v Compoundingu (všechny země). Stroje, které už v seznamu
+// jsou (podle kódu), se nemění — ruční úpravy zůstanou. `nahradit` smaže dosavadní seznam.
+async function zCompoundingu({ nahradit = false, userId = null } = {}) {
+  const list = (await require('../services/compounder/kiosk-visits').kioskList()).filter((k) => k.label);
+  if (!list.length) return { pridano: 0, preskoceno: 0, prazdne: true };
+  const o = await nacti();
+  const dosud = nahradit ? [] : (o.provozovny || []);
+  const maKod = new Set(dosud.map((p) => p.kod).filter(Boolean));
+  const nove = [];
+  list.sort((a, b) => a.label.localeCompare(b.label, 'cs')).forEach((k, i) => {
+    if (maKod.has(k.code)) return;
+    const casti = k.label.split(',').map((x) => x.trim()).filter(Boolean);
+    const mesto = casti.length > 1 ? casti[0] : '';
+    const adresa = casti.length > 1 ? casti.slice(1).join(', ') : k.label;
+    nove.push({ id: 'p' + Date.now().toString(36) + i, nazev: s(casti.slice(0, 2).join(', '), 160), adresa: s(adresa, 300), mesto: s(mesto, 120),
+      kraj: '', lat: null, lng: null, kod: s(k.code, 40), otevreno: '', poznamka: k.country && k.country !== 'CZ' ? k.country : '',
+      verejne: k.label.trim() !== k.code }); // stroj bez adresy (lokalita = kód) na web nepouštět
+  });
+  if (!nove.length && !nahradit) return { pridano: 0, preskoceno: list.length, celkem: dosud.length, obsah: ocisti(o) };
+  o.provozovny = dosud.concat(nove);
+  const ocistene = ocisti(o);
+  await uloz(ocistene, userId);
+  return { pridano: nove.length, preskoceno: list.length - nove.length, celkem: ocistene.provozovny.length, obsah: ocistene };
+}
 adminRouter.post('/provozovny/z-compoundingu', async (req, res, next) => {
   try {
-    const nahradit = !!(req.body && req.body.nahradit);
-    const list = (await require('../services/compounder/kiosk-visits').kioskList()).filter((k) => k.label);
-    if (!list.length) return res.status(400).json({ error: 'Seznam strojů z Compoundingu je zatím prázdný — zkus to za pár minut (data se načítají ze SIS).' });
-    const o = await nacti();
-    const dosud = nahradit ? [] : (o.provozovny || []);
-    const maKod = new Set(dosud.map((p) => p.kod).filter(Boolean));
-    const nove = [];
-    list.sort((a, b) => a.label.localeCompare(b.label, 'cs')).forEach((k, i) => {
-      if (maKod.has(k.code)) return;
-      const casti = k.label.split(',').map((x) => x.trim()).filter(Boolean);
-      const mesto = casti.length > 1 ? casti[0] : '';
-      const adresa = casti.length > 1 ? casti.slice(1).join(', ') : k.label;
-      nove.push({ id: 'p' + Date.now().toString(36) + i, nazev: s(casti.slice(0, 2).join(', '), 160), adresa: s(adresa, 300), mesto: s(mesto, 120),
-        kraj: '', lat: null, lng: null, kod: s(k.code, 40), otevreno: '', poznamka: k.country && k.country !== 'CZ' ? k.country : '',
-        verejne: k.label.trim() !== k.code }); // stroj bez adresy (lokalita = kód) na web nepouštět
-    });
-    o.provozovny = dosud.concat(nove);
-    const ocistene = ocisti(o);
-    await uloz(ocistene, req.user && req.user.id);
-    res.json({ ok: true, pridano: nove.length, preskoceno: list.length - nove.length, celkem: ocistene.provozovny.length, obsah: ocistene });
+    const r = await zCompoundingu({ nahradit: !!(req.body && req.body.nahradit), userId: req.user && req.user.id });
+    if (r.prazdne) return res.status(400).json({ error: 'Seznam strojů z Compoundingu je zatím prázdný — zkus to za pár minut (data se načítají ze SIS).' });
+    res.json(Object.assign({ ok: true }, r));
   } catch (e) { next(e); }
 });
 
@@ -215,28 +223,50 @@ async function geokoduj(q, zeme) {
   const j = await r.json();
   return Array.isArray(j) && j[0] ? { lat: Number(j[0].lat), lng: Number(j[0].lon) } : null;
 }
+async function geokodujDavku(limit, userId) {
+  const o = await nacti();
+  const chybi = (o.provozovny || []).filter((p) => (p.lat == null || p.lng == null) && !p.geo_nenalezeno && p.mesto);
+  let hotovo = 0, nenalezeno = 0;
+  for (const p of chybi.slice(0, limit)) {
+    const zeme = ({ PL: 'pl', SK: 'sk', IE: 'ie' })[String(p.poznamka || '').trim()] || 'cz,sk,pl,ie';
+    const ulice = String(p.adresa || '').replace(/\./g, ',');
+    const pokusy = [[ulice, p.mesto].filter(Boolean).join(', '), p.mesto].filter((x, i, a) => x && a.indexOf(x) === i);
+    let g = null;
+    for (const q of pokusy) { g = await geokoduj(q, zeme).catch(() => null); await geoCekej(1100); if (g) break; }
+    if (g) { p.lat = g.lat; p.lng = g.lng; hotovo++; } else { p.geo_nenalezeno = true; nenalezeno++; }
+  }
+  const ocistene = ocisti(o);
+  if (hotovo || nenalezeno) await uloz(ocistene, userId || null);
+  const zbyva = ocistene.provozovny.filter((p) => (p.lat == null || p.lng == null) && !p.geo_nenalezeno && p.mesto).length;
+  return { hotovo, nenalezeno, zbyva, obsah: ocistene };
+}
 adminRouter.post('/provozovny/geokodovat', async (req, res, next) => {
   try {
     const limit = Math.min(40, Math.max(1, Number(req.body && req.body.limit) || 20));
-    const o = await nacti();
-    const chybi = (o.provozovny || []).filter((p) => (p.lat == null || p.lng == null) && !p.geo_nenalezeno && p.mesto);
-    let hotovo = 0, nenalezeno = 0;
-    for (const p of chybi.slice(0, limit)) {
-      const zeme = ({ PL: 'pl', SK: 'sk', IE: 'ie' })[String(p.poznamka || '').trim()] || 'cz,sk,pl,ie';
-      const ulice = String(p.adresa || '').replace(/\./g, ',');
-      const pokusy = [[ulice, p.mesto].filter(Boolean).join(', '), p.mesto].filter((x, i, a) => x && a.indexOf(x) === i);
-      let g = null;
-      for (const q of pokusy) { g = await geokoduj(q, zeme).catch(() => null); await geoCekej(1100); if (g) break; }
-      if (g) { p.lat = g.lat; p.lng = g.lng; hotovo++; } else { p.geo_nenalezeno = true; nenalezeno++; }
-    }
-    const ocistene = ocisti(o);
-    // příznak „nenalezeno" si pamatujeme mimo čištění, ať se stejná adresa nezkouší pořád dokola
-    ocistene.provozovny.forEach((p) => { const z = (o.provozovny || []).find((x) => x.id === p.id); if (z && z.geo_nenalezeno && p.lat == null) p.geo_nenalezeno = true; });
-    await uloz(ocistene, req.user && req.user.id);
-    const zbyva = ocistene.provozovny.filter((p) => (p.lat == null || p.lng == null) && !p.geo_nenalezeno && p.mesto).length;
-    res.json({ ok: true, hotovo, nenalezeno, zbyva, obsah: ocistene });
+    res.json(Object.assign({ ok: true }, await geokodujDavku(limit, req.user && req.user.id)));
   } catch (e) { next(e); }
 });
+
+// Automaticky každých 15 minut: nové stroje z Compoundingu → provozovny, chybějícím doplnit souřadnice.
+// Web pak má polohy hned (bere je z HolyOS), nemusí nic dohledávat sám. Vypnutí: KP_SYNC_MIN=0
+let kpTimer = null, kpBezi = false;
+async function synchronizuj() {
+  if (kpBezi) return; kpBezi = true;
+  try {
+    const r = await zCompoundingu().catch((e) => { console.warn('[kdepereme] Compounding:', e.message); return null; });
+    for (let kolo = 0; kolo < 10; kolo++) {
+      const g = await geokodujDavku(15).catch((e) => { console.warn('[kdepereme] souřadnice:', e.message); return null; });
+      if (!g || !g.zbyva || !(g.hotovo || g.nenalezeno)) break;
+    }
+    if (r && r.pridano) console.log('[kdepereme] nové provozovny z Compoundingu:', r.pridano);
+  } finally { kpBezi = false; }
+}
+function start() {
+  const min = process.env.KP_SYNC_MIN === undefined ? 15 : Number(process.env.KP_SYNC_MIN);
+  if (kpTimer || !(min > 0)) return;
+  setTimeout(() => synchronizuj().catch(() => {}), 90e3);
+  kpTimer = setInterval(() => synchronizuj().catch(() => {}), Math.max(5, min) * 60e3);
+}
 
 // ── Most pro server webu ──────────────────────────────────────────────────
 const serviceRouter = express.Router();
@@ -249,4 +279,4 @@ serviceRouter.get('/obsah', async (req, res, next) => {
   try { res.json({ obsah: proWeb(await nacti()) }); } catch (e) { next(e); }
 });
 
-module.exports = { adminRouter, serviceRouter, VYCHOZI, ocisti, proWeb, nacti, KEY };
+module.exports = { start, synchronizuj, adminRouter, serviceRouter, VYCHOZI, ocisti, proWeb, nacti, KEY };

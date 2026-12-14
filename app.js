@@ -1594,6 +1594,8 @@ server.listen(PORT, async () => {
   setInterval(runExpiredLotsSweep, SWEEP_INTERVAL_MS);
   // Návštěvnost kiosků (BS2): průběžná obnova praní ze SIS každých 15 minut.
   try { require('./services/compounder/kiosk-visits').start(); } catch (e) { console.warn('[kiosk-visits] start:', e.message); }
+  // Kde pereme: provozovny z Compoundingu + souřadnice, každých 15 minut
+  try { require('./routes/kdepereme.routes').start(); } catch (e) { console.warn('[kdepereme] start:', e.message); }
   try {
     // Splátky půjček mezi hráči a výplaty podílů ve firmách.
     require('./services/game/finance').start();
