@@ -659,7 +659,7 @@ function provozovny(o, url) {
       mapa=L.map('mapa',{scrollWheelZoom:false}).setView([49.8,15.5],7);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; přispěvatelé OpenStreetMap'}).addTo(mapa);
       ikona=L.divIcon({className:'',html:'<div style="width:14px;height:14px;border-radius:50%;background:#0ea5a4;border:2px solid #fff;box-shadow:0 2px 6px rgba(7,20,31,.35)"></div>',iconSize:[14,14],iconAnchor:[7,7]});
-      body.forEach(function(b){L.marker([b.lat,b.lng],{icon:ikona}).addTo(mapa).bindPopup('<b>'+h(b.n)+'</b>'+(b.a?'<br>'+h(b.a):''));});
+      // před hledáním žádné body — na mapě se ukážou jen tři nejbližší k hledanému místu
       vrstva=L.layerGroup().addTo(mapa);
     }
     function cil(i){return L.divIcon({className:'',html:'<div style="width:34px;height:34px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:#0ea5a4;border:3px solid #fff;box-shadow:0 6px 14px rgba(7,20,31,.45);display:grid;place-items:center"><b style="transform:rotate(45deg);color:#fff;font-size:14px">'+i+'</b></div>',iconSize:[34,34],iconAnchor:[17,34],popupAnchor:[0,-30]})}
