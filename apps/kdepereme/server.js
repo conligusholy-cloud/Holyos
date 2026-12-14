@@ -142,10 +142,12 @@ app.get('/robots.txt', (req, res) => {
 
 app.get('/favicon.svg', (req, res) => {
   res.set('Content-Type', 'image/svg+xml').set('Cache-Control', 'public, max-age=86400').send(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0ea5a4"/>' +
-    '<circle cx="32" cy="34" r="17" fill="none" stroke="#fff" stroke-width="4"/>' +
-    '<path d="M16 36c5-4 10-4 16 0s11 4 16 0v9a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6z" fill="#fff" opacity=".55"/>' +
-    '<circle cx="48" cy="14" r="4" fill="#fff"/></svg>');
+    // stejné jako logo v hlavičce: zaoblený čtverec s přechodem + kapka
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+    '<stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#0ea5a4"/></linearGradient></defs>' +
+    '<rect width="64" height="64" rx="20" fill="url(#g)"/>' +
+    '<g transform="translate(14 13) scale(1.5)" fill="none" stroke="#06231f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M12 3s6 6.4 6 10.3A6 6 0 0 1 6 13.3C6 9.4 12 3 12 3z"/></g></svg>');
 });
 
 app.get('/api/health', async (req, res) => {
