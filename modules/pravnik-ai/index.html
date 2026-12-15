@@ -58,6 +58,8 @@
     .prac small { font-weight:400; color:var(--text2); }
     .spin { width:20px; height:20px; border:3px solid rgba(139,92,246,.3); border-top-color:#8b5cf6; border-radius:50%; animation:otoc .8s linear infinite; flex:none; }
     @keyframes otoc { to { transform:rotate(360deg); } }
+    .otz { margin-bottom:10px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--surface2); }
+    .otq { font-size:13px; margin-bottom:6px; }
     .chyba { color:#ef4444; font-size:13px; margin:8px 0; }
     .cek { display:flex; gap:8px; align-items:flex-start; }
     .cek input { width:auto; margin-top:3px; }
@@ -180,6 +182,31 @@
         }).join('')
         + '<div class="lista"><button class="p" id="tym" type="button">Sestavit tým a uložit experty do knihovny</button></div></div>';
     }
+    // Otevřené otázky: dotazy hlavního agenta před prvním kolem, jinak otázky z posledního kola expertů (dokud na ně uživatel neodpověděl)
+    var OTEV = [];
+    function otevrene(c) {
+      var v = c.vlakno || [], out = [];
+      var posledniUser = -1, posledniAgent = -1;
+      v.forEach(function (m, i) { if (m.role === 'user') posledniUser = i; if (m.role === 'agent') posledniAgent = i; });
+      if (posledniAgent < 0) {
+        if (posledniUser < 0) ((c.plan && c.plan.upresneni) || []).forEach(function (q) { out.push({ zdroj: 'Hlavní agent', q: q }); });
+      } else if (posledniUser < posledniAgent) {
+        var at = v[posledniAgent].at;
+        v.forEach(function (m) { if (m.role === 'agent' && m.at === at && m.data) (m.data.otazky || []).forEach(function (q) { out.push({ zdroj: m.agent, q: q }); }); });
+      }
+      OTEV = out; return out;
+    }
+    // Složí odpověď z okének u otázek + volného pole; prázdné otázky přeskočí
+    function slozOdpoved() {
+      var casti = [];
+      [].forEach.call(document.querySelectorAll('[data-q]'), function (ta) {
+        var a = ta.value.trim(), o = OTEV[Number(ta.getAttribute('data-q'))];
+        if (a && o) casti.push('OTÁZKA (' + o.zdroj + '): ' + o.q + '\nODPOVĚĎ: ' + a);
+      });
+      var o2 = $('odp') ? $('odp').value.trim() : '';
+      if (o2) casti.push('DOPLŇUJÍCÍ INFORMACE: ' + o2);
+      return casti.join('\n\n');
+    }
     function pruchodHtml(c) {
       var h = '<div class="karta"><h3>Průběh — experti a vaše odpovědi</h3>';
       if (!c.vlakno.length) h += '<p class="muted">Tým je sestavený. Spusťte první kolo: každý expert posoudí případ ze svého pohledu.</p>';
@@ -192,7 +219,10 @@
           + (d.poznamka ? '<div class="muted" style="margin-top:6px">' + esc(d.poznamka) + '</div>' : '')) : '<div style="white-space:pre-wrap;font-size:13px">' + esc(m.text) + '</div>';
         return '<div class="zpr"><div class="kdo">⚖️ ' + esc(m.agent) + ' · ' + dt(m.at) + '</div>' + body + '</div>';
       }).join('');
-      h += '<span class="k">Vaše odpovědi expertům (volně, můžete odpovídat na víc otázek najednou)</span><textarea id="odp" placeholder="Např.: 1) Zakladatelé jsou tři, vklad 2 mil. Kč…"></textarea>'
+      var ot = otevrene(c);
+      if (ot.length) h += '<span class="k">Otevřené otázky — odpovězte jen na ty, které znáte (prázdné se přeskočí)</span>'
+        + ot.map(function (o, i) { return '<div class="otz"><div class="otq"><span class="muted">' + esc(o.zdroj) + '</span><br>' + esc(o.q) + '</div><textarea data-q="' + i + '" placeholder="Vaše odpověď…" style="min-height:56px"></textarea></div>'; }).join('');
+      h += '<span class="k">Doplňující informace (nepovinné — cokoli dalšího, na co se nikdo neptal)</span><textarea id="odp" style="min-height:60px" placeholder="Např.: Zakladatelé jsou tři, vklad 2 mil. Kč…"></textarea>'
         + '<div class="lista"><button class="g" id="odeslat" type="button">Uložit odpověď</button>'
         + '<button class="p" id="kolo" type="button">' + (c.vlakno.length ? 'Další kolo expertů' : 'Spustit první kolo') + '</button>'
         + (c.vlakno.some(function (m) { return m.role === 'agent'; }) ? '<button class="g" id="souhrn" type="button">Sestavit souhrn</button>' : '') + '</div></div>';
@@ -255,14 +285,14 @@
         akce(this, 'Ukládám tým…', async function () { CASE = (await api('POST', '/pripady/' + CASE.id + '/tym', { agenti: vyber })).pripad; NAVRH = []; vykresli(); seznam(); });
       };
       if ((b = $('odeslat'))) b.onclick = function () { akce(this, 'Ukládám…', async function () {
-        var t = $('odp').value.trim(); if (!t) throw new Error('Napište odpověď.');
+        var t = slozOdpoved(); if (!t) throw new Error('Napište odpověď.');
         CASE = (await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t })).pripad; vykresli(); }); };
       if ((b = $('kolo'))) b.onclick = function () { akce(this, 'Experti pracují (až minuta)…', async function () {
-        var t = $('odp').value.trim();
+        var t = slozOdpoved();
         if (t) await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t });
         CASE = (await api('POST', '/pripady/' + CASE.id + '/kolo')).pripad; vykresli(); seznam(); }); };
       if ((b = $('souhrn'))) b.onclick = function () { akce(this, 'Hlavní agent shrnuje…', async function () {
-        var t = $('odp').value.trim();
+        var t = slozOdpoved();
         if (t) await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t });
         CASE = (await api('POST', '/pripady/' + CASE.id + '/souhrn')).pripad; vykresli(); seznam(); }); };
     }
