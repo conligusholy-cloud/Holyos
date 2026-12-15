@@ -77,6 +77,9 @@ function vlaknoText(vlakno) {
     if (d.otazky && d.otazky.length) casti.push('Otázky: ' + d.otazky.join(' | '));
     if (d.rizika && d.rizika.length) casti.push('Rizika: ' + d.rizika.map((r) => '[' + r.zavaznost + '] ' + r.text).join(' | '));
     if (d.doporuceni && d.doporuceni.length) casti.push('Doporučení: ' + d.doporuceni.join(' | '));
+    if (d.odpoved_na_dotaz) casti.push('Odpověď na dotaz uživatele: ' + d.odpoved_na_dotaz);
+    if (d.zduvodneni) casti.push('Posouzení týmu: ' + d.zduvodneni);
+    if (d.navrhy && d.navrhy.length) casti.push('Navrhuje doplnit experty: ' + d.navrhy.map((n) => n.nazev).join(' | '));
     if (d.poznamka) casti.push(d.poznamka);
     return hlava + ' ' + (casti.join(' ') || m.text || '');
   });
@@ -202,6 +205,23 @@ router.delete('/pripady/:id/dokumenty/:did', wrap(async (req, res) => {
   res.json({ ok: true, pripad: pripad(u) });
 }));
 
+
+// Prompt experta napíše hlavní agent (prostý text); při selhání záložní prompt
+async function napisPrompt(c, shrnuti, a, tymSeznam) {
+  const kontext = 'PŘÍPAD:\n' + c.zadani + '\n\nROZBOR: ' + str(shrnuti, 3000)
+    + '\n\nCELÝ TÝM (aby se oblasti nepřekrývaly):\n' + tymSeznam.map((x) => '- ' + x.nazev + ' — ' + x.obor).join('\n');
+  let t = '';
+  try {
+    t = str(await zavolej(HLAVNI_PROMPT,
+      kontext + '\n\nNapiš kompletní profesionální SYSTÉMOVÝ PROMPT pro experta „' + a.nazev + '" (oblast: ' + a.obor + '; úkol: ' + a.popis + '). '
+      + 'Prompt piš ve druhé osobě ("Jsi…"), česky, konkrétně pro tento případ. Obsahuje: roli a rozsah odbornosti, jasné hranice (co patří jiným expertům), '
+      + 'postup práce, jak se má ptát uživatele (konkrétní, ne obecné otázky), jak hodnotit rizika (nízké/střední/vysoké), '
+      + 'kdy je nutný advokát/notář, zákaz vymýšlení paragrafů a judikatury. Vrať JEN text promptu, bez úvodu a bez komentáře.', 2500), 12000);
+  } catch (e) { console.error('[pravnik-ai] prompt experta selhal:', a.nazev, e.message); }
+  return t || ('Jsi expert na českém právu pro oblast: ' + a.obor + '. Úkol: ' + a.popis
+    + '. Posuzuj případ výhradně z pohledu své oblasti, ptej se konkrétně na chybějící informace, hodnoť rizika (nízké/střední/vysoké) a uváděj, kdy je nutný advokát nebo notář. Nevymýšlej paragrafy.');
+}
+
 // ─── 1) Rozbor hlavním agentem ───────────────────────────────────────────────
 router.post('/pripady/:id/rozbor', wrap(async (req, res) => {
   const c = await nacti(idParam(req));
@@ -231,21 +251,7 @@ router.post('/pripady/:id/rozbor', wrap(async (req, res) => {
   })).filter((a) => a.nazev);
   if (!plan.agenti.length) return res.json({ ok: false, error: 'Hlavní agent nenavrhl žádné experty. Zkuste to prosím znovu.' });
   // Krok 2: prompty expertů paralelně, jako prostý text (žádný JSON, nic se neořízne ani nerozbije)
-  const kratkyKontext = 'PŘÍPAD:\n' + c.zadani + '\n\nROZBOR: ' + str(plan.shrnuti, 3000)
-    + '\n\nCELÝ TÝM (aby se oblasti nepřekrývaly):\n' + plan.agenti.map((a) => '- ' + a.nazev + ' — ' + a.obor).join('\n');
-  await Promise.all(plan.agenti.map(async (a) => {
-    if (a.knihovna_id) return;
-    try {
-      const t = await zavolej(HLAVNI_PROMPT,
-        kratkyKontext + '\n\nNapiš kompletní profesionální SYSTÉMOVÝ PROMPT pro experta „' + a.nazev + '" (oblast: ' + a.obor + '; úkol: ' + a.popis + '). '
-        + 'Prompt piš ve druhé osobě ("Jsi…"), česky, konkrétně pro tento případ. Obsahuje: roli a rozsah odbornosti, jasné hranice (co patří jiným expertům), '
-        + 'postup práce, jak se má ptát uživatele (konkrétní, ne obecné otázky), jak hodnotit rizika (nízké/střední/vysoké), '
-        + 'kdy je nutný advokát/notář, zákaz vymýšlení paragrafů a judikatury. Vrať JEN text promptu, bez úvodu a bez komentáře.', 2500);
-      a.system_prompt = str(t, 12000);
-    } catch (e) { console.error('[pravnik-ai] prompt experta selhal:', a.nazev, e.message); }
-    if (!a.system_prompt) a.system_prompt = 'Jsi expert na českém právu pro oblast: ' + a.obor + '. Úkol: ' + a.popis
-      + '. Posuzuj případ výhradně z pohledu své oblasti, ptej se konkrétně na chybějící informace, hodnoť rizika (nízké/střední/vysoké) a uváděj, kdy je nutný advokát nebo notář. Nevymýšlej paragrafy.';
-  }));
+  await Promise.all(plan.agenti.map(async (a) => { if (!a.knihovna_id) a.system_prompt = await napisPrompt(c, plan.shrnuti, a, plan.agenti); }));
   plan.problematika = str(plan.problematika, 1000); plan.shrnuti = str(plan.shrnuti, 4000);
   plan.oblasti = pole(plan.oblasti, 200, 12); plan.upresneni = pole(plan.upresneni, 500, 8);
   const u = await prisma.legalCase.update({ where: { id: c.id }, data: { plan, stav: 'rozbor' } });
@@ -291,8 +297,9 @@ router.post('/pripady/:id/kolo', wrap(async (req, res) => {
     + '\n\nDOSAVADNÍ PRŮBĚH (otázky expertů, odpovědi uživatele):\n' + (vlaknoText(vlakno) || '(zatím nic)');
   const instrukce = '\n\nTvůj úkol: posuď případ výhradně z pohledu své oblasti. Neopakuj, co už zaznělo, navazuj na odpovědi uživatele. '
     + 'Ptej se jen na to, co opravdu potřebuješ (max 5 otázek, konkrétních). Rizika hodnoť nizka/stredni/vysoka. '
-    + 'Doporučení musí být proveditelná. Pokud je něco mimo tvou oblast, jen to krátce označ v poznámce a řekni, který expert to má řešit.\n'
-    + 'Vrať POUZE JSON: {"otazky":["…"],"rizika":[{"text":"…","zavaznost":"nizka|stredni|vysoka"}],"doporuceni":["…"],"poznamka":"krátká poznámka nebo prázdný řetězec"}';
+    + 'Doporučení musí být proveditelná. Pokud je něco mimo tvou oblast, jen to krátce označ v poznámce a řekni, který expert to má řešit. '
+    + 'Pokud v průběhu najdeš "OTÁZKA UŽIVATELE", kterou neřešil nikdo jiný a spadá do tvé oblasti, odpověz na ni v poli odpoved_na_dotaz (jinak nech prázdný řetězec).\n'
+    + 'Vrať POUZE JSON: {"otazky":["…"],"rizika":[{"text":"…","zavaznost":"nizka|stredni|vysoka"}],"doporuceni":["…"],"odpoved_na_dotaz":"odpověď na vlastní dotaz uživatele nebo prázdný řetězec","poznamka":"krátká poznámka nebo prázdný řetězec"}';
   const vysledky = await Promise.all(agenti.map(async (a) => {
     try {
       const text = await zavolej(a.system_prompt + '\n\n' + UPOZORNENI, kontext + instrukce, 3500);
@@ -302,7 +309,7 @@ router.post('/pripady/:id/kolo', wrap(async (req, res) => {
         otazky: pole(d.otazky, 600, 6),
         rizika: (Array.isArray(d.rizika) ? d.rizika : []).slice(0, 10).map((r) => ({
           text: str(r && (r.text || r), 800), zavaznost: ['nizka', 'stredni', 'vysoka'].includes(r && r.zavaznost) ? r.zavaznost : 'stredni' })).filter((r) => r.text),
-        doporuceni: pole(d.doporuceni, 800, 10), poznamka: str(d.poznamka, 1200),
+        doporuceni: pole(d.doporuceni, 800, 10), odpoved_na_dotaz: str(d.odpoved_na_dotaz, 3000), poznamka: str(d.poznamka, 1200),
       };
       return { agent: a, data };
     } catch (e) {
@@ -314,7 +321,38 @@ router.post('/pripady/:id/kolo', wrap(async (req, res) => {
     data: v.data || null, text: v.chyba ? 'Chyba: ' + v.chyba : (v.data ? '' : v.text) }));
   // znovu načíst, ať se nepřepíše odpověď, kterou uživatel mezitím poslal
   const cerstvy = await nacti(c.id);
-  const u = await prisma.legalCase.update({ where: { id: c.id }, data: { vlakno: [...(cerstvy.vlakno || []), ...nove], stav: 'v_praci' } });
+  const celeVlakno = [...(cerstvy.vlakno || []), ...nove];
+  // Hlavní agent přehodnotí, jestli tým stačí (selhání nesmí shodit celé kolo)
+  try {
+    const t = await zavolej(HLAVNI_PROMPT,
+      'ZADÁNÍ PŘÍPADU:\n' + c.zadani + dokumentyText(c) + '\n\nSOUČASNÝ TÝM:\n' + agenti.map((a) => '- ' + a.nazev + ' — ' + a.obor).join('\n')
+      + '\n\nPRŮBĚH:\n' + vlaknoText(celeVlakno)
+      + '\n\nPřehodnoť složení týmu po tomto kole: objevila se oblast, kterou žádný ze stávajících expertů nepokrývá (nebo ji zmiňují jen okrajově), ale je pro případ podstatná? '
+      + 'Navrhuj jen skutečně potřebné nové experty (max 3), žádné duplicity se stávajícími. Vrať POUZE JSON: '
+      + '{"tym_staci":true|false,"zduvodneni":"1–3 věty proč tým stačí / co chybí","navrhy":[{"nazev":"…","obor":"…","popis":"co bude řešit a proč","proc":"co v průběhu ukázalo, že je potřeba"}]}', 2000);
+    const h = extractJson(t);
+    if (h) celeVlakno.push({ role: 'hlavni', agent: 'Hlavní agent', at, data: {
+      tym_staci: h.tym_staci !== false && !(Array.isArray(h.navrhy) && h.navrhy.length), zduvodneni: str(h.zduvodneni, 1500),
+      navrhy: (Array.isArray(h.navrhy) ? h.navrhy : []).slice(0, 3).map((n) => ({ nazev: str(n.nazev, 160), obor: str(n.obor, 200), popis: str(n.popis, 1000), proc: str(n.proc, 600), pridan: false })).filter((n) => n.nazev) } });
+  } catch (e) { console.error('[pravnik-ai] přehodnocení týmu selhalo:', e.message); }
+  const u = await prisma.legalCase.update({ where: { id: c.id }, data: { vlakno: celeVlakno, stav: 'v_praci' } });
+  res.json({ ok: true, pripad: pripad(u) });
+}));
+
+// Přidání navrženého experta do týmu: hlavní agent mu napíše prompt, uloží se do knihovny a vstoupí do týmu
+router.post('/pripady/:id/pridat-experta', wrap(async (req, res) => {
+  const c = await nacti(idParam(req));
+  if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
+  const b = req.body || {};
+  const a = { nazev: str(b.nazev, 160), obor: str(b.obor, 200), popis: str(b.popis, 1000) };
+  if (!a.nazev) return res.status(400).json({ error: 'Chybí název experta.' });
+  const stavajici = await prisma.legalAgent.findMany({ where: { id: { in: Array.isArray(c.tym) ? c.tym : [] } }, select: { nazev: true, obor: true } });
+  const prompt = await napisPrompt(c, (c.plan || {}).shrnuti, a, [...stavajici, a]);
+  const ag = await prisma.legalAgent.create({ data: { nazev: a.nazev, obor: a.obor || a.nazev, popis: a.popis || null, system_prompt: prompt, z_hlavniho: true, created_by: kdo(req) } });
+  const cerstvy = await nacti(c.id);
+  const vlakno = (cerstvy.vlakno || []).map((m) => (m.role === 'hlavni' && m.at === b.at && m.data && m.data.navrhy)
+    ? { ...m, data: { ...m.data, navrhy: m.data.navrhy.map((n) => (n.nazev === a.nazev ? { ...n, pridan: true } : n)) } } : m);
+  const u = await prisma.legalCase.update({ where: { id: c.id }, data: { tym: [...new Set([...(cerstvy.tym || []), ag.id])], vlakno } });
   res.json({ ok: true, pripad: pripad(u) });
 }));
 
