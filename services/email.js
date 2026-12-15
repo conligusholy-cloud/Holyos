@@ -147,25 +147,17 @@ function renderEmailHtml({ title, body, link, linkLabel = 'Otevřít v HolyOS', 
   ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}${'&zwnj;&nbsp;'.repeat(70)}</div>` : ''}
   <table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${IV}" class="e-iv" style="${pevne(IV)}padding:28px 12px;"><tr><td align="center">
     <table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" class="e-w" style="max-width:600px;background-color:#ffffff;border:1px solid #e7e1d2;">
-      <tr><td align="center" bgcolor="${G}" class="e-g" style="${pevne(G)}padding:34px 24px 28px;">
-        <table cellpadding="0" cellspacing="0" border="0" role="presentation"><tr>
-          <td class="t-iv" style="font-family:${sans};font-weight:800;font-size:42px;line-height:44px;color:${IV};">E</td>
-          <td style="padding:0 8px;"><table cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td width="2" height="40" bgcolor="${AU}" class="e-au" style="${pevne(AU)}width:2px;height:40px;font-size:0;line-height:0;">&nbsp;</td></tr></table></td>
-          <td class="t-au" style="font-family:${sans};font-weight:800;font-size:42px;line-height:44px;color:${AU};">C</td>
-        </tr></table>
-        <div class="t-iv" style="font-family:${sans};font-weight:600;font-size:12px;letter-spacing:6px;color:${IV};margin-top:12px;">ELVIOS&nbsp;CORP</div>
-      </td></tr>
-      <tr><td height="3" bgcolor="${AU}" class="e-au" style="${pevne(AU)}height:3px;font-size:0;line-height:0;">&nbsp;</td></tr>
+      <tr><td bgcolor="${G}" class="e-g" style="${pevne(G)}padding:0;line-height:0;font-size:0;"><img src="cid:img0" width="600" alt="Elvios Corp" style="display:block;width:100%;max-width:600px;height:auto;border:0;"></td></tr>
       <tr><td class="e-w" bgcolor="#ffffff" style="background-color:#ffffff;padding:38px 40px 14px;">
         ${nadpis ? `<div class="t-g" style="font-family:${sans};font-weight:800;font-size:21px;line-height:1.3;color:${G};margin:0 0 20px;">${escapeHtml(nadpis)}</div>` : ''}
         <div class="t-ink" style="font-family:${text};font-size:16px;line-height:1.7;color:#10241c;">${bodyHtml}</div>
         ${eLink && !noLink ? `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="margin:30px 0 8px;"><tr><td bgcolor="${AU}" class="e-au" style="${pevne(AU)}border-radius:6px;">
-          <a href="${escapeHtml(eLink)}" class="t-g" style="display:inline-block;padding:15px 34px;font-family:${sans};font-weight:800;font-size:15px;color:${G};text-decoration:none;letter-spacing:.3px;">${escapeHtml(linkLabel || 'Otevřít')}</a></td></tr></table>
+          <a href="${escapeHtml(eLink)}" class="t-iv" style="display:inline-block;padding:15px 34px;font-family:${sans};font-weight:800;font-size:15px;color:#ffffff;text-decoration:none;letter-spacing:.3px;">${escapeHtml(linkLabel || 'Otevřít')}</a></td></tr></table>
         <div class="t-mut" style="font-size:12px;color:#7a857f;line-height:1.5;margin-top:14px;word-break:break-all;">Pokud tlačítko nefunguje, zkopírujte do prohlížeče:<br><a href="${escapeHtml(eLink)}" class="t-g" style="color:${G};">${escapeHtml(eLink)}</a></div>` : ''}
       </td></tr>
       <tr><td class="e-w" bgcolor="#ffffff" style="background-color:#ffffff;padding:22px 40px 34px;"><div class="t-au" style="border-top:1px solid #e7e1d2;padding-top:20px;font-family:${serif};font-style:italic;font-size:15px;color:${AU};">Building the future. Creating lasting value.</div></td></tr>
-      <tr><td align="center" bgcolor="${G3}" class="e-g3" style="${pevne(G3)}padding:22px 24px;font-family:${text};font-size:12px;line-height:1.7;color:#c9cfc8;">
-        <b class="t-iv" style="color:${IV};font-family:${sans};">Elvios Corp a.s.</b> · IČO 29791391<br><a href="${escapeHtml(site)}" class="t-au" style="color:${AU};text-decoration:none;">${escapeHtml(site.replace(/^https?:\/\//, ''))}</a>
+      <tr><td align="center" class="e-w" bgcolor="#ffffff" style="background-color:#ffffff;padding:4px 24px 26px;font-family:${text};font-size:12px;line-height:1.7;color:#5b6b63;">
+        <b class="t-g" style="color:${G};font-family:${sans};">Elvios Corp a.s.</b> · IČO 29791391<br><a href="${escapeHtml(site)}" class="t-au" style="color:${AU};text-decoration:none;">${escapeHtml(site.replace(/^https?:\/\//, ''))}</a>
       </td></tr>
     </table>
   </td></tr></table>${pixelImg}
@@ -499,7 +491,7 @@ async function sendMail({ to, cc, subject, body, from, fromName, link, linkLabel
       let html = renderEmailHtml({ title: subject, body, link, linkLabel, preheader, noLink, brand, trackingPixel, flyerUrl, rawHtml, buttons });
       if (unsubUrl) html = html.replace(/<\/body>/i, '<div style="text-align:center;font-size:11px;color:#6b7d99;padding:10px 0 18px"><a href="' + unsubUrl + '" style="color:#6b7d99;text-decoration:underline">' + escapeHtml(unsubLabel) + '</a></div></body>');
       const fa = parseAddrLite(sf); const fromHeader = fromName ? '"' + String(fromName).replace(/"/g, '') + '" <' + fa.address + '>' : sf;
-      const r = await M.sendEmail({ to, subject, html, from: fromHeader, replyTo, inlineImages: [], attachments }); await EL.logMessage(r, { to, subject, campaignId: campaignId || (brand ? 'brand:' + brand : null), leadId });
+      const r = await M.sendEmail({ to, subject, html, from: fromHeader, replyTo, inlineImages: brand === 'elvios' ? [{ path: require('path').join(__dirname, 'email-assets', 'elvios-hlavicka.png'), filename: 'elvios-corp.png' }] : [], attachments }); await EL.logMessage(r, { to, subject, campaignId: campaignId || (brand ? 'brand:' + brand : null), leadId });
       if (r.ok) { console.log('[Email] odesláno přes Amazon SES → ' + to + (r.simulated ? ' (simulace)' : '')); return { sent: true, via: 'ses', from: fa.address, messageId: r.messageId, sesMessageId: r.sesMessageId, simulated: !!r.simulated }; }
       console.error('[Email] SES odeslání selhalo:', r.error);
       // onlySes = hromadná rozesílka: nesmí se tiše přelít do M365 ani SMTP zálohy (jiná cesta = jiný
