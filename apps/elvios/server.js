@@ -3,6 +3,7 @@
 // spravuje Tomáš v HolyOS (Soukromé → Elvios Corp), web si je bere přes servisní JWT (holyos.js).
 // Přihlášení akcionáře: odkaz v e-mailu (posílá HolyOS) → web si založí vlastní relaci (cookie).
 'use strict';
+const path = require('path');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const H = require('./holyos');
@@ -77,8 +78,8 @@ app.get('/soubor/:id', w(async (req, res) => {
   }
 }));
 
-app.get('/favicon.svg', (req, res) => res.set('Content-Type', 'image/svg+xml').set('Cache-Control', 'public, max-age=86400').send(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0b1b2b"/><rect x="10" y="10" width="44" height="44" rx="4" fill="none" stroke="#c9a227" stroke-width="3"/><text x="32" y="44" text-anchor="middle" font-family="Georgia,serif" font-size="30" font-weight="700" fill="#c9a227">E</text></svg>'));
+app.use('/img', express.static(path.join(__dirname, 'public'), { maxAge: '7d' }));
+app.get(['/favicon.ico', '/favicon.svg'], (req, res) => res.redirect(301, '/img/favicon.png'));
 app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /akcionar\nDisallow: /soubor/\nAllow: /\n'));
 app.get('/api/health', async (req, res) => { try { await H.obsah(); } catch (e) { /* nevadí */ } res.json({ ok: true, holyos: H.stav() }); });
 
