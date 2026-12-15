@@ -144,6 +144,7 @@
       else if (c.plan) h += '<details class="karta"><summary class="muted" style="cursor:pointer">Rozbor hlavního agenta</summary>' + rozborInfo(c.plan) + '</details>';
       if (c.stav === 'tym' || c.stav === 'v_praci' || c.stav === 'hotovo') h += pruchodHtml(c);
       if (c.souhrn) h += souhrnHtml(c.souhrn);
+      if (c.stav === 'tym' || c.stav === 'v_praci' || c.stav === 'hotovo') h += zamereniHtml(c);
       $('detail').innerHTML = h + '<div id="chyba" class="chyba"></div>';
       zapoj(); dNacti();
     }
@@ -263,6 +264,21 @@
         + (c.vlakno.some(function (m) { return m.role === 'agent'; }) ? '<button class="g" id="souhrn" type="button">Sestavit souhrn</button>' : '') + '</div></div>';
       return h;
     }
+    // Zaměření dalšího kola: omezit experty i souhrn na jednu cílenou část, případně upravit zadání
+    function zamereniHtml(c) {
+      var z = (c.plan && c.plan.zamereni) || {}, vyb = z.experti || [], ex = {}, list = [];
+      (c.vlakno || []).forEach(function (m) { if (m.role === 'agent' && m.agent_id && !ex[m.agent_id]) { ex[m.agent_id] = 1; list.push({ id: m.agent_id, n: m.agent }); } });
+      (c.tym || []).forEach(function (id) { if (!ex[id]) { ex[id] = 1; list.push({ id: id, n: 'Expert #' + id }); } });
+      return '<div class="karta" id="zam-karta"><h3>🎯 Zaměření dalšího kola' + (z.text ? ' <span class="muted" style="font-weight:400;font-size:12px">— aktivní</span>' : '') + '</h3>'
+        + '<p class="muted" style="margin:-4px 0 8px">Napište, na co se mají experti soustředit. Další kolo i souhrn pak řeší jen tuto část (ostatní vynechají).</p>'
+        + '<textarea id="zam-text" style="min-height:64px" placeholder="Např.: Řeš jen GDPR a ochranu osobních údajů při marketingu emise.">' + esc(z.text || '') + '</textarea>'
+        + (list.length ? '<span class="k">Které experty pustit do dalšího kola (nic nezaškrtnuto = všichni)</span><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 8px">'
+          + list.map(function (a) { return '<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" class="zam-ex" value="' + a.id + '"' + (vyb.indexOf(a.id) >= 0 ? ' checked' : '') + ' style="width:auto"> ' + esc(a.n) + '</label>'; }).join('') + '</div>' : '')
+        + '<details style="margin:6px 0"><summary class="muted" style="cursor:pointer">✏️ Upravit zadání případu</summary><textarea id="zam-zadani" style="min-height:140px;margin-top:6px">' + esc(c.zadani || '') + '</textarea></details>'
+        + '<div class="lista"><button class="g" id="zam-ulozit" type="button">Uložit zaměření</button>'
+        + '<button class="p" id="zam-kolo" type="button">Uložit a spustit kolo</button>'
+        + (z.text || vyb.length ? '<button class="g" id="zam-zrusit" type="button">Zrušit zaměření</button>' : '') + '</div></div>';
+    }
     function souhrnHtml(s) {
       return '<div class="karta" style="border-color:#8b5cf6"><h3>Souhrn hlavního agenta · ' + dt(s.at) + '</h3><p style="font-size:13px">' + esc(s.shrnuti) + '</p>'
         + (s.rizika.length ? '<div class="k">Rizika (od nejzávažnějších)</div>' + rizikaHtml(s.rizika.slice().sort(function (a, b) { var o = { vysoka: 0, stredni: 1, nizka: 2 }; return o[a.zavaznost] - o[b.zavaznost]; })) : '')
@@ -331,6 +347,17 @@
       if ((b = $('kolo'))) b.onclick = function () { akce(this, 'Experti pracují (až minuta)…', async function () {
         var t = slozOdpoved();
         if (t) await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t });
+        dSmaz(); CASE = (await api('POST', '/pripady/' + CASE.id + '/kolo')).pripad; vykresli(); seznam(); }); };
+      function zamBody(zrusit) {
+        var ex = Array.prototype.map.call(document.querySelectorAll('.zam-ex:checked'), function (x) { return Number(x.value); });
+        var zd = $('zam-zadani');
+        return zrusit ? { zamereni: '', experti: [] } : { zamereni: ($('zam-text') || {}).value || '', experti: ex, zadani: zd ? zd.value : '' };
+      }
+      if ((b = $('zam-ulozit'))) b.onclick = function () { akce(this, 'Ukládám…', async function () { CASE = (await api('PUT', '/pripady/' + CASE.id + '/zamereni', zamBody())).pripad; vykresli(); }); };
+      if ((b = $('zam-zrusit'))) b.onclick = function () { akce(this, 'Ruším zaměření…', async function () { CASE = (await api('PUT', '/pripady/' + CASE.id + '/zamereni', zamBody(true))).pripad; vykresli(); }); };
+      if ((b = $('zam-kolo'))) b.onclick = function () { akce(this, 'Experti pracují na zaměřené části…', async function () {
+        await api('PUT', '/pripady/' + CASE.id + '/zamereni', zamBody());
+        var t = slozOdpoved(); if (t) await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t });
         dSmaz(); CASE = (await api('POST', '/pripady/' + CASE.id + '/kolo')).pripad; vykresli(); seznam(); }); };
       if ((b = $('souhrn'))) b.onclick = function () { akce(this, 'Hlavní agent shrnuje…', async function () {
         var t = slozOdpoved();

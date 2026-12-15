@@ -108,11 +108,19 @@ function vlaknoText(vlakno) {
 }
 
 
+// Zaměření, které zadal uživatel: experti i souhrn řeší jen tuto část případu
+function zamereniText(c) {
+  const z = (c.plan && c.plan.zamereni) || {};
+  return z.text ? '\n\n!!! ZAMĚŘENÍ OD UŽIVATELE (má přednost před vším ostatním): ' + z.text
+    + '\nŘeš POUZE tuto část. Rizika, otázky a doporučení mimo ni vynech (nanejvýš je zmiň jednou větou v poznámce).' : '';
+}
+
 // Vstup pro experta: zadání, podklady, rozbor, dosavadní průběh a instrukce k odpovědi
 function agentVstup(c, vlakno) {
   const plan = c.plan || {};
   const kontext = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani + dokumentyText(c)
     + (plan.shrnuti ? '\n\nROZBOR HLAVNÍHO AGENTA:\n' + plan.shrnuti : '')
+    + zamereniText(c)
     + '\n\nDOSAVADNÍ PRŮBĚH (otázky expertů, odpovědi uživatele):\n' + (vlaknoText(vlakno) || '(zatím nic)');
   const instrukce = '\n\nTvůj úkol: posuď případ výhradně z pohledu své oblasti. Neopakuj, co už zaznělo, navazuj na odpovědi uživatele. '
     + 'Ptej se jen na to, co opravdu potřebuješ (max 5 otázek, konkrétních, každá max 2 věty). Rizika hodnoť nizka/stredni/vysoka (max 7 rizik, každé max 3 věty) a ke každému napiš konkrétní doporučené řešení (co udělat, kdo, max 2 věty). Buď stručný a věcný. '
@@ -338,7 +346,8 @@ router.post('/pripady/:id/kolo', wrap(async (req, res) => {
   if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
   const tymIds = Array.isArray(c.tym) ? c.tym : [];
   if (!tymIds.length) return res.status(400).json({ error: 'Nejdřív sestavte tým.' });
-  const agenti = await prisma.legalAgent.findMany({ where: { id: { in: tymIds }, active: true } });
+  const vyber = ((c.plan && c.plan.zamereni && c.plan.zamereni.experti) || []).filter((x) => tymIds.includes(x));
+  const agenti = await prisma.legalAgent.findMany({ where: { id: { in: vyber.length ? vyber : tymIds }, active: true } });
   const kontext = agentVstup(c, Array.isArray(c.vlakno) ? c.vlakno : []);
   const vysledky = await Promise.all(agenti.map((a) => spustAgenta(a, kontext)));
   const at = new Date().toISOString();
@@ -393,12 +402,26 @@ router.post('/pripady/:id/odpoved', wrap(async (req, res) => {
   res.json({ ok: true, pripad: pripad(u) });
 }));
 
+// PUT /pripady/:id/zamereni { zamereni, experti:[id], zadani? } — upřesnění/omezení dalšího kola a souhrnu
+router.put('/pripady/:id/zamereni', wrap(async (req, res) => {
+  const c = await nacti(idParam(req));
+  if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
+  const b = req.body || {};
+  const tymIds = Array.isArray(c.tym) ? c.tym : [];
+  const plan = Object.assign({}, c.plan || {}, { zamereni: { text: str(b.zamereni, 3000), experti: (Array.isArray(b.experti) ? b.experti : []).map(Number).filter((x) => tymIds.includes(x)) } });
+  const data = { plan };
+  const noveZad = str(b.zadani, 20000);
+  if (noveZad && noveZad !== c.zadani) data.zadani = noveZad;
+  const u = await prisma.legalCase.update({ where: { id: c.id }, data });
+  res.json({ ok: true, pripad: pripad(u) });
+}));
+
 // ─── 4) Závěrečné shrnutí hlavním agentem ────────────────────────────────────
 router.post('/pripady/:id/souhrn', wrap(async (req, res) => {
   const c = await nacti(idParam(req));
   if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
   if (!(c.vlakno || []).some((m) => m.role === 'agent')) return res.status(400).json({ error: 'Nejdřív nechte experty projít případ.' });
-  const user = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani + dokumentyText(c) + '\n\nCELÝ PRŮBĚH:\n' + vlaknoText(c.vlakno)
+  const user = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani + dokumentyText(c) + zamereniText(c) + '\n\nCELÝ PRŮBĚH:\n' + vlaknoText(c.vlakno)
     + '\n\nSestav celkové shrnutí pro majitele firmy. Sluč duplicitní rizika, odhal rozpory mezi experty a uveď je. '
     + 'Seřaď rizika od nejzávažnějších a ke každému uveď konkrétní doporučené řešení (co udělat, kdo a v jakém pořadí; max 2–3 věty). Vrať POUZE JSON:\n'
     + '{"shrnuti":"co je situace a kam směřujeme","rizika":[{"text":"…","zavaznost":"nizka|stredni|vysoka","zdroj":"který expert","reseni":"doporučené řešení"}],'
