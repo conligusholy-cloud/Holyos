@@ -76,6 +76,15 @@ const I = {
   odhl: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   dolu: '<path d="M6 9l6 6 6-6"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5 5.5-5.5"/>',
+  mapa: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  kal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  stanek: '<path d="M3 9l2-5h14l2 5M3 9h18v11H3zM3 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/>',
+  pracka: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="13" r="4.5"/><path d="M7 6.5h3"/>',
+  pin: '<path d="M12 14s-5-4.3-5-7.7a5 5 0 0 1 10 0c0 3.4-5 7.7-5 7.7z"/><path d="M3 17l9 4 9-4-9-4z"/>',
+  banka: '<path d="M3 9l9-5 9 5M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 20h18"/>',
+  globus: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 
@@ -138,6 +147,36 @@ table.t .r{text-align:right}table.t tr.sum td{background:#fbf6e7;color:#8a6d22;f
 .ozn{border-left:3px solid var(--gold);padding:2px 0 2px 16px;margin-bottom:22px}.ozn .d{color:var(--ink2);font-size:13px}.ozn h3{font-size:17px;margin:4px 0 6px}
 .pozn{font-size:12.5px;color:var(--ink2);margin-top:22px;line-height:1.6}
 .pole{display:grid;grid-template-columns:200px 1fr;gap:10px 20px;font-size:15px}.pole dt{color:var(--ink2)}.pole dd{margin:0;font-weight:600}
+
+.inv-hero{display:grid;grid-template-columns:1.6fr 1fr;gap:20px;margin:-24px -30px 22px;padding:0;background:linear-gradient(120deg,var(--g3) 0%,var(--g) 40%,rgba(0,61,41,.55) 70%),url(/img/hero.jpg) right center/cover;border-bottom:1px solid var(--line)}
+.inv-hero .tx{padding:38px 40px;color:#fff}.inv-hero h1{color:#fff;font-size:clamp(24px,2.8vw,38px);line-height:1.15;max-width:560px}
+.inv-hero .cara{width:64px;height:2px;background:var(--gold);margin:20px 0}
+.inv-hero ul{list-style:none;padding:0;margin:0}.inv-hero li{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:16.5px}.inv-hero li .ic{color:var(--gold2);width:26px;height:26px}
+.proj{background:#fff;border-radius:16px;margin:22px 26px 22px 0;padding:20px 22px;box-shadow:0 12px 34px rgba(0,0,0,.18);align-self:center}
+.proj h2{font-size:21px}.proj .mist{display:flex;gap:6px;align-items:center;color:var(--ink);margin:4px 0 12px}.proj .mist .ic{color:var(--gold);width:20px;height:20px}
+.proj .in{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center}
+.proj .rr{display:flex;justify-content:space-between;padding:7px 10px;font-size:15px}.proj .rr b{font-family:Montserrat,sans-serif}.proj .rr.zb{background:#f6e7b8;border-radius:8px;font-weight:700}
+.proj .ot{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14.5px}.proj .ot .ic{width:20px;height:20px;color:var(--ink2)}
+.divize{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px}
+.div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;align-items:center;gap:16px;text-decoration:none;color:var(--ink);box-shadow:0 2px 10px rgba(0,61,41,.04)}
+.div .ic{width:46px;height:46px;color:var(--g);stroke-width:1.4}.div b{display:block;font-family:Montserrat,sans-serif;font-size:18px;color:var(--g)}.div span{color:var(--ink2)}
+.div .sip{margin-left:auto;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center}.div .sip .ic{width:18px;height:18px}
+.inv3{display:grid;grid-template-columns:1.1fr 1.1fr .9fr;gap:18px;margin-bottom:18px}.inv2{display:grid;grid-template-columns:1.6fr 1fr;gap:18px;margin-bottom:18px}
+.pruh{height:24px;border-radius:999px;background:#eceae4;overflow:hidden;margin:14px 0}.pruh i{display:block;height:100%;background:linear-gradient(90deg,#c9ae62,var(--gold));border-radius:999px;color:#fff;font-style:normal;font-weight:700;font-size:13px;text-align:right;padding-right:10px;line-height:24px;min-width:48px}
+.par{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:13px;color:var(--ink2)}.par b{display:block;color:var(--ink);font-size:15px;font-family:Montserrat,sans-serif}.par>div{border-left:1px solid var(--line);padding-left:8px}.par>div:first-child{border-left:0;padding-left:0}
+.tl2{display:flex;gap:12px;margin-top:16px}.tl2 a{flex:1}.tl2 .btn{margin-top:0}.btn.zl{background:linear-gradient(135deg,#d4b968,var(--gold));border-color:var(--gold);color:var(--ink)}
+table.pl{width:100%;border-collapse:collapse;font-size:14px}table.pl td{padding:7px 6px;border-bottom:1px solid #f2eee4}table.pl td.r{text-align:right}table.pl tr.on td{background:#eef4f0}table.pl tr.on .em{background:var(--g);color:#fff;border-radius:6px;padding:3px 10px;font-weight:700}
+table.pl .tec{width:14px;height:14px;border-radius:50%;border:2px solid #b9bdb9;display:inline-block}table.pl tr.on .tec{border-color:var(--gold);background:var(--gold)}table.pl tr.sum td{font-weight:700;border-bottom:0}
+.dv{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center;align-items:center}.dv .vv{font-family:Montserrat,sans-serif;font-size:34px;font-weight:700;color:var(--g)}.dv .vy{background:#f6e7b8;border-radius:10px;padding:12px;font-family:Montserrat,sans-serif;font-size:26px;font-weight:800;color:var(--g)}.dv small{display:block;color:var(--ink2);font-size:13px;margin-bottom:6px}
+.ipo{display:flex;justify-content:space-between;position:relative;margin:18px 0 4px}.ipo:before{content:"";position:absolute;left:8%;right:8%;top:13px;height:2px;background:#d8d5cc}
+.ipo .m{flex:1;text-align:center;position:relative;font-size:13.5px;color:var(--ink2)}.ipo .m .t{width:28px;height:28px;border-radius:50%;border:2px solid #b9bdb9;background:#fff;margin:0 auto 8px;display:grid;place-items:center}
+.ipo .m.h .t{background:var(--g);border-color:var(--g);color:#fff}.ipo .m.a .t{border-color:var(--gold)}.ipo .m b{display:block;font-family:Montserrat,sans-serif;font-size:17px;color:var(--ink)}
+.hodn{font-family:Montserrat,sans-serif;font-size:38px;font-weight:700;color:var(--g)}.hodn+.zm{display:inline-block;background:#e3f2ea;color:#1a7f4b;border-radius:10px;padding:4px 12px;font-weight:700;margin-left:10px;vertical-align:middle;font-size:15px}
+.stat{display:grid;grid-template-columns:repeat(5,1fr);background:linear-gradient(90deg,var(--g3),var(--g));border-radius:14px;padding:18px 10px;color:#fff}
+.stat>div{display:flex;align-items:center;gap:12px;padding:0 16px;border-left:1px solid rgba(180,154,80,.5)}.stat>div:first-child{border-left:0}.stat .ic{width:40px;height:40px;color:var(--gold2);stroke-width:1.4}.stat b{display:block;font-family:Montserrat,sans-serif;font-size:22px}.stat span{font-size:13.5px;color:rgba(250,246,237,.8)}
+@media(max-width:1300px){.inv3{grid-template-columns:1fr 1fr}.inv3>.box:last-child{grid-column:1/-1}.stat{grid-template-columns:repeat(3,1fr);row-gap:16px}.stat>div:nth-child(4){border-left:0}}
+@media(max-width:900px){.inv-hero{grid-template-columns:1fr;margin:-18px -14px 18px}.inv-hero .tx{padding:26px 20px 6px}.proj{margin:10px 14px 20px}.proj .in{grid-template-columns:110px 1fr}
+ .divize,.inv3,.inv2{grid-template-columns:1fr}.par{grid-template-columns:1fr 1fr;row-gap:10px}.par>div:nth-child(3){border-left:0;padding-left:0}.stat{grid-template-columns:1fr 1fr}.stat>div{border-left:0;padding:6px 8px}.ipo .m{font-size:11.5px}.ipo .m b{font-size:14px}.hodn{font-size:30px}}
 @media(max-width:1300px){.karty{grid-template-columns:repeat(2,1fr)}.mriz{grid-template-columns:1fr 1fr}.mriz .vyvoj{grid-column:1/-1}}
 @media(max-width:900px){.app{grid-template-columns:1fr}.side{position:fixed;left:-290px;width:280px;z-index:50;transition:left .2s}.side.open{left:0;box-shadow:0 0 40px rgba(0,0,0,.35)}
  .burger{display:flex}.top{padding:12px 16px}.top .t2{display:none}.usr b,.usr small{display:none}.usr summary{padding-left:12px}
@@ -148,7 +187,7 @@ table.t .r{text-align:right}table.t tr.sum td{background:#fbf6e7;color:#8a6d22;f
 @media(max-width:420px){.karty{grid-template-columns:1fr}}
 `;
 
-const MENU = [['', 'home', 'Přehled'], ['akcie', 'akcie', 'Moje akcie'], ['dividendy', 'div', 'Dividendy'], ['emise', 'emise', 'Emise akcií'], ['valne-hromady', 'vh', 'Valné hromady'], ['dokumenty', 'dok', 'Dokumenty']];
+const MENU = [['', 'home', 'Přehled'], ['investice', 'trend', 'Investiční příležitost'], ['akcie', 'akcie', 'Moje akcie'], ['dividendy', 'div', 'Dividendy'], ['emise', 'emise', 'Emise akcií'], ['valne-hromady', 'vh', 'Valné hromady'], ['dokumenty', 'dok', 'Dokumenty']];
 const MENU2 = [['profil', 'prof', 'Můj profil'], ['bezpecnost', 'bezp', 'Bezpečnost']];
 
 function layout(d, sekce, titulek, telo) {
@@ -289,5 +328,58 @@ function bezpecnost(d) {
   return layout(d, 'bezpecnost', 'Bezpečnost', telo);
 }
 
-const SEKCE = { '': prehled, akcie, dividendy, emise, 'valne-hromady': valneHromady, dokumenty, oznameni, profil, bezpecnost };
+function donut(pct) {
+  const r = 58, c = 2 * Math.PI * r, p = Math.max(0, Math.min(100, pct));
+  return `<svg viewBox="0 0 150 150" width="150" height="150" aria-label="${Math.round(p)} % získáno"><circle cx="75" cy="75" r="${r}" fill="none" stroke="#e9c766" stroke-width="16"/>
+<circle cx="75" cy="75" r="${r}" fill="none" stroke="#003D29" stroke-width="16" stroke-dasharray="${(c * p / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 75 75)" stroke-linecap="butt"/>
+<text x="75" y="86" text-anchor="middle" font-family="Montserrat,sans-serif" font-weight="800" font-size="32" fill="#10241c">${Math.round(p)}&nbsp;%</text></svg>`;
+}
+function sparkline(body) {
+  if (body.length < 2) return '';
+  const W = 420, H = 80, v = body.map((x) => x.cena_b), v0 = Math.min(...v), v1 = Math.max(...v) || 1;
+  const pts = v.map((val, i) => [i / (v.length - 1) * W, H - 6 - ((val - v0) / ((v1 - v0) || 1)) * (H - 14)]);
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:80px;display:block;margin-top:10px"><defs><linearGradient id="sp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fae6b" stop-opacity=".35"/><stop offset="1" stop-color="#2fae6b" stop-opacity="0"/></linearGradient></defs>
+<path d="${line} L${W} ${H} L0 ${H} Z" fill="url(#sp)"/><path d="${line}" fill="none" stroke="#2fae6b" stroke-width="2.5"/></svg>`;
+}
+const IKONY_STAT = ['pracka', 'globus', 'div', 'trend', 'akcie'];
+const IKONY_DIV = ['stanek', 'pracka', 'pin'];
+
+function investice(d) {
+  const iv = d.investice || {}, pr = iv.projekt || {}, ak = d.akcie || {}, pod = d.podpora || {};
+  const em = (d.emise || []), akt = em.find((x) => x.stav === 'probiha') || em.find((x) => x.stav === 'pripravovana') || em[0];
+  const objem = (x) => (+x.pocet || 0) * (+x.cena || 0);
+  const pctPr = pr.cil ? pr.ziskano / pr.cil * 100 : 0;
+  const pctEm = akt && objem(akt) ? Math.min(100, (+akt.upsano || 0) / objem(akt) * 100) : 0;
+  const prvni = em.find((x) => +x.cena > 0), cena = +ak.cena_b || 0;
+  const zmena = prvni && cena ? (cena - prvni.cena) / prvni.cena * 100 : null;
+  const mil = (n) => (n >= 1e6 ? (n / 1e6).toLocaleString('cs-CZ', { maximumFractionDigits: 1 }) + '\u00a0mil.\u00a0Kč' : kc(n));
+  const zajem = pod.email ? `mailto:${esc(pod.email)}?subject=${encodeURIComponent('Zájem o úpis akcií' + (akt ? ' – ' + akt.nazev : ''))}` : '/akcionar/profil';
+  const ipoAkt = (iv.ipo || []).findIndex((x) => !x.hotovo);
+  const telo = `<section class="inv-hero"><div class="tx"><h1>${esc(iv.nadpis)}</h1><div class="cara"></div><ul>${(iv.body || []).map((b) => `<li>${ic('check')}${esc(b)}</li>`).join('')}</ul></div>
+${pr.nazev ? `<div class="proj"><h2>${esc(pr.nazev)}</h2>${pr.misto ? `<div class="mist">${ic('mapa')}${esc(pr.misto)}</div>` : ''}<div class="in">${donut(pctPr)}<div>
+<div class="rr"><span>Cílová částka</span><b>${kc(pr.cil)}</b></div><div class="rr"><span>Získáno</span><b>${kc(pr.ziskano)}</b></div><div class="rr zb"><span>Zbývá vybrat</span><b>${kc(Math.max(0, pr.cil - pr.ziskano))}</b></div></div></div>
+${pr.otevreni ? `<div class="ot">${ic('kal')}Plánované otevření: <b>${datum(pr.otevreni)}</b></div>` : ''}</div>` : ''}</section>
+${(iv.divize || []).length ? `<div class="divize">${iv.divize.map((x, i) => `<a class="div" ${x.odkaz ? `href="${esc(x.odkaz)}" target="_blank" rel="noopener"` : ''}>${ic(IKONY_DIV[i % 3])}<div><b>${esc(x.nazev)}</b><span>${esc(x.popis)}</span></div>${x.odkaz ? `<span class="sip">${ic('sipka')}</span>` : ''}</a>`).join('')}</div>` : ''}
+<div class="inv3">
+<div class="box"><div class="h"><h2>Emise akcií</h2>${akt ? `<span class="stit z" style="margin-left:auto">${esc(akt.nazev)} – ${stavEm[akt.stav][0].toLowerCase()}</span>` : ''}</div>
+${akt ? `<div class="l2" style="color:var(--ink2)">Aktuální emise${akt.stav === 'probiha' ? ' – možnost úpisu' : ''}</div><div class="pruh"><i style="width:${pctEm.toFixed(1)}%">${Math.round(pctEm)}&nbsp;%</i></div>
+<div class="par"><div>Cílový objem<b>${kc(objem(akt))}</b></div><div>Cena akcie<b>${kc(akt.cena)}</b></div><div>Počet akcií<b>${ks(akt.pocet)}</b></div><div>Zbývá<b>${kc(Math.max(0, objem(akt) - (+akt.upsano || 0)))}</b></div></div>
+<div class="tl2">${akt.stav === 'probiha' ? `<a class="btn zl" href="${zajem}">Mám zájem o úpis ${ic('sipka')}</a>` : ''}<a class="btn" href="/akcionar/emise">Detail emise</a></div>` : '<p class="prazdne">Zatím není vyhlášená žádná emise.</p>'}</div>
+<div class="box"><div class="h"><h2>Plán emisí</h2></div>${em.length ? `<table class="pl">${em.map((x) => `<tr class="${x === akt && x.stav === 'probiha' ? 'on' : ''}"><td><span class="tec"></span></td><td><span class="em">${esc(x.nazev)}</span></td><td>${(+x.pocet || 0).toLocaleString('cs-CZ')}&nbsp;ks × ${kc(x.cena)}</td><td class="r"><b>${mil(objem(x))}</b></td><td>${x.stav === 'probiha' ? '<span class="stit z">Probíhá</span>' : x.stav === 'ukoncena' ? '<span class="stit s">Ukončena</span>' : ''}</td></tr>`).join('')}
+<tr class="sum"><td></td><td>Celkem</td><td>${em.reduce((s2, x) => s2 + (+x.pocet || 0), 0).toLocaleString('cs-CZ')}&nbsp;ks</td><td class="r">${mil(em.reduce((s2, x) => s2 + objem(x), 0))}</td><td></td></tr></table>` : '<p class="prazdne">Plán emisí zatím není zveřejněný.</p>'}</div>
+<div class="box"><div class="h">${ic('div')}<h2>Dividenda</h2></div><div class="dv"><div><small>Cílová výplatní politika</small><div class="vv">${esc(iv.vyplatni_politika)}</div><div>${esc(iv.vyplatni_popis)}</div></div>
+${iv.vynos ? `<div><small>${esc(iv.vynos_popis)}</small><div class="vy">${esc(iv.vynos)}</div></div>` : ''}</div><p class="pozn" style="margin-top:12px">Výplata dividendy závisí na hospodářském výsledku a rozhodnutí valné hromady. Orientační výnos není zaručený.</p></div>
+</div>
+<div class="inv2">
+<div class="box"><div class="h">${ic('banka')}<h2>Cesta na burzu (IPO)</h2></div><div class="ipo">${(iv.ipo || []).map((x, i) => `<div class="m ${x.hotovo ? 'h' : i === ipoAkt ? 'a' : ''}"><div class="t">${x.hotovo ? '✓' : ''}</div><b>${esc(x.rok)}</b>${esc(x.nazev)}</div>`).join('')}</div></div>
+<div class="box"><div class="h">${ic('trend')}<h2>Aktuální hodnota <span style="font-weight:400;color:var(--ink2)">(indikativní)</span></h2></div>
+<div><span class="hodn">${kc(cena)}</span>${zmena != null && zmena !== 0 ? `<span class="zm">${zmena > 0 ? '+' : ''}${proc(zmena, 1)}<br><small style="font-weight:400">od zahájení emise</small></span>` : ''}</div>${sparkline(d.vyvoj_ceny || [])}</div>
+</div>
+${(iv.statistiky || []).length ? `<div class="stat">${iv.statistiky.map((x, i) => `<div>${ic(IKONY_STAT[i % 5])}<div><b>${esc(x.hodnota)}</b><span>${esc(x.popis)}</span></div></div>`).join('')}</div>` : ''}
+<p class="pozn">Informace na této stránce jsou určeny akcionářům společnosti a nejsou veřejnou nabídkou cenných papírů. Investice do akcií je spojena s rizikem, hodnota investice může klesat i stoupat a minulé ani plánované výsledky nezaručují výnos v budoucnu. Úpis akcií probíhá výhradně na základě dokumentace k příslušné emisi.</p>`;
+  return layout(d, 'investice', 'Investiční příležitost', telo);
+}
+
+const SEKCE = { '': prehled, investice, akcie, dividendy, emise, 'valne-hromady': valneHromady, dokumenty, oznameni, profil, bezpecnost };
 module.exports = { SEKCE, spocti };

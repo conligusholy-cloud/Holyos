@@ -43,8 +43,37 @@ const VYCHOZI = {
   vyvoj_ceny: [],
   dividendy: [],
   valne_hromady: [],
-  emise: [],
+  emise: [
+    { id: 'em1', nazev: '1. emise', od: '', do: '', cena: 10000, pocet: 1000, upsano: 6800000, stav: 'probiha', popis: '' },
+    { id: 'em2', nazev: '2. emise', od: '', do: '', cena: 11000, pocet: 2000, upsano: 0, stav: 'pripravovana', popis: '' },
+    { id: 'em3', nazev: '3. emise', od: '', do: '', cena: 12000, pocet: 2000, upsano: 0, stav: 'pripravovana', popis: '' },
+    { id: 'em4', nazev: '4. emise', od: '', do: '', cena: 13000, pocet: 2500, upsano: 0, stav: 'pripravovana', popis: '' },
+    { id: 'em5', nazev: '5. emise', od: '', do: '', cena: 14000, pocet: 2250, upsano: 0, stav: 'pripravovana', popis: '' },
+  ],
   podpora: { email: 'info@elvios-corp.com', telefon: '' },
+  // Stránka „Investiční příležitost" v účtu akcionáře (vidí jen přihlášení akcionáři)
+  investice: {
+    nadpis: 'Investujte do moderní sítě samoobslužných prádelen v Evropě',
+    body: ['Stabilní provoz a opakované tržby', 'Růstová expanze v Evropě', 'Atraktivní dividendová politika'],
+    projekt: { nazev: 'Financování 1. prádelny', misto: 'Rychnov nad Kněžnou', cil: 1450000, ziskano: 1044000, otevreni: '2027-01-31' },
+    divize: [
+      { nazev: 'ELVIOS OUTDOOR', popis: 'Venkovní prádelny', odkaz: '' },
+      { nazev: 'ELVIOS INDOOR', popis: 'Vnitřní prádelny', odkaz: '' },
+      { nazev: 'ELVIOS RETAIL', popis: 'Lokality a pozemky', odkaz: '' },
+    ],
+    vyplatni_politika: '70 %', vyplatni_popis: 'ročního zisku', vynos: '8–12 % p.a.', vynos_popis: 'Orientační dividendový výnos',
+    ipo: [
+      { rok: '2026', nazev: 'Budování sítě a růst tržeb', hotovo: true },
+      { rok: '2027', nazev: 'Rozšíření do zahraničí', hotovo: true },
+      { rok: '2028', nazev: 'Příprava na IPO', hotovo: false },
+      { rok: '2029', nazev: 'Schválení prospektu', hotovo: false },
+      { rok: '2030', nazev: 'Vstup na burzu (IPO)', hotovo: false },
+    ],
+    statistiky: [
+      { hodnota: '70', popis: 'prádelen v ČR' }, { hodnota: '10+', popis: 'zemí Evropy' }, { hodnota: '> 5 mld. Kč', popis: 'cílová hodnota sítě' },
+      { hodnota: '500+', popis: 'prádelen do roku 2030' }, { hodnota: 'Cíl na burze', popis: '(IPO) v roce 2030' },
+    ],
+  },
 };
 
 function ocisti(v) {
@@ -70,9 +99,19 @@ function ocisti(v) {
       stav: x.stav === 'planovano' ? 'planovano' : 'vyplaceno', popis: s(x.popis, 500) })).filter((x) => x.datum || x.obdobi),
     valne_hromady: pole(b.valne_hromady).slice(0, 200).map((x) => ({ id: s(x.id, 40) || nid('v'), datum: datumOk(x.datum), nazev: s(x.nazev, 200), misto: s(x.misto, 200),
       stav: ['pripravovana', 'svolana', 'probehla'].includes(x.stav) ? x.stav : 'pripravovana', popis: s(x.popis, 5000) })).filter((x) => x.nazev),
-    emise: pole(b.emise).slice(0, 100).map((x) => ({ id: s(x.id, 40) || nid('e'), nazev: s(x.nazev, 200), od: datumOk(x.od), do: datumOk(x.do), cena: des(x.cena),
-      pocet: cislo(x.pocet), stav: ['pripravovana', 'probiha', 'ukoncena'].includes(x.stav) ? x.stav : 'pripravovana', popis: s(x.popis, 5000) })).filter((x) => x.nazev),
+    emise: pole('emise' in b ? b.emise : VYCHOZI.emise).slice(0, 100).map((x) => ({ id: s(x.id, 40) || nid('e'), nazev: s(x.nazev, 200), od: datumOk(x.od), do: datumOk(x.do), cena: des(x.cena),
+      pocet: cislo(x.pocet), upsano: des(x.upsano), stav: ['pripravovana', 'probiha', 'ukoncena'].includes(x.stav) ? x.stav : 'pripravovana', popis: s(x.popis, 5000) })).filter((x) => x.nazev),
     podpora: { email: s(b.podpora && b.podpora.email, 160) || VYCHOZI.podpora.email, telefon: s(b.podpora && b.podpora.telefon, 60) },
+    investice: (() => {
+      const i = b.investice && typeof b.investice === 'object' ? b.investice : VYCHOZI.investice, V = VYCHOZI.investice, pr = i.projekt || {};
+      return { nadpis: s(i.nadpis, 200), body: pole(i.body).slice(0, 6).map((x) => s(x, 160)).filter(Boolean),
+        projekt: { nazev: s(pr.nazev, 120), misto: s(pr.misto, 120), cil: des(pr.cil), ziskano: des(pr.ziskano), otevreni: datumOk(pr.otevreni) },
+        divize: pole(i.divize).slice(0, 6).map((x) => ({ nazev: s(x.nazev, 80), popis: s(x.popis, 160), odkaz: /^https?:\/\//.test(s(x.odkaz, 300)) ? s(x.odkaz, 300) : '' })).filter((x) => x.nazev),
+        vyplatni_politika: s('vyplatni_politika' in i ? i.vyplatni_politika : V.vyplatni_politika, 40), vyplatni_popis: s(i.vyplatni_popis, 80),
+        vynos: s(i.vynos, 40), vynos_popis: s(i.vynos_popis, 80),
+        ipo: pole(i.ipo).slice(0, 10).map((x) => ({ rok: s(x.rok, 12), nazev: s(x.nazev, 80), hotovo: x.hotovo === true || x.hotovo === 'true' })).filter((x) => x.rok || x.nazev),
+        statistiky: pole(i.statistiky).slice(0, 8).map((x) => ({ hodnota: s(x.hodnota, 30), popis: s(x.popis, 80) })).filter((x) => x.hodnota) };
+    })(),
   };
 }
 function ocistiAkc(v) {
@@ -232,7 +271,7 @@ serviceRouter.get('/akcionar/:sid', async (req, res, next) => {
     res.json({ akcionar: { jmeno: a.jmeno, email: a.email, telefon: a.telefon, akcie_a: a.akcie_a, akcie_b: a.akcie_b,
         vstup_datum: a.vstup_datum, vstup_hodnota: a.vstup_hodnota, posledni_prihlaseni: a.posledni_prihlaseni },
       oznameni: o.oznameni, dokumenty: o.dokumenty, spolecnost: o.spolecnost, akcie: o.akcie, vyvoj_ceny: o.vyvoj_ceny,
-      dividendy: o.dividendy, valne_hromady: o.valne_hromady, emise: o.emise, podpora: o.podpora });
+      dividendy: o.dividendy, valne_hromady: o.valne_hromady, emise: o.emise, podpora: o.podpora, investice: o.investice });
   } catch (e) { next(e); }
 });
 // Soubor dokumentu: veřejný komukoli, „pro akcionáře" jen s platným sid

@@ -122,6 +122,28 @@
       <div class="karta"><h3>Dividendy</h3><div class="bar"><button class="g" type="button" data-pridat="dividendy">+ Přidat dividendu</button><span class="muted">Částka na 1 akcii B; akcionáři se dopočítá podle počtu jeho akcií.</span></div><div id="l-dividendy"></div></div>
       <div class="karta"><h3>Valné hromady</h3><div class="bar"><button class="g" type="button" data-pridat="valne_hromady">+ Přidat valnou hromadu</button></div><div id="l-valne_hromady"></div></div>
       <div class="karta"><h3>Emise akcií</h3><div class="bar"><button class="g" type="button" data-pridat="emise">+ Přidat emisi</button></div><div id="l-emise"></div></div>
+      <div class="karta"><h3>Stránka „Investiční příležitost" (vidí jen přihlášení akcionáři)</h3>
+        <div class="mrizka">
+          <div><span class="k">Hlavní nadpis</span><input data-c="investice.nadpis"></div>
+        </div>
+        <div class="mrizka" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:10px">
+          <div><span class="k">Projekt – název</span><input data-c="investice.projekt.nazev" placeholder="Financování 1. prádelny"></div>
+          <div><span class="k">Projekt – místo</span><input data-c="investice.projekt.misto"></div>
+          <div><span class="k">Cílová částka (Kč)</span><input data-c="investice.projekt.cil" type="number" min="0"></div>
+          <div><span class="k">Získáno (Kč)</span><input data-c="investice.projekt.ziskano" type="number" min="0"></div>
+          <div><span class="k">Plánované otevření</span><input data-c="investice.projekt.otevreni" type="date"></div>
+        </div>
+        <div class="mrizka" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:10px">
+          <div><span class="k">Výplatní politika</span><input data-c="investice.vyplatni_politika" placeholder="70 %"></div>
+          <div><span class="k">Popis politiky</span><input data-c="investice.vyplatni_popis" placeholder="ročního zisku"></div>
+          <div><span class="k">Orientační výnos</span><input data-c="investice.vynos" placeholder="8–12 % p.a. (prázdné = nezobrazovat)"></div>
+          <div><span class="k">Popis výnosu</span><input data-c="investice.vynos_popis"></div>
+        </div>
+        <h3 style="margin-top:16px">Výhody (odrážky v úvodu)</h3><div class="bar"><button class="g" type="button" data-pridat="investice.body">+ Přidat</button></div><div id="l-investice.body"></div>
+        <h3 style="margin-top:16px">Divize</h3><div class="bar"><button class="g" type="button" data-pridat="investice.divize">+ Přidat</button></div><div id="l-investice.divize"></div>
+        <h3 style="margin-top:16px">Cesta na burzu – milníky</h3><div class="bar"><button class="g" type="button" data-pridat="investice.ipo">+ Přidat</button></div><div id="l-investice.ipo"></div>
+        <h3 style="margin-top:16px">Statistiky (zelený pruh dole)</h3><div class="bar"><button class="g" type="button" data-pridat="investice.statistiky">+ Přidat</button></div><div id="l-investice.statistiky"></div>
+      </div>
       <div class="karta"><h3>Podpora pro akcionáře</h3><div class="mrizka m2"><div><span class="k">E-mail</span><input data-c="podpora.email"></div><div><span class="k">Telefon</span><input data-c="podpora.telefon"></div></div></div>
     </div>
 
@@ -172,13 +194,19 @@
       vyvoj_ceny: { nove: function () { return { datum: new Date().toISOString().slice(0, 10), cena_b: '', cena_a: '' }; }, pole: [['datum', 'Datum ocenění', 'date'], ['cena_b', 'Cena akcie B (Kč)', 'number'], ['cena_a', 'Cena akcie A (Kč, volitelně)', 'number']] },
       dividendy: { nove: function () { return { obdobi: '', datum: '', na_akcii: '', stav: 'vyplaceno', popis: '' }; }, pole: [['obdobi', 'Období (např. 2026 nebo IV/2027)', 'text'], ['datum', 'Datum výplaty', 'date'], ['na_akcii', 'Na 1 akcii B (Kč)', 'number'], ['stav', 'Stav', [['vyplaceno', 'Vyplaceno'], ['planovano', 'Předpoklad']]], ['popis', 'Poznámka', 'text']] },
       valne_hromady: { nove: function () { return { nazev: 'Řádná valná hromada', datum: '', misto: '', stav: 'pripravovana', popis: '' }; }, pole: [['nazev', 'Název', 'text'], ['datum', 'Datum', 'date'], ['misto', 'Místo / forma', 'text'], ['stav', 'Stav', [['pripravovana', 'Připravována'], ['svolana', 'Svolána'], ['probehla', 'Proběhla']]], ['popis', 'Program / informace', 'area']] },
-      emise: { nove: function () { return { nazev: '', od: '', do: '', cena: '', pocet: '', stav: 'pripravovana', popis: '' }; }, pole: [['nazev', 'Název emise', 'text'], ['od', 'Od', 'date'], ['do', 'Do', 'date'], ['cena', 'Emisní kurz (Kč/akcie)', 'number'], ['pocet', 'Počet akcií', 'number'], ['stav', 'Stav', [['pripravovana', 'Připravována'], ['probiha', 'Probíhá'], ['ukoncena', 'Ukončena']]], ['popis', 'Popis', 'area']] },
+      emise: { nove: function () { return { nazev: '', od: '', do: '', cena: '', pocet: '', stav: 'pripravovana', popis: '' }; }, pole: [['nazev', 'Název emise', 'text'], ['od', 'Od', 'date'], ['do', 'Do', 'date'], ['cena', 'Emisní kurz (Kč/akcie)', 'number'], ['pocet', 'Počet akcií', 'number'], ['upsano', 'Upsáno (Kč)', 'number'], ['stav', 'Stav', [['pripravovana', 'Připravována'], ['probiha', 'Probíhá'], ['ukoncena', 'Ukončena']]], ['popis', 'Popis', 'area']] },
+      'investice.body': { prosty: true, nove: function () { return ''; }, pole: [['_', 'Text', 'text']] },
+      'investice.divize': { nove: function () { return { nazev: '', popis: '', odkaz: '' }; }, pole: [['nazev', 'Název', 'text'], ['popis', 'Popis', 'text'], ['odkaz', 'Odkaz (https://…, volitelně)', 'text']] },
+      'investice.ipo': { nove: function () { return { rok: '', nazev: '', hotovo: 'false' }; }, pole: [['rok', 'Rok', 'text'], ['nazev', 'Milník', 'text'], ['hotovo', 'Splněno', [['false', 'Ne'], ['true', 'Ano']]]] },
+      'investice.statistiky': { nove: function () { return { hodnota: '', popis: '' }; }, pole: [['hodnota', 'Hodnota', 'text'], ['popis', 'Popis', 'text']] },
     };
+    function seznam(k) { var l = get(O, k); if (!Array.isArray(l)) { l = []; set(O, k, l); } return l; }
     function kresliSez(k) {
-      var d = SEZ[k], l = O[k] = O[k] || [];
-      $('l-' + k).innerHTML = l.map(function (x, i) {
+      var d = SEZ[k], l = seznam(k);
+      if (d.prosty) l = l.map(function (t) { return { _: t }; });
+      document.getElementById('l-' + k).innerHTML = l.map(function (x, i) {
         return '<div class="radek" data-s="' + k + '" data-i="' + i + '"><div class="mrizka" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">' + d.pole.map(function (p) {
-          var v = x[p[0]] == null ? '' : x[p[0]], inp;
+          var v = x[p[0]] == null ? '' : String(x[p[0]]), inp;
           if (Array.isArray(p[2])) inp = '<select data-f="' + p[0] + '">' + p[2].map(function (o) { return '<option value="' + o[0] + '"' + (v === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
           else if (p[2] === 'area') inp = '<textarea data-f="' + p[0] + '" style="min-height:60px">' + esc(v) + '</textarea>';
           else inp = '<input data-f="' + p[0] + '" type="' + p[2] + '"' + (p[2] === 'number' ? ' step="0.01" min="0"' : '') + ' value="' + esc(v) + '">';
@@ -186,10 +214,10 @@
         }).join('') + '</div><div style="margin-top:8px"><button class="smaz" type="button">Smazat</button></div></div>';
       }).join('') || '<p class="muted">Zatím nic.</p>';
     }
-    ['input', 'change'].forEach(function (ev) { $('t-ucet').addEventListener(ev, function (e) { var r = e.target.closest('[data-s]'); if (!r || !e.target.dataset.f) return; O[r.dataset.s][+r.dataset.i][e.target.dataset.f] = e.target.value; zmena(); }); });
+    ['input', 'change'].forEach(function (ev) { $('t-ucet').addEventListener(ev, function (e) { var r = e.target.closest('[data-s]'); if (!r || !e.target.dataset.f) return; var l = seznam(r.dataset.s); if (SEZ[r.dataset.s].prosty) l[+r.dataset.i] = e.target.value; else l[+r.dataset.i][e.target.dataset.f] = e.target.value; zmena(); }); });
     $('t-ucet').addEventListener('click', function (e) {
-      if (e.target.dataset.pridat) { var k = e.target.dataset.pridat; (O[k] = O[k] || []).unshift(SEZ[k].nove()); zmena(); kresliSez(k); return; }
-      if (e.target.classList.contains('smaz')) { var r = e.target.closest('[data-s]'); if (!r || !confirm('Smazat položku?')) return; O[r.dataset.s].splice(+r.dataset.i, 1); zmena(); kresliSez(r.dataset.s); }
+      if (e.target.dataset.pridat) { var k = e.target.dataset.pridat; seznam(k).push(SEZ[k].nove()); zmena(); kresliSez(k); return; }
+      if (e.target.classList.contains('smaz')) { var r = e.target.closest('[data-s]'); if (!r || !confirm('Smazat položku?')) return; seznam(r.dataset.s).splice(+r.dataset.i, 1); zmena(); kresliSez(r.dataset.s); }
     });
 
     // Oznámení
