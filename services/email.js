@@ -151,8 +151,10 @@ function renderEmailHtml({ title, body, link, linkLabel = 'Otevřít v HolyOS', 
       <tr><td class="e-w" bgcolor="#ffffff" style="background-color:#ffffff;padding:38px 40px 14px;">
         ${nadpis ? `<div class="t-g" style="font-family:${sans};font-weight:800;font-size:21px;line-height:1.3;color:${G};margin:0 0 20px;">${escapeHtml(nadpis)}</div>` : ''}
         <div class="t-ink" style="font-family:${text};font-size:16px;line-height:1.7;color:#10241c;">${bodyHtml}</div>
-        ${eLink && !noLink ? `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="margin:30px 0 8px;"><tr><td bgcolor="${AU}" class="e-au" style="${pevne(AU)}border-radius:6px;">
-          <a href="${escapeHtml(eLink)}" class="t-iv" style="display:inline-block;padding:15px 34px;font-family:${sans};font-weight:800;font-size:15px;color:#ffffff;text-decoration:none;letter-spacing:.3px;">${escapeHtml(linkLabel || 'Otevřít')}</a></td></tr></table>
+        ${eLink && !noLink ? (linkLabel === 'Přihlásit se'
+          ? `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="margin:30px 0 8px;"><tr><td><a href="${escapeHtml(eLink)}" style="text-decoration:none;"><img src="cid:img1" width="220" height="56" alt="Přihlásit se" style="display:block;width:220px;height:56px;border:0;"></a></td></tr></table>`
+          : `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="margin:30px 0 8px;"><tr><td bgcolor="${AU}" class="e-au" style="${pevne(AU)}border-radius:6px;padding:15px 34px;">
+          <a href="${escapeHtml(eLink)}" class="t-g" style="font-family:${sans};font-weight:800;font-size:15px;color:${G};text-decoration:none;">${escapeHtml(linkLabel || 'Otevřít')}</a></td></tr></table>`) + `
         <div class="t-mut" style="font-size:12px;color:#7a857f;line-height:1.5;margin-top:14px;word-break:break-all;">Pokud tlačítko nefunguje, zkopírujte do prohlížeče:<br><a href="${escapeHtml(eLink)}" class="t-g" style="color:${G};">${escapeHtml(eLink)}</a></div>` : ''}
       </td></tr>
       <tr><td class="e-w" bgcolor="#ffffff" style="background-color:#ffffff;padding:22px 40px 34px;"><div class="t-au" style="border-top:1px solid #e7e1d2;padding-top:20px;font-family:${serif};font-style:italic;font-size:15px;color:${AU};">Building the future. Creating lasting value.</div></td></tr>
@@ -491,7 +493,7 @@ async function sendMail({ to, cc, subject, body, from, fromName, link, linkLabel
       let html = renderEmailHtml({ title: subject, body, link, linkLabel, preheader, noLink, brand, trackingPixel, flyerUrl, rawHtml, buttons });
       if (unsubUrl) html = html.replace(/<\/body>/i, '<div style="text-align:center;font-size:11px;color:#6b7d99;padding:10px 0 18px"><a href="' + unsubUrl + '" style="color:#6b7d99;text-decoration:underline">' + escapeHtml(unsubLabel) + '</a></div></body>');
       const fa = parseAddrLite(sf); const fromHeader = fromName ? '"' + String(fromName).replace(/"/g, '') + '" <' + fa.address + '>' : sf;
-      const r = await M.sendEmail({ to, subject, html, from: fromHeader, replyTo, inlineImages: brand === 'elvios' ? [{ path: require('path').join(__dirname, 'email-assets', 'elvios-hlavicka.png'), filename: 'elvios-corp.png' }] : [], attachments }); await EL.logMessage(r, { to, subject, campaignId: campaignId || (brand ? 'brand:' + brand : null), leadId });
+      const r = await M.sendEmail({ to, subject, html, from: fromHeader, replyTo, inlineImages: brand === 'elvios' ? [{ path: require('path').join(__dirname, 'email-assets', 'elvios-hlavicka.png'), filename: 'elvios-corp.png' }, { path: require('path').join(__dirname, 'email-assets', 'elvios-tlacitko-prihlasit.png'), filename: 'prihlasit.png' }] : [], attachments }); await EL.logMessage(r, { to, subject, campaignId: campaignId || (brand ? 'brand:' + brand : null), leadId });
       if (r.ok) { console.log('[Email] odesláno přes Amazon SES → ' + to + (r.simulated ? ' (simulace)' : '')); return { sent: true, via: 'ses', from: fa.address, messageId: r.messageId, sesMessageId: r.sesMessageId, simulated: !!r.simulated }; }
       console.error('[Email] SES odeslání selhalo:', r.error);
       // onlySes = hromadná rozesílka: nesmí se tiše přelít do M365 ani SMTP zálohy (jiná cesta = jiný
