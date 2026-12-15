@@ -175,6 +175,14 @@ const HRAC = (zmeny) => Object.assign({
       (stranka.match(/credentials: 'same-origin'/g) || []).length >= 1);
     ok('stránka nemá žádné tlačítko, které by něco měnilo',
       stranka.indexOf("method: 'POST'") < 0 && stranka.indexOf('ostro') < 0);
+    // Adresa vepsaná do řádku prohlížeče končila u nepřihlášeného hláškou
+    // „chybí token" a vypadalo to jako chyba nástroje. Záloha proto musí jít
+    // stejnou cestou jako náhled — přes fetch s cookie.
+    ok('záloha se stahuje přes fetch, ne otevřením adresy',
+      stranka.indexOf('window.open(') < 0
+      && (stranka.match(/credentials: 'same-origin'/g) || []).length >= 2);
+    ok('a nepřihlášenému se místo JSONu poradí',
+      /401/.test(stranka) && /app\.holyos\.cz/.test(stranka));
   }
 
   // ── 9. Neexistující hráč ──────────────────────────────────────────────────

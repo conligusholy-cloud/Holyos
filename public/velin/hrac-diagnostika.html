@@ -47,20 +47,47 @@ function hrac() {
   if (!/^\d+$/.test(v)) { $('vystup').textContent = 'Zadej id hráče (číslo).'; return null; }
   return v;
 }
+// Nepřihlášený dostane ze serveru JSON s chybou. Vysypat mu ho na obrazovku
+// je k ničemu — poradíme, co s tím.
+var NEPRIHLASEN = 'Nejsi přihlášený v HolyOSu (nebo ti vypršelo sezení).\n\n'
+  + 'Otevři v téhle záložce app.holyos.cz, přihlas se a vrať se sem.';
+function zkontroluj(r) {
+  if (r.status === 401 || r.status === 403) throw new Error(NEPRIHLASEN);
+  return r;
+}
 $('b-nahled').onclick = function () {
   var h = hrac(); if (!h) return;
   $('vystup').textContent = 'Čtu…';
   fetch('/api/game-admin/stav-hrace?hrac=' + encodeURIComponent(h), { credentials: 'same-origin' })
+    .then(zkontroluj)
     .then(function (r) { return r.text(); })
     .then(function (t) { $('vystup').textContent = t; })
-    .catch(function (e) { $('vystup').textContent = 'Nepovedlo se: ' + (e && e.message); });
+    .catch(function (e) { $('vystup').textContent = (e && e.message) || 'Nepovedlo se.'; });
 };
+// Záloha se stahuje stejnou cestou jako náhled — přes fetch s cookie, ne
+// otevřením adresy. Adresa v řádku prohlížeče končila u nepřihlášeného
+// hláškou „chybí token" a vypadalo to jako chyba nástroje.
 $('b-zaloha').onclick = function () {
   var h = hrac(); if (!h) return;
-  // Stahuje se v nové záložce, aby prohlížeč nabídl uložení souboru a cookie
-  // šla s požadavkem stejně jako u náhledu.
-  window.open('/api/game-admin/stav-hrace?hrac=' + encodeURIComponent(h) + '&stahnout=1', '_blank');
-  $('vystup').textContent = 'Záloha hráče #' + h + ' se stahuje. Ulož si soubor.';
+  $('vystup').textContent = 'Připravuju zálohu…';
+  fetch('/api/game-admin/stav-hrace?hrac=' + encodeURIComponent(h) + '&stahnout=1',
+    { credentials: 'same-origin' })
+    .then(zkontroluj)
+    .then(function (r) {
+      if (!r.ok) throw new Error('Server odpověděl ' + r.status + '.');
+      return r.blob();
+    })
+    .then(function (b) {
+      var jm = 'hra-' + h + '-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.json';
+      var u = URL.createObjectURL(b);
+      var a = document.createElement('a');
+      a.href = u; a.download = jm;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+      $('vystup').textContent = 'Záloha hráče #' + h + ' stažena jako ' + jm
+        + '\n(' + Math.round(b.size / 1024) + ' kB) — ulož si ji někam, kde ti nezmizí.';
+    })
+    .catch(function (e) { $('vystup').textContent = (e && e.message) || 'Nepovedlo se.'; });
 };
 </script>
 </body>
