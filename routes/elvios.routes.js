@@ -60,6 +60,15 @@ function ocistiAkc(v) {
 }
 async function nacti() { const v = await settings.getSetting(KEY, { type: 'json', defaultValue: null }).catch(() => null); return ocisti(v || VYCHOZI); }
 const uloz = (o, userId) => settings.setSetting(KEY, ocisti(o), { type: 'json', scope: 'elvios', userId, description: 'Elvios Corp a.s. — obsah webu elvios-corp.com' });
+// Záznam žádostí o přihlášení (posledních 30) — pro kontrolu v administraci, proč e-mail nedorazil
+const KEY_LOG = 'elvios_prihlaseni_log';
+async function zapisLog(email, vysledek) {
+  try {
+    const v = await settings.getSetting(KEY_LOG, { type: 'json', defaultValue: [] }).catch(() => []);
+    const log = [{ kdy: new Date().toISOString(), email, vysledek }].concat(Array.isArray(v) ? v : []).slice(0, 30);
+    await settings.setSetting(KEY_LOG, log, { type: 'json', scope: 'elvios', description: 'Elvios Corp a.s. — poslední žádosti o přihlášení akcionáře' });
+  } catch (e) { /* jen evidence */ }
+}
 async function nactiAkc() { const v = await settings.getSetting(KEY_AKC, { type: 'json', defaultValue: [] }).catch(() => []); return ocistiAkc(v); }
 const ulozAkc = (a, userId) => settings.setSetting(KEY_AKC, ocistiAkc(a), { type: 'json', scope: 'elvios', userId, description: 'Elvios Corp a.s. — evidence akcionářů pro přihlášení na web' });
 
@@ -89,7 +98,7 @@ adminRouter.put('/obsah', async (req, res, next) => {
     res.json({ ok: true, obsah: await nacti() });
   } catch (e) { next(e); }
 });
-adminRouter.get('/akcionari', async (req, res, next) => { try { res.set('Cache-Control', 'no-store').json({ akcionari: await nactiAkc() }); } catch (e) { next(e); } });
+adminRouter.get('/akcionari', async (req, res, next) => { try { const log = await settings.getSetting(KEY_LOG, { type: 'json', defaultValue: [] }).catch(() => []); res.set('Cache-Control', 'no-store').json({ akcionari: await nactiAkc(), log: Array.isArray(log) ? log : [] }); } catch (e) { next(e); } });
 adminRouter.put('/akcionari', async (req, res, next) => {
   try {
     const a = ocistiAkc(req.body && req.body.akcionari);
@@ -149,17 +158,26 @@ serviceRouter.post('/prihlaseni', async (req, res, next) => {
   try {
     const email = s(req.body && req.body.email, 200).toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Zadejte platný e-mail.' });
-    const a = (await nactiAkc()).find((x) => x.email === email && x.aktivni);
+    const vsichni = await nactiAkc(); const a = vsichni.find((x) => x.email === email && x.aktivni);
     const now = Date.now();
-    if (a && !(posledniOdeslani.get(email) > now - 60e3)) {
+    if (!a) {
+      const neakt = vsichni.find((x) => x.email === email);
+      zapisLog(email, neakt ? 'neodesláno — akcionář je v evidenci neaktivní' : 'neodesláno — e-mail není v evidenci akcionářů');
+    } else if (posledniOdeslani.get(email) > now - 60e3) {
+      zapisLog(email, 'neodesláno — opakovaná žádost do 1 minuty');
+    } else {
       posledniOdeslani.set(email, now);
       const t = jwt.sign({ sid: a.id, typ: 'vstup' }, process.env.ELVIOS_SSO_SECRET, { expiresIn: '30m', issuer: 'holyos', audience: 'elvios-vstup' });
       const odkaz = PUBLIC_URL() + '/akcionar/vstup?t=' + encodeURIComponent(t);
+      let r;
       try {
-        await require('../services/email').sendMail({ to: email, subject: 'Přihlášení do prostředí pro akcionáře — Elvios Corp a.s.',
-          body: 'Dobrý den,\n\npro přihlášení do prostředí pro akcionáře společnosti Elvios Corp a.s. klikněte na odkaz níže. Odkaz platí 30 minut a lze ho použít jen z tohoto e-mailu.\n\nPokud jste o přihlášení nežádali, e-mail ignorujte.',
-          link: odkaz, linkLabel: 'Přihlásit se', fromName: 'Elvios Corp a.s.', noLink: false });
-      } catch (e) { console.warn('[elvios] e-mail s odkazem:', e.message); }
+        r = await require('../services/email').sendMail({ to: email, subject: 'Přihlášení do prostředí pro akcionáře — Elvios Corp a.s.',
+          body: 'Dobrý den,\n\npro přihlášení do prostředí pro akcionáře společnosti Elvios Corp a.s. klikněte na odkaz níže. Odkaz platí 30 minut.\n\nPokud jste o přihlášení nežádali, e-mail ignorujte.',
+          link: odkaz, linkLabel: 'Přihlásit se', fromName: 'Elvios Corp a.s.', noLink: false, manual: true });
+      } catch (e) { r = { sent: false, error: e.message }; }
+      const ok = r && r.sent !== false;
+      if (!ok) console.warn('[elvios] e-mail s odkazem neodeslán:', email, r && (r.error || r.skipped));
+      zapisLog(email, ok ? 'odesláno' + (r && r.via ? ' (' + r.via + ')' : '') : 'chyba odeslání — ' + ((r && (r.error || r.skipped)) || 'neznámá'));
     }
     res.json({ ok: true });
   } catch (e) { next(e); }

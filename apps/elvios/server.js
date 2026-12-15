@@ -52,7 +52,11 @@ app.get('/akcionar', w(async (req, res) => {
 app.post('/akcionar/prihlaseni', w(async (req, res) => {
   const o = await H.obsah();
   try { await H.api('POST', '/prihlaseni', { email: String(req.body.email || '') }); }
-  catch (e) { if (e.status === 400) return posli(res, S.prihlaseni(o, { ok: false, text: e.message }), true); }
+  catch (e) {
+    if (e.status === 400) return posli(res, S.prihlaseni(o, { ok: false, text: e.message }), true);
+    console.error('[elvios] přihlášení:', e.status, e.message);
+    return posli(res, S.prihlaseni(o, { ok: false, text: 'Přihlášení je teď dočasně nedostupné. Zkuste to prosím za chvíli.' }), true);
+  }
   posli(res, S.prihlaseni(o, { ok: true, text: 'Pokud je e-mail evidovaný u akcionáře, poslali jsme na něj odkaz pro přihlášení. Platí 30 minut.' }), true);
 }));
 app.get('/akcionar/vstup', w(async (req, res) => {

@@ -105,6 +105,7 @@
       <div class="bar"><button class="g" type="button" id="akc-pridat">+ Přidat akcionáře</button><button class="p" type="button" id="akc-ulozit">Uložit akcionáře</button><span class="soucet" id="akc-soucet"></span></div>
       <p class="muted" style="margin-top:-4px">Akcionář se na webu přihlásí odkazem poslaným na zde uvedený e-mail (bez hesla). Neaktivní akcionář se nepřihlásí. Evidence slouží jen pro přístup na web — oficiální seznam akcionářů vede společnost / CDCP.</p>
       <div style="overflow-x:auto"><table class="t"><thead><tr><th>Jméno / firma</th><th>E-mail pro přihlášení</th><th>Telefon</th><th>Akcie A</th><th>Akcie B</th><th>Aktivní</th><th>Poznámka</th><th>Poslední přihlášení</th><th></th></tr></thead><tbody id="akcionari"></tbody></table></div>
+      <div id="akc-log" style="margin-top:22px"></div>
     </div>
   </div>
 
@@ -178,6 +179,12 @@
       try { O = (await api('POST', '/dokumenty', null, fd)).obsah; $('dn-soubor').value = ''; $('dn-nazev').value = ''; kresliDok(); stav('Nahráno', 'ok'); } catch (err) { stav(err.message, 'err'); }
     };
 
+    function kresliLog(log) {
+      $('akc-log').innerHTML = '<h3 style="margin:0 0 8px;font-size:15px">Poslední žádosti o přihlášení na webu</h3>' + (log.length ? '<table style="width:100%;border-collapse:collapse;font-size:13.5px">' + log.slice(0, 15).map(function (x) {
+        var ok = /^odesl/.test(x.vysledek);
+        return '<tr style="border-top:1px solid #e5e7eb"><td style="padding:6px 8px;white-space:nowrap" class="muted">' + new Date(x.kdy).toLocaleString('cs-CZ') + '</td><td style="padding:6px 8px">' + esc(x.email) + '</td><td style="padding:6px 8px;color:' + (ok ? '#15803d' : '#b45309') + '">' + esc(x.vysledek) + '</td></tr>';
+      }).join('') + '</table>' : '<p class="muted" style="margin:0">Zatím žádné.</p>');
+    }
     // Akcionáři (ukládají se zvlášť)
     function kresliAkc() {
       $('akcionari').innerHTML = A.map(function (a, i) {
@@ -206,7 +213,7 @@
     }); });
     window.addEventListener('beforeunload', function (e) { if (SPINAVE) { e.preventDefault(); e.returnValue = ''; } });
     (async function () {
-      try { O = (await api('GET', '/obsah')).obsah; A = (await api('GET', '/akcionari')).akcionari; kresliVse(); kresliAkc(); stav('Načteno'); }
+      try { O = (await api('GET', '/obsah')).obsah; var ra = await api('GET', '/akcionari'); A = ra.akcionari; kresliVse(); kresliAkc(); kresliLog(ra.log || []); stav('Načteno'); }
       catch (e) { stav(e.message, 'err'); }
     })();
   })();
