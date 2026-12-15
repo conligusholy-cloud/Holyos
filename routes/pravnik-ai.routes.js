@@ -44,13 +44,32 @@ function client() {
   return new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 }
 
+// Oprava useknutého JSONu: ořízne za poslední uzavřenou položku a doplní chybějící závorky
+function opravUseknuty(t) {
+  const zas = []; let vRetezci = false, esc = false, snap = null;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (vRetezci) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') vRetezci = false; continue; }
+    if (ch === '"') vRetezci = true;
+    else if (ch === '{' || ch === '[') zas.push(ch === '{' ? '}' : ']');
+    else if (ch === '}' || ch === ']') { zas.pop(); snap = { i: i + 1, zas: zas.slice() }; }
+  }
+  if (!snap) return null;
+  return t.slice(0, snap.i).replace(/,\s*$/, '') + snap.zas.reverse().join('');
+}
 function extractJson(text) {
   const s = String(text || '');
   const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const kandidati = [fence && fence[1], s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)];
+  const zacatek = s.indexOf('{');
+  const kandidati = [fence && fence[1], s.slice(zacatek, s.lastIndexOf('}') + 1)];
   for (const k of kandidati) {
     if (!k) continue;
     try { return JSON.parse(k); } catch (e) { /* zkus další */ }
+  }
+  // useknutá odpověď (došel limit tokenů) — zachránit, co je celé
+  if (zacatek >= 0) {
+    const opr = opravUseknuty(s.slice(zacatek));
+    if (opr) { try { return JSON.parse(opr); } catch (e) { /* nic */ } }
   }
   return null;
 }
@@ -96,7 +115,7 @@ function agentVstup(c, vlakno) {
     + (plan.shrnuti ? '\n\nROZBOR HLAVNÍHO AGENTA:\n' + plan.shrnuti : '')
     + '\n\nDOSAVADNÍ PRŮBĚH (otázky expertů, odpovědi uživatele):\n' + (vlaknoText(vlakno) || '(zatím nic)');
   const instrukce = '\n\nTvůj úkol: posuď případ výhradně z pohledu své oblasti. Neopakuj, co už zaznělo, navazuj na odpovědi uživatele. '
-    + 'Ptej se jen na to, co opravdu potřebuješ (max 5 otázek, konkrétních). Rizika hodnoť nizka/stredni/vysoka. '
+    + 'Ptej se jen na to, co opravdu potřebuješ (max 5 otázek, konkrétních, každá max 2 věty). Rizika hodnoť nizka/stredni/vysoka (max 7 rizik, každé max 3 věty). Buď stručný a věcný. '
     + 'Doporučení musí být proveditelná. Pokud je něco mimo tvou oblast, jen to krátce označ v poznámce a řekni, který expert to má řešit. '
     + 'Pokud v průběhu najdeš "OTÁZKA UŽIVATELE", kterou neřešil nikdo jiný a spadá do tvé oblasti, odpověz na ni v poli odpoved_na_dotaz (jinak nech prázdný řetězec).\n'
     + 'Vrať POUZE JSON: {"otazky":["…"],"rizika":[{"text":"…","zavaznost":"nizka|stredni|vysoka"}],"doporuceni":["…"],"odpoved_na_dotaz":"odpověď na vlastní dotaz uživatele nebo prázdný řetězec","poznamka":"krátká poznámka nebo prázdný řetězec"}';
@@ -104,7 +123,7 @@ function agentVstup(c, vlakno) {
 }
 async function spustAgenta(a, vstup) {
   try {
-    const text = await zavolej(a.system_prompt + '\n\n' + UPOZORNENI, vstup, 3500);
+    const text = await zavolej(a.system_prompt + '\n\n' + UPOZORNENI, vstup, 7000);
     const d = extractJson(text);
     if (!d) return { agent: a, data: null, text: str(text, 4000) };
     return { agent: a, data: {
