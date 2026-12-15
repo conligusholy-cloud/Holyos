@@ -178,8 +178,9 @@ serviceRouter.post('/prihlaseni', async (req, res, next) => {
       let r;
       try {
         r = await require('../services/email').sendMail({ to: email, subject: 'Přihlášení do prostředí pro akcionáře — Elvios Corp a.s.',
-          body: 'Dobrý den,\n\npro přihlášení do prostředí pro akcionáře společnosti Elvios Corp a.s. klikněte na odkaz níže. Odkaz platí 30 minut.\n\nPokud jste o přihlášení nežádali, e-mail ignorujte.',
-          link: odkaz, linkLabel: 'Přihlásit se', fromName: 'Elvios Corp a.s.', noLink: false, manual: true, from: odesilatel() });
+          body: 'Dobrý den,\n\npro přihlášení do prostředí pro akcionáře společnosti Elvios Corp a.s. klikněte na tlačítko níže. Odkaz platí 30 minut.\n\nPokud jste o přihlášení nežádali, e-mail ignorujte.',
+          link: odkaz, linkLabel: 'Přihlásit se', fromName: 'Elvios Corp a.s.', noLink: false, manual: true, from: odesilatel(), brand: 'elvios', unsubscribe: false,
+          preheader: 'Odkaz pro přihlášení do prostředí pro akcionáře. Platí 30 minut.' });
       } catch (e) { r = { sent: false, error: e.message }; }
       const ok = r && r.sent !== false;
       if (!ok) console.warn('[elvios] e-mail s odkazem neodeslán:', email, r && (r.error || r.skipped));

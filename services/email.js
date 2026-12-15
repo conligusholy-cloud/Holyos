@@ -122,6 +122,41 @@ function renderEmailHtml({ title, body, link, linkLabel = 'Otevřít v HolyOS', 
     return `<div style="margin:20px 0 2px;">${inner}</div>`;
   }
 
+  // ── Elvios Corp a.s. (brand manuál: British Green #003D29, Champagne Gold #B49A50, Ivory Cream #FAF6ED) ──
+  if (brand === 'elvios') {
+    const site = process.env.ELVIOS_PUBLIC_URL || 'https://www.elvios-corp.com';
+    const eLink = link && link.startsWith('http') ? link : (link ? site + link : '');
+    const bodyHtml = rawHtml ? String(rawHtml) : (body ? escapeHtml(body).replace(/\n/g, '<br>') : '');
+    const sans = "Montserrat,'Segoe UI',Helvetica,Arial,sans-serif", text = "Lato,'Segoe UI',Helvetica,Arial,sans-serif", serif = "Merriweather,Georgia,'Times New Roman',serif";
+    return `<!DOCTYPE html>
+<html lang="cs"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Lato:wght@400;700&family=Merriweather:ital@1&display=swap" rel="stylesheet"></head>
+<body style="margin:0;padding:0;background:#FAF6ED;font-family:${text};color:#10241c;">
+  ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}${'&zwnj;&nbsp;'.repeat(70)}</div>` : ''}
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FAF6ED;padding:28px 12px;"><tr><td align="center">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#ffffff;border:1px solid #e7e1d2;">
+      <tr><td align="center" style="background:#003D29;padding:34px 24px 28px;">
+        <div style="font-family:${sans};font-weight:800;font-size:40px;line-height:1;letter-spacing:-1px;"><span style="color:#FAF6ED;">E</span><span style="display:inline-block;width:2px;height:38px;background:#B49A50;margin:0 7px;vertical-align:-5px;"></span><span style="color:#B49A50;">C</span></div>
+        <div style="font-family:${sans};font-weight:600;font-size:12px;letter-spacing:6px;color:#FAF6ED;margin-top:12px;">ELVIOS&nbsp;CORP</div>
+        <div style="width:56px;height:1px;background:#B49A50;margin:16px auto 0;font-size:0;line-height:0;">&nbsp;</div>
+      </td></tr>
+      <tr><td style="height:3px;background:#B49A50;font-size:0;line-height:0;">&nbsp;</td></tr>
+      <tr><td style="padding:38px 40px 14px;">
+        ${title ? `<div style="font-family:${sans};font-weight:800;font-size:21px;line-height:1.3;color:#003D29;margin:0 0 20px;">${escapeHtml(String(title).replace(/\s*[—–-]\s*Elvios Corp a\.s\.\s*$/, ''))}</div>` : ''}
+        <div style="font-family:${text};font-size:16px;line-height:1.7;color:#10241c;">${bodyHtml}</div>
+        ${eLink && !noLink ? `<table cellpadding="0" cellspacing="0" border="0" style="margin:30px 0 8px;"><tr><td style="background:#B49A50;border-radius:6px;">
+          <a href="${escapeHtml(eLink)}" style="display:inline-block;padding:15px 34px;font-family:${sans};font-weight:800;font-size:15px;color:#003D29;text-decoration:none;letter-spacing:.3px;">${escapeHtml(linkLabel || 'Otevřít')}</a></td></tr></table>
+        <div style="font-size:12px;color:#7a857f;line-height:1.5;margin-top:14px;word-break:break-all;">Pokud tlačítko nefunguje, zkopírujte do prohlížeče:<br><a href="${escapeHtml(eLink)}" style="color:#003D29;">${escapeHtml(eLink)}</a></div>` : ''}
+      </td></tr>
+      <tr><td style="padding:22px 40px 34px;"><div style="border-top:1px solid #e7e1d2;padding-top:20px;font-family:${serif};font-style:italic;font-size:15px;color:#B49A50;">Building the future. Creating lasting value.</div></td></tr>
+      <tr><td align="center" style="background:#002a1c;padding:22px 24px;font-family:${text};font-size:12px;line-height:1.7;color:rgba(250,246,237,.7);">
+        <b style="color:#FAF6ED;font-family:${sans};">Elvios Corp a.s.</b> · IČO 29791391<br><a href="${escapeHtml(site)}" style="color:#B49A50;text-decoration:none;">${escapeHtml(site.replace(/^https?:\/\//, ''))}</a>
+      </td></tr>
+    </table>
+  </td></tr></table>${pixelImg}
+</body></html>`;
+  }
+
   // ── Compounder brand (tmavá grafika webu, zlaté akcenty) ──────────────────
   if (brand === 'compounder') {
     const site = 'https://www.compounder.world';
