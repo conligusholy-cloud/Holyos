@@ -105,6 +105,7 @@
       var r = await fetch('/api/pravnik' + url, { method: method, credentials: 'include', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
       var j = await r.json().catch(function () { return null; });
       if (!j) throw new Error('Server nevrátil odpověď (kód ' + r.status + '). Pravděpodobně vypršel časový limit nebo se server restartuje — zkuste to za chvíli znovu.');
+      if (r.status === 401) { var e401 = new Error('Přihlášení do HolyOS vypršelo. Přihlaste se v nové záložce a pak klikněte znovu — vaše vyplněné odpovědi zůstaly zachované.'); e401.prihlasit = true; throw e401; }
       if (!r.ok || j.ok === false) throw new Error(j.error || ('Chyba ' + r.status));
       return j;
     }
@@ -143,7 +144,7 @@
       if (c.stav === 'tym' || c.stav === 'v_praci' || c.stav === 'hotovo') h += pruchodHtml(c);
       if (c.souhrn) h += souhrnHtml(c.souhrn);
       $('detail').innerHTML = h + '<div id="chyba" class="chyba"></div>';
-      zapoj();
+      zapoj(); dNacti();
     }
     function dokumentyHtml(c) {
       var d = c.dokumenty || [];
@@ -196,6 +197,24 @@
       }
       OTEV = out; return out;
     }
+    // Koncept odpovědí se průběžně ukládá v prohlížeči, ať se nic neztratí (vypršené přihlášení, obnovení stránky)
+    function dKey() { return 'pravnik_koncept_' + (CASE ? CASE.id : 0); }
+    function dUloz() {
+      try {
+        var d = { q: {}, odp: ($('odp') || {}).value || '', mq: ($('moje-q') || {}).value || '' };
+        [].forEach.call(document.querySelectorAll('[data-q]'), function (ta) { var o = OTEV[Number(ta.getAttribute('data-q'))]; if (o && ta.value) d.q[o.q] = ta.value; });
+        if (d.odp || d.mq || Object.keys(d.q).length) localStorage.setItem(dKey(), JSON.stringify(d)); else localStorage.removeItem(dKey());
+      } catch (e) { /* bez konceptu */ }
+    }
+    function dNacti() {
+      try {
+        var d = JSON.parse(localStorage.getItem(dKey()) || 'null'); if (!d) return;
+        [].forEach.call(document.querySelectorAll('[data-q]'), function (ta) { var o = OTEV[Number(ta.getAttribute('data-q'))]; if (o && d.q && d.q[o.q]) ta.value = d.q[o.q]; });
+        if ($('odp') && d.odp) $('odp').value = d.odp; if ($('moje-q') && d.mq) $('moje-q').value = d.mq;
+      } catch (e) { /* bez konceptu */ }
+      [].forEach.call(document.querySelectorAll('[data-q],#odp,#moje-q'), function (ta) { ta.oninput = dUloz; });
+    }
+    function dSmaz() { try { localStorage.removeItem(dKey()); } catch (e) { /* nic */ } }
     // Složí odpověď z okének u otázek + volného pole; prázdné otázky přeskočí
     function slozOdpoved() {
       var casti = [];
@@ -253,11 +272,12 @@
         + (s.nutny_odbornik ? '<div class="k">Kdy je nutný advokát / notář</div><p style="font-size:13px">' + esc(s.nutny_odbornik) + '</p>' : '') + '</div>';
     }
 
-    function ukazChybu(t) {
+    function ukazChybu(t, prihlasit) {
       var e = document.createElement('div'); e.className = 'prac err';
       e.innerHTML = '<div style="flex:1"><b>Nepovedlo se</b><br><small style="color:#fca5a5"></small></div><button class="g" type="button">Zavřít</button>';
       e.querySelector('small').textContent = t;
       e.querySelector('button').onclick = function () { e.remove(); };
+      if (prihlasit) { var pb = document.createElement('button'); pb.className = 'p'; pb.type = 'button'; pb.textContent = 'Přihlásit se'; pb.onclick = function () { window.open('/', '_blank'); }; e.insertBefore(pb, e.querySelector('button')); }
       document.body.appendChild(e);
     }
     async function akce(tl, popis, fn) {
@@ -269,10 +289,10 @@
       pr.querySelector('#prac-t').textContent = popis;
       document.body.appendChild(pr);
       var t0 = Date.now(), iv = setInterval(function () { var e = pr.querySelector('#prac-s'); if (e) e.textContent = Math.round((Date.now() - t0) / 1000); }, 500);
-      var chybaTxt = null;
-      try { await fn(); } catch (e) { chybaTxt = e.message || String(e); var ch = $('chyba'); if (ch) ch.textContent = chybaTxt; tl.disabled = false; tl.textContent = puv; }
+      var chybaTxt = null, prihl = false;
+      try { await fn(); } catch (e) { prihl = !!e.prihlasit; chybaTxt = e.message || String(e); var ch = $('chyba'); if (ch) ch.textContent = chybaTxt; tl.disabled = false; tl.textContent = puv; }
       clearInterval(iv); pr.remove();
-      if (chybaTxt) ukazChybu(chybaTxt);
+      if (chybaTxt) ukazChybu(chybaTxt, prihl);
       BUSY = false;
     }
     function zapoj() {
@@ -305,16 +325,16 @@
         akce(this, 'Ukládám tým…', async function () { CASE = (await api('POST', '/pripady/' + CASE.id + '/tym', { agenti: vyber })).pripad; NAVRH = []; vykresli(); seznam(); });
       };
       if ((b = $('odeslat'))) b.onclick = function () { akce(this, 'Ukládám…', async function () {
-        var t = slozOdpoved(); if (!t) throw new Error('Napište odpověď.');
-        CASE = (await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t })).pripad; vykresli(); }); };
+        var t = slozOdpoved(); if (!t) throw new Error('Všechna okénka jsou prázdná. Vyplňte odpověď aspoň u jedné otázky (u ostatních nechte prázdné, přeskočí se).');
+        CASE = (await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t })).pripad; dSmaz(); vykresli(); }); };
       if ((b = $('kolo'))) b.onclick = function () { akce(this, 'Experti pracují (až minuta)…', async function () {
         var t = slozOdpoved();
         if (t) await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t });
-        CASE = (await api('POST', '/pripady/' + CASE.id + '/kolo')).pripad; vykresli(); seznam(); }); };
+        dSmaz(); CASE = (await api('POST', '/pripady/' + CASE.id + '/kolo')).pripad; vykresli(); seznam(); }); };
       if ((b = $('souhrn'))) b.onclick = function () { akce(this, 'Hlavní agent shrnuje…', async function () {
         var t = slozOdpoved();
         if (t) await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t });
-        CASE = (await api('POST', '/pripady/' + CASE.id + '/souhrn')).pripad; vykresli(); seznam(); }); };
+        dSmaz(); CASE = (await api('POST', '/pripady/' + CASE.id + '/souhrn')).pripad; vykresli(); seznam(); }); };
     }
 
     $('novy').onclick = function () {
