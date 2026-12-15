@@ -1981,7 +1981,44 @@ function fixMetrics(sp) {
   sp.anchors = mnum(sp.anchors);
   return sp;
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* plná paměť — hra běží dál */ } }
+// Co z prádlomatu se ukládá.
+//
+// V eco je dvacet čísel. Sedm se spočítat nedá — model, podíl na zákaznících,
+// nájem a co stroj i s přípojkami stál. Zbylých třináct si refreshUnits()
+// přepočítá z ničeho každou vteřinu, takže je nemá smysl ukládat: dělala dvě
+// třetiny místa, které prádlomaty ve stavu zabíraly. Hráč Petulak s.r.o. kvůli
+// velikosti stavu osm dní neuložil hru vůbec a jeden prádlomat ho stál 474 B.
+//
+// Tři z těch třinácti se přesto ukládají dál: zisk, chod a vliv události.
+// Nečte je hra, ale SERVER — dohled a strop si podle nich ověřují, jestli to,
+// co hra tvrdí, sedí s tím, co si spočítali sami. Bez nich by porovnávali
+// svoje číslo s nulou a každý hráč by jim vyšel jako podezřelý. Ušetřit
+// dalších 37 B na stroj za cenu slepého dohledu nestojí.
+var ECO_DRZET = ['model', 'podil', 'rent', 'invest', 'machine', 'install', 'conn',
+  'profit', 'chod', 'udalost'];
+function stavKUlozeni(st) {
+  if (!st || typeof st !== 'object') return st;
+  var ven = {};
+  for (var k in st) if (Object.prototype.hasOwnProperty.call(st, k)) ven[k] = st[k];
+  if (!Array.isArray(st.units)) return ven;
+  ven.units = st.units.map(function (u) {
+    if (!u || !u.eco) return u;
+    var hubene = {};
+    for (var i = 0; i < ECO_DRZET.length; i++) {
+      var p = ECO_DRZET[i];
+      if (u.eco[p] !== undefined) hubene[p] = u.eco[p];
+    }
+    var kopie = {};
+    for (var j in u) if (Object.prototype.hasOwnProperty.call(u, j)) kopie[j] = u[j];
+    kopie.eco = hubene;
+    // Prostoj v tisícinách milisekundy nikoho nezajímá a v JSONu je to
+    // sedmnáct znaků navíc na každý stroj, který se kdy porouchal.
+    if (typeof kopie.vadyMs === 'number') kopie.vadyMs = Math.round(kopie.vadyMs);
+    return kopie;
+  });
+  return ven;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(stavKUlozeni(S))); } catch (e) { /* plná paměť — hra běží dál */ } }
 // Doplňuje, co starší uložené hře chybí. Projde tím i síť ze serveru — ta
 // mohla naposled běžet na starém klientovi a jinak by se migrace přeskočily.
 function dosypStav(o) {
@@ -2065,9 +2102,31 @@ function dosypStav(o) {
     Object.keys(o.areas || {}).forEach(function (id) {
       ((o.areas[id] || {}).spots || []).forEach(fixMetrics);
     });
+    srovnejEco(o);
     o.v = 2;
     return o;
   } catch (e) { return null; }
+}
+// Čísla, která si hra dopočítá sama. Po načtení se nulují, ať se nikde
+// nesčítá undefined; za vteřinu je refreshUnits() přepíše skutečnými.
+var ECO_DOPOCET = ['revenue', 'cost', 'profit', 'energy', 'servis', 'perday',
+  'poptavka', 'kapacita', 'ziskPlny'];
+var ECO_NASOBICE = ['chod', 'udalost', 'udalostNaklady'];
+// Uložená hra nese jen to, co se spočítat nedá. Zbytek doplní refreshUnits()
+// při prvním tiku — do té doby tu ale nesmí zet prázdno, protože hlavička
+// i panely se kreslí dřív a sčítaly by undefined.
+function srovnejEco(o) {
+  (o.units || []).forEach(function (u) {
+    if (!u) return;
+    if (!u.eco || typeof u.eco !== 'object') u.eco = {};
+    ECO_DOPOCET.forEach(function (k) { if (typeof u.eco[k] !== 'number') u.eco[k] = 0; });
+    // Násobiteli je neutrální jednička, ne nula — na vteřinu, než doběhne
+    // přepočet, by jinak celá síť vydělávala nic.
+    ECO_NASOBICE.forEach(function (k) { if (typeof u.eco[k] !== 'number') u.eco[k] = 1; });
+    if (typeof u.eco.rent !== 'number') u.eco.rent = 0;
+    if (u.eco.payback === undefined) u.eco.payback = null;
+  });
+  return o;
 }
 function load() {
   try {
@@ -18294,12 +18353,8 @@ function syncState(force) {
   // Města se posílají jen při změně. Podpis se zapíše až po úspěšném uložení,
   // takže po jakémkoli selhání jde příště zase celý stav.
   var podpis = areasPodpis();
-  var posilam = S;
-  if (podpis && podpis === AREAS_POSLANO) {
-    posilam = {};
-    for (var k in S) if (Object.prototype.hasOwnProperty.call(S, k)) posilam[k] = S[k];
-    posilam.areas = AREAS_ZNACKA;
-  }
+  var posilam = stavKUlozeni(S);
+  if (podpis && podpis === AREAS_POSLANO) posilam.areas = AREAS_ZNACKA;
   return apiJson('/account/state', { state: posilam, aktivni: !document.hidden, rev: STATE_REV,
     vyzvednuto: potvrzuju }, 'PUT', signal ? { signal: signal } : null)
     .then(function (r) {
