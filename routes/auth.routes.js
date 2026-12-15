@@ -404,6 +404,7 @@ async function externalSectionsFor(user) {
       out.push({ id: 'bsweb', name: 'Best Series - WEB', icon: '&#128229;', color: '#2f6df6', href: '/modules/bs-web-poptavky/index.html', internal: true });
       out.push({ id: 'ads', name: 'Centrum reklamy', icon: '&#128227;', color: '#f59e0b', href: '/modules/centrum-reklamy/index.html', internal: true });
       out.push({ id: 'akciovka', name: 'Akciovka', icon: '&#128200;', color: '#22c55e', href: '/modules/akciovka/index.html', internal: true }); // kalkulačka Prádlomatu, dividend a ceny akcie
+      out.push({ id: 'elvios', name: 'Elvios Corp', icon: '&#127963;&#65039;', color: '#c9a227', href: '/modules/elvios/index.html', internal: true }); // web elvios-corp.com + akcionáři
       out.push({ id: 'kdepereme', name: 'Kde pereme', icon: '&#129532;', color: '#0ea5a4', href: '/modules/kdepereme/index.html', internal: true }); // obsah webu kdepereme.cz
       out.push({ id: 'pravnik', name: 'Právník AI', icon: '&#9878;&#65039;', color: '#8b5cf6', href: '/modules/pravnik-ai/index.html', internal: true }); // hlavní právní agent + tým expertů
       out.push({ id: 'milionar', name: 'Laundromat Tycoon (hra)', icon: '&#127918;', color: '#7c5cff', href: '/modules/milionar/index.html', internal: true });
@@ -1504,7 +1505,9 @@ router.use('/lm/support', require('./lm-support.routes'));
 router.use('/lm/offers', require('./lm-offers.routes')); // nabídky korporátům (obchodní návrhy) z administrace laundromats.eu
 router.use('/lm/orlen', require('./lm-orlen.routes'));
 // Kde pereme — server webu kdepereme.cz si sem chodí pro obsah (servisní JWT KP_SSO_SECRET)
-router.use('/kp', require('./kdepereme.routes').serviceRouter);   // spolupráce Orlen — seznam partnerů, kteří by prádlomaty zainvestovali
+router.use('/kp', require('./kdepereme.routes').serviceRouter);
+// Elvios Corp a.s. — server webu elvios-corp.com (servisní JWT ELVIOS_SSO_SECRET)
+router.use('/elvios', require('./elvios.routes').serviceRouter);   // spolupráce Orlen — seznam partnerů, kteří by prádlomaty zainvestovali
 router.use('/lm/i18n', require('./lm-i18n.routes')); // automatický překlad nových textů laundromats.eu (EN/PL) // Podpora Laundromats (chat) — servisní API pro laundromats.eu
 router.get('/lm/products', async (req, res, next) => {
   try {

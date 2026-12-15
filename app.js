@@ -743,6 +743,8 @@ app.use('/api/akciovka', require('./routes/akciovka.routes')); // Akciovka — A
 app.use('/api/pravnik', require('./routes/pravnik-ai.routes')); // Právník AI — hlavní právní agent + tým expertů (Soukromé)
 // Kde pereme (kdepereme.cz) — obsah veřejného webu pro zákazníky; web si ho bere přes /api/auth/kp
 app.use('/api/kdepereme', require('./routes/kdepereme.routes').adminRouter);
+// Elvios Corp a.s. (elvios-corp.com) — obsah webu, dokumenty a evidence akcionářů; web si bere data přes /api/auth/elvios
+app.use('/api/elvios', require('./routes/elvios.routes').adminRouter);
 app.get('/poptavka/:token', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'inquiry.html'));
 });

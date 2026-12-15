@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Elvios Corp | HOLYOS</title>
+  <link rel="icon" type="image/svg+xml" href="../../logo-holyos-icon.svg">
+  <base href="../../">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <style>
+    /* HolyOS — Elvios Corp a.s.: obsah webu elvios-corp.com, dokumenty a evidence akcionářů */
+    .main-wrapper { margin-left: var(--sidebar-w); flex: 1; min-height: 100vh; display: flex; flex-direction: column; }
+    .page-header { display:flex; align-items:center; gap:12px; padding:20px 24px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+    .page-header h1 { font-size:18px; font-weight:700; margin:0; }
+    .page-header .sub { font-size:13px; color:var(--text2); flex:1 1 320px; }
+    .tabs { display:flex; gap:4px; padding:0 24px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+    .tab-btn { background:none; border:none; border-bottom:2px solid transparent; color:var(--text2); padding:10px 14px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+    .tab-btn.active { color:var(--text); border-bottom-color:#c9a227; }
+    .content { padding:16px 24px 32px; }
+    .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+    button.p, button.g { border-radius:8px; padding:8px 14px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; border:1px solid var(--border); }
+    button.p { background:#c9a227; border-color:#c9a227; color:#1a1400; } button.p:disabled { opacity:.5; cursor:default; }
+    button.g { background:var(--surface2); color:var(--text); }
+    input, textarea, select { background:var(--surface2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font:inherit; font-size:13px; width:100%; box-sizing:border-box; }
+    textarea { resize:vertical; min-height:70px; }
+    .karta { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+    .karta h3 { margin:0 0 10px; font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--text2); }
+    .mrizka { display:grid; gap:10px; } .m2 { grid-template-columns:1fr 1fr; } .m3 { grid-template-columns:2fr 2fr 1fr; }
+    .k { font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; margin-bottom:3px; display:block; }
+    .radek { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:8px; }
+    .smaz { background:none; border:1px solid rgba(239,68,68,.4); color:#ef4444; border-radius:8px; padding:5px 10px; font:inherit; font-size:12px; cursor:pointer; }
+    .muted { color:var(--text2); font-size:12px; }
+    .stav { font-size:12px; color:var(--text2); } .stav.ok { color:#22c55e; } .stav.err { color:#ef4444; }
+    table.t { width:100%; border-collapse:collapse; font-size:13px; } table.t th, table.t td { text-align:left; padding:6px 6px; border-bottom:1px solid var(--border); vertical-align:middle; }
+    table.t input { padding:5px 8px; font-size:12.5px; }
+    .soucet { font-size:13px; color:var(--text2); }
+    @media (max-width:900px) { .m2,.m3 { grid-template-columns:1fr; } .main-wrapper { margin-left:0; } }
+  </style>
+</head>
+<body>
+  <aside id="sidebar" class="sidebar"></aside>
+  <div class="main-wrapper">
+    <div class="page-header">
+      <h1>🏛️ Elvios Corp <span style="font-weight:400;color:var(--text2);font-size:14px">· web elvios-corp.com a akcionáři</span></h1>
+      <span class="sub">Obsah webu, oznámení, dokumenty a evidence akcionářů pro přihlášení do prostředí pro akcionáře. Změna se na webu projeví do minuty.</span>
+      <a href="https://www.elvios-corp.com" target="_blank" rel="noopener" class="muted" style="text-decoration:none">🌐 Otevřít web ↗</a>
+      <button class="p" id="ulozit" type="button" disabled>Uložit změny</button>
+      <span class="stav" id="stav">Načítám…</span>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-t="spol" type="button">🏛️ Společnost a texty</button>
+      <button class="tab-btn" data-t="ozn" type="button">📣 Oznámení</button>
+      <button class="tab-btn" data-t="dok" type="button">📄 Dokumenty</button>
+      <button class="tab-btn" data-t="akc" type="button">👥 Akcionáři</button>
+    </div>
+
+    <div class="content" id="t-spol">
+      <div class="karta"><h3>Údaje společnosti</h3>
+        <div class="mrizka m2">
+          <div><span class="k">Název</span><input data-c="spolecnost.nazev"></div>
+          <div><span class="k">Sídlo</span><input data-c="spolecnost.sidlo"></div>
+          <div><span class="k">IČO</span><input data-c="spolecnost.ico"></div>
+          <div><span class="k">DIČ</span><input data-c="spolecnost.dic"></div>
+          <div><span class="k">Spisová značka</span><input data-c="spolecnost.spisova_znacka" placeholder="B 0000 vedená u Krajského soudu v …"></div>
+          <div><span class="k">E-mail</span><input data-c="spolecnost.email"></div>
+          <div><span class="k">Telefon</span><input data-c="spolecnost.telefon"></div>
+        </div>
+      </div>
+      <div class="karta"><h3>Texty webu</h3>
+        <div class="mrizka">
+          <div><span class="k">Hlavní nadpis</span><input data-c="texty.hero_nadpis"></div>
+          <div><span class="k">Podnadpis</span><textarea data-c="texty.hero_podnadpis" style="min-height:50px"></textarea></div>
+          <div><span class="k">O společnosti (odstavce oddělte prázdným řádkem)</span><textarea data-c="texty.o_nas" style="min-height:140px"></textarea></div>
+          <div><span class="k">Text sekce Pro akcionáře</span><textarea data-c="texty.pro_akcionare"></textarea></div>
+        </div>
+      </div>
+      <div class="karta"><h3>Orgány společnosti</h3>
+        <div class="bar"><button class="g" type="button" id="org-pridat">+ Přidat osobu</button></div>
+        <div id="organy"></div>
+      </div>
+    </div>
+
+    <div class="content" id="t-ozn" style="display:none">
+      <div class="bar"><button class="g" type="button" id="ozn-pridat">+ Nové oznámení</button><span class="muted">Veřejná oznámení vidí každý, „pro akcionáře" jen přihlášení akcionáři.</span></div>
+      <div id="oznameni"></div>
+    </div>
+
+    <div class="content" id="t-dok" style="display:none">
+      <div class="karta"><h3>Nahrát dokument</h3>
+        <div class="mrizka m3">
+          <div><span class="k">Název</span><input id="dn-nazev" placeholder="např. Stanovy společnosti"></div>
+          <div><span class="k">Kategorie</span><input id="dn-kat" placeholder="Stanovy / Valná hromada / Výroční zpráva…"></div>
+          <div><span class="k">Datum</span><input id="dn-datum" type="date"></div>
+        </div>
+        <div class="bar" style="margin-top:10px">
+          <select id="dn-pro" style="width:auto"><option value="verejne">Veřejný</option><option value="akcionari">Jen pro akcionáře</option></select>
+          <input type="file" id="dn-soubor" style="width:auto" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg">
+          <button class="p" type="button" id="dn-nahrat">Nahrát</button><span class="muted">max. 12 MB</span>
+        </div>
+      </div>
+      <div id="dokumenty"></div>
+    </div>
+
+    <div class="content" id="t-akc" style="display:none">
+      <div class="bar"><button class="g" type="button" id="akc-pridat">+ Přidat akcionáře</button><button class="p" type="button" id="akc-ulozit">Uložit akcionáře</button><span class="soucet" id="akc-soucet"></span></div>
+      <p class="muted" style="margin-top:-4px">Akcionář se na webu přihlásí odkazem poslaným na zde uvedený e-mail (bez hesla). Neaktivní akcionář se nepřihlásí. Evidence slouží jen pro přístup na web — oficiální seznam akcionářů vede společnost / CDCP.</p>
+      <div style="overflow-x:auto"><table class="t"><thead><tr><th>Jméno / firma</th><th>E-mail pro přihlášení</th><th>Telefon</th><th>Akcie A</th><th>Akcie B</th><th>Aktivní</th><th>Poznámka</th><th>Poslední přihlášení</th><th></th></tr></thead><tbody id="akcionari"></tbody></table></div>
+    </div>
+  </div>
+
+  <script>
+    var s = document.createElement('script');
+    s.src = 'js/sidebar.js?v=' + Date.now();
+    s.onload = function () { renderSidebar('elvios'); };
+    document.head.appendChild(s);
+  </script>
+  <script>
+  (function () {
+    var O = null, A = [], SPINAVE = false;
+    var $ = function (id) { return document.getElementById(id); };
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function stav(t, cls) { $('stav').textContent = t; $('stav').className = 'stav' + (cls ? ' ' + cls : ''); }
+    function zmena() { SPINAVE = true; $('ulozit').disabled = false; stav('Neuložené změny'); }
+    async function api(method, url, body, form) {
+      var r = await fetch('/api/elvios' + url, { method: method, credentials: 'include', headers: body && !form ? { 'Content-Type': 'application/json' } : {}, body: form || (body ? JSON.stringify(body) : undefined) });
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(j.error || ('Chyba ' + r.status));
+      return j;
+    }
+    var get = function (o, p) { return p.split('.').reduce(function (a, k) { return a ? a[k] : undefined; }, o); };
+    var set = function (o, p, v) { var k = p.split('.'); var x = k.slice(0, -1).reduce(function (a, kk) { return a[kk] = a[kk] || {}; }, o); x[k[k.length - 1]] = v; };
+
+    // Společnost a texty
+    function kresliSpol() { document.querySelectorAll('[data-c]').forEach(function (el) { el.value = get(O, el.dataset.c) || ''; }); kresliOrgany(); }
+    document.querySelectorAll('[data-c]').forEach(function (el) { el.addEventListener('input', function () { set(O, el.dataset.c, el.value); zmena(); }); });
+    function kresliOrgany() {
+      $('organy').innerHTML = (O.organy || []).map(function (x, i) {
+        return '<div class="radek mrizka m3" data-i="' + i + '"><div><span class="k">Jméno</span><input data-f="jmeno" value="' + esc(x.jmeno) + '"></div><div><span class="k">Funkce</span><input data-f="funkce" value="' + esc(x.funkce) + '" placeholder="člen správní rady"></div><div><span class="k">Od</span><input data-f="od" value="' + esc(x.od) + '" placeholder="2026"></div><div><button class="smaz" type="button">Odebrat</button></div></div>';
+      }).join('') || '<p class="muted">Zatím nikdo.</p>';
+    }
+    $('organy').addEventListener('input', function (e) { var r = e.target.closest('[data-i]'); if (!r || !e.target.dataset.f) return; O.organy[+r.dataset.i][e.target.dataset.f] = e.target.value; zmena(); });
+    $('organy').addEventListener('click', function (e) { if (!e.target.classList.contains('smaz')) return; O.organy.splice(+e.target.closest('[data-i]').dataset.i, 1); zmena(); kresliOrgany(); });
+    $('org-pridat').onclick = function () { O.organy.push({ jmeno: '', funkce: '', od: '' }); zmena(); kresliOrgany(); };
+
+    // Oznámení
+    function kresliOzn() {
+      $('oznameni').innerHTML = (O.oznameni || []).map(function (x, i) {
+        return '<div class="radek" data-i="' + i + '"><div class="mrizka m3"><div><span class="k">Nadpis</span><input data-f="nadpis" value="' + esc(x.nadpis) + '"></div><div><span class="k">Komu</span><select data-f="pro"><option value="verejne"' + (x.pro !== 'akcionari' ? ' selected' : '') + '>Veřejné</option><option value="akcionari"' + (x.pro === 'akcionari' ? ' selected' : '') + '>Jen pro akcionáře</option></select></div><div><span class="k">Datum</span><input type="date" data-f="datum" value="' + esc(x.datum) + '"></div></div>'
+          + '<div style="margin-top:8px"><span class="k">Text</span><textarea data-f="text" style="min-height:90px">' + esc(x.text) + '</textarea></div><div style="margin-top:8px"><button class="smaz" type="button">Smazat</button></div></div>';
+      }).join('') || '<p class="muted">Zatím žádná oznámení.</p>';
+    }
+    $('oznameni').addEventListener('input', function (e) { var r = e.target.closest('[data-i]'); if (!r || !e.target.dataset.f) return; O.oznameni[+r.dataset.i][e.target.dataset.f] = e.target.value; zmena(); });
+    $('oznameni').addEventListener('change', function (e) { var r = e.target.closest('[data-i]'); if (!r || !e.target.dataset.f) return; O.oznameni[+r.dataset.i][e.target.dataset.f] = e.target.value; zmena(); });
+    $('oznameni').addEventListener('click', function (e) { if (!e.target.classList.contains('smaz')) return; if (!confirm('Smazat oznámení?')) return; O.oznameni.splice(+e.target.closest('[data-i]').dataset.i, 1); zmena(); kresliOzn(); });
+    $('ozn-pridat').onclick = function () { O.oznameni.unshift({ nadpis: '', text: '', pro: 'verejne', datum: new Date().toISOString().slice(0, 10) }); zmena(); kresliOzn(); };
+
+    // Dokumenty
+    function kresliDok() {
+      $('dokumenty').innerHTML = (O.dokumenty || []).map(function (d, i) {
+        return '<div class="radek" data-i="' + i + '"><div class="mrizka m3"><div><span class="k">Název</span><input data-f="nazev" value="' + esc(d.nazev) + '"></div><div><span class="k">Kategorie</span><input data-f="kategorie" value="' + esc(d.kategorie) + '"></div><div><span class="k">Datum</span><input type="date" data-f="datum" value="' + esc(d.datum) + '"></div></div>'
+          + '<div class="bar" style="margin:8px 0 0"><select data-f="pro" style="width:auto"><option value="verejne"' + (d.pro !== 'akcionari' ? ' selected' : '') + '>Veřejný</option><option value="akcionari"' + (d.pro === 'akcionari' ? ' selected' : '') + '>Jen pro akcionáře</option></select>'
+          + '<a class="muted" href="/api/elvios/dokumenty/' + encodeURIComponent(d.id) + '/soubor" target="_blank" rel="noopener">📄 ' + esc(d.soubor ? d.soubor.jmeno : 'soubor') + '</a><button class="smaz" type="button" data-id="' + esc(d.id) + '">Smazat</button></div></div>';
+      }).join('') || '<p class="muted">Zatím žádné dokumenty.</p>';
+    }
+    $('dokumenty').addEventListener('input', function (e) { var r = e.target.closest('[data-i]'); if (!r || !e.target.dataset.f) return; O.dokumenty[+r.dataset.i][e.target.dataset.f] = e.target.value; zmena(); });
+    $('dokumenty').addEventListener('change', function (e) { var r = e.target.closest('[data-i]'); if (!r || !e.target.dataset.f) return; O.dokumenty[+r.dataset.i][e.target.dataset.f] = e.target.value; zmena(); });
+    $('dokumenty').addEventListener('click', async function (e) {
+      if (!e.target.classList.contains('smaz')) return;
+      if (SPINAVE) { alert('Nejdřív uložte rozpracované změny.'); return; }
+      if (!confirm('Smazat dokument i se souborem? Z webu zmizí hned.')) return;
+      try { O = (await api('DELETE', '/dokumenty/' + encodeURIComponent(e.target.dataset.id))).obsah; kresliDok(); stav('Smazáno', 'ok'); } catch (err) { stav(err.message, 'err'); }
+    });
+    $('dn-nahrat').onclick = async function () {
+      var f = $('dn-soubor').files[0]; if (!f) { alert('Vyberte soubor.'); return; }
+      if (SPINAVE) { alert('Nejdřív uložte rozpracované změny.'); return; }
+      var fd = new FormData(); fd.append('soubor', f); fd.append('nazev', $('dn-nazev').value); fd.append('kategorie', $('dn-kat').value); fd.append('datum', $('dn-datum').value); fd.append('pro', $('dn-pro').value);
+      stav('Nahrávám…');
+      try { O = (await api('POST', '/dokumenty', null, fd)).obsah; $('dn-soubor').value = ''; $('dn-nazev').value = ''; kresliDok(); stav('Nahráno', 'ok'); } catch (err) { stav(err.message, 'err'); }
+    };
+
+    // Akcionáři (ukládají se zvlášť)
+    function kresliAkc() {
+      $('akcionari').innerHTML = A.map(function (a, i) {
+        return '<tr data-i="' + i + '"><td><input data-f="jmeno" value="' + esc(a.jmeno) + '" style="min-width:160px"></td><td><input data-f="email" type="email" value="' + esc(a.email) + '" style="min-width:180px"></td><td><input data-f="telefon" value="' + esc(a.telefon) + '" style="min-width:110px"></td>'
+          + '<td><input data-f="akcie_a" type="number" min="0" value="' + (a.akcie_a || 0) + '" style="width:80px"></td><td><input data-f="akcie_b" type="number" min="0" value="' + (a.akcie_b || 0) + '" style="width:90px"></td>'
+          + '<td style="text-align:center"><input data-f="aktivni" type="checkbox" style="width:auto"' + (a.aktivni !== false ? ' checked' : '') + '></td><td><input data-f="poznamka" value="' + esc(a.poznamka) + '" style="min-width:140px"></td>'
+          + '<td class="muted">' + (a.posledni_prihlaseni ? new Date(a.posledni_prihlaseni).toLocaleString('cs-CZ') : '—') + '</td><td><button class="smaz" type="button">🗑</button></td></tr>';
+      }).join('') || '<tr><td colspan="9" class="muted">Zatím žádní akcionáři.</td></tr>';
+      var sa = A.reduce(function (s, a) { return s + (+a.akcie_a || 0); }, 0), sb = A.reduce(function (s, a) { return s + (+a.akcie_b || 0); }, 0);
+      $('akc-soucet').textContent = A.length + ' akcionářů · akcie A ' + sa.toLocaleString('cs-CZ') + ' · akcie B ' + sb.toLocaleString('cs-CZ');
+    }
+    $('akcionari').addEventListener('input', function (e) { var r = e.target.closest('[data-i]'); if (!r || !e.target.dataset.f) return; var a = A[+r.dataset.i]; a[e.target.dataset.f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; $('akc-ulozit').textContent = 'Uložit akcionáře *'; });
+    $('akcionari').addEventListener('click', function (e) { if (!e.target.classList.contains('smaz')) return; if (!confirm('Odebrat akcionáře z evidence? (Přestane se moci přihlásit.)')) return; A.splice(+e.target.closest('[data-i]').dataset.i, 1); kresliAkc(); $('akc-ulozit').textContent = 'Uložit akcionáře *'; });
+    $('akc-pridat').onclick = function () { A.unshift({ jmeno: '', email: '', telefon: '', akcie_a: 0, akcie_b: 0, aktivni: true, poznamka: '' }); kresliAkc(); };
+    $('akc-ulozit').onclick = async function () {
+      try { A = (await api('PUT', '/akcionari', { akcionari: A })).akcionari; kresliAkc(); $('akc-ulozit').textContent = 'Uložit akcionáře'; stav('Akcionáři uloženi', 'ok'); } catch (err) { alert(err.message); }
+    };
+
+    $('ulozit').onclick = async function () {
+      try { stav('Ukládám…'); O = (await api('PUT', '/obsah', { obsah: O })).obsah; SPINAVE = false; $('ulozit').disabled = true; kresliVse(); stav('Uloženo — na webu do minuty', 'ok'); } catch (err) { stav(err.message, 'err'); }
+    };
+    function kresliVse() { kresliSpol(); kresliOzn(); kresliDok(); }
+    document.querySelectorAll('.tab-btn').forEach(function (b) { b.addEventListener('click', function () {
+      document.querySelectorAll('.tab-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+      ['spol', 'ozn', 'dok', 'akc'].forEach(function (t) { $('t-' + t).style.display = t === b.dataset.t ? '' : 'none'; });
+    }); });
+    window.addEventListener('beforeunload', function (e) { if (SPINAVE) { e.preventDefault(); e.returnValue = ''; } });
+    (async function () {
+      try { O = (await api('GET', '/obsah')).obsah; A = (await api('GET', '/akcionari')).akcionari; kresliVse(); kresliAkc(); stav('Načteno'); }
+      catch (e) { stav(e.message, 'err'); }
+    })();
+  })();
+  </script>
+</body>
+</html>
