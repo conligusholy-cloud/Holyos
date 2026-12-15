@@ -279,14 +279,14 @@ function buildTemplateData(invoice, ourCompany) {
     const enName = lang === 'en' ? (it.description_en ? String(it.description_en) : itemI18n.translateItem(shortName)) : '';
     const descMain = lang === 'en' ? enName : shortName;
     const descCs = lang === 'en' && enName && enName !== shortName ? shortName : '';
-    // Název vždy na jednom řádku: písmo se zmenšuje podle délky (dlouhé názvy se zúží, ne zalomí)
+    // Název se zalomí na víc řádků; jen u hodně dlouhých se písmo mírně zmenší (nikdy se neuřízne)
     const fitPt = (len, base, chars, min) => Math.max(min, Math.min(base, +(base * chars / Math.max(len, 1)).toFixed(2)));
     return {
       line_order: it.line_order,
       description: descMain,
       desc_cs: descCs,
-      desc_style: `font-size:${fitPt(descMain.length, 8.6, 46, 6.2)}pt`,
-      cs_style: `font-size:${fitPt(descCs.length, 6.8, 62, 5.2)}pt`,
+      desc_style: `font-size:${fitPt(descMain.length, 8.6, 110, 7.4)}pt`,
+      cs_style: `font-size:${fitPt(descCs.length, 6.8, 140, 6)}pt`,
       quantity: fmtAmountPlain(it.quantity, loc),
       unit: lang === 'en' ? itemI18n.translateUnit(it.unit) : (it.unit || 'ks'),
       unit_price: fmtAmountPlain(it.unit_price, loc),
@@ -397,7 +397,7 @@ function buildTemplateData(invoice, ourCompany) {
     qr_url: (invoice.payment_method === 'card' || invoice.payment_method === 'cash') ? '' : (buildQrLocal(spayd) || ''),
 
     // Design Best Series 2.0 (jednotný vzhled dokladů)
-    doc_css: bs2style.CSS + '\ntable.items td.d{width:100%;max-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}table.items td.d .cs{font-weight:400;font-size:6.8pt;color:#8a94a8;margin-top:2px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}table.items td.d .cs:empty{display:none}table.items td.d .sn{font-weight:400}',
+    doc_css: bs2style.CSS + '\ntable.items td.d{width:100%;min-width:42%;white-space:normal;overflow-wrap:anywhere;line-height:1.3}table.items td.r{white-space:nowrap}table.items td.d .cs{font-weight:400;font-size:6.8pt;color:#8a94a8;margin-top:2px;line-height:1.25;white-space:normal}table.items td.d .cs:empty{display:none}table.items td.d .sn{font-weight:400}',
     logo_svg: bs2style.logoSvg(54),
     footer_text: bs2style.FOOTER_TEXT,
   };
