@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hra — herní stav hráče</title>
+<style>
+  :root{--bg:#06080f;--card:#0d1220;--bd:#1e2940;--tx:#e8edf7;--tx2:#97a3bd;
+    --tx3:#6b7793;--ok:#2fe3a0;--warn:#ffc24b;--err:#ff6b6b;--vio:#7c5cff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,BlinkMacSystemFont,
+    "Segoe UI",Roboto,sans-serif;padding:16px 14px 48px;max-width:760px}
+  h1{font-size:19px;margin:0 0 2px}
+  .pod{margin:0 0 16px;font-size:12.5px;color:var(--tx3)}
+  .karta{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:13px;margin-bottom:12px}
+  label{display:block;font-size:12px;color:var(--tx2);margin:10px 0 4px}
+  input{width:100%;background:#04070f;border:1px solid #2a3550;border-radius:10px;
+    color:var(--tx);padding:10px 12px;font:inherit;font-size:16px;outline:none}
+  input:focus{border-color:var(--vio)}
+  button{width:100%;border:0;border-radius:11px;padding:12px;font:inherit;font-weight:700;
+    cursor:pointer;margin-top:12px}
+  .sec{background:#1a2338;color:var(--tx)}
+  .zal{background:var(--ok);color:#03130c}
+  pre{white-space:pre-wrap;word-break:break-word;background:#04070f;border:1px solid var(--bd);
+    border-radius:11px;padding:12px;font-size:13px;color:var(--tx);margin:12px 0 0}
+  .fine{font-size:12px;color:var(--tx3);margin:8px 0 0}
+</style>
+</head>
+<body>
+<h1>Herní stav hráče</h1>
+<p class="pod">Co o hráči a jeho uložené hře ví server. Obě tlačítka jen čtou — nic nemění.</p>
+
+<div class="karta">
+  <label for="hrac">Hráč (id)</label>
+  <input id="hrac" inputmode="numeric" placeholder="98">
+  <button class="sec" id="b-nahled">Ukázat, co je na serveru</button>
+  <button class="zal" id="b-zaloha">Stáhnout zálohu stavu (JSON)</button>
+  <p class="fine">Záloha je přesná kopie toho, co server drží — ulož ji dřív, než se cokoli opravuje.</p>
+</div>
+
+<pre id="vystup">Zadej id hráče a klikni.</pre>
+
+<script>
+var $ = function (i) { return document.getElementById(i); };
+function hrac() {
+  var v = ($('hrac').value || '').trim();
+  if (!/^\d+$/.test(v)) { $('vystup').textContent = 'Zadej id hráče (číslo).'; return null; }
+  return v;
+}
+$('b-nahled').onclick = function () {
+  var h = hrac(); if (!h) return;
+  $('vystup').textContent = 'Čtu…';
+  fetch('/api/game-admin/stav-hrace?hrac=' + encodeURIComponent(h), { credentials: 'same-origin' })
+    .then(function (r) { return r.text(); })
+    .then(function (t) { $('vystup').textContent = t; })
+    .catch(function (e) { $('vystup').textContent = 'Nepovedlo se: ' + (e && e.message); });
+};
+$('b-zaloha').onclick = function () {
+  var h = hrac(); if (!h) return;
+  // Stahuje se v nové záložce, aby prohlížeč nabídl uložení souboru a cookie
+  // šla s požadavkem stejně jako u náhledu.
+  window.open('/api/game-admin/stav-hrace?hrac=' + encodeURIComponent(h) + '&stahnout=1', '_blank');
+  $('vystup').textContent = 'Záloha hráče #' + h + ' se stahuje. Ulož si soubor.';
+};
+</script>
+</body>
+</html>

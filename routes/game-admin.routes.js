@@ -296,6 +296,35 @@ router.post('/srovnat-hrace', api(async (req, res) => {
   res.type('text/plain; charset=utf-8').send(S.tisk(v));
 }));
 
+// GET /stav-hrace → co je o hráči a jeho uložené hře na serveru. Jen čte.
+//   ?hrac=98             → čitelný přehled
+//   ?hrac=98&stahnout=1  → záloha celého stavu jako JSON
+//
+// Vzniklo z reklamace „mám na telefonu a na notebooku dvě různé hry". Na to
+// se nedá odpovědět od stolu — je potřeba vidět, co server drží, jak je to
+// staré, jestli se to vůbec ukládat dá a co hlásil hráčův prohlížeč.
+router.get('/stav-hrace', api(async (req, res) => {
+  const D = require('../services/game/diagnostika-hrace');
+  const q = Object.assign({}, req.query || {}, req.body || {});
+  if (String(q.stahnout || '') === '1') {
+    const id = parseInt(String(q.hrac || ''), 10);
+    const p = Number.isFinite(id)
+      ? await prisma.gamePlayer.findUnique({ where: { id } }) : null;
+    if (!p) return res.status(404).type('text/plain; charset=utf-8').send('Hráč neexistuje.\n');
+    const jm = 'hra-' + p.id + '-rev' + p.state_rev + '-'
+      + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.json';
+    res.setHeader('Content-Disposition', 'attachment; filename="' + jm + '"');
+    return res.type('application/json; charset=utf-8').send(JSON.stringify({
+      player_id: p.id, nick: p.nick, firma: p.company,
+      state_rev: p.state_rev, state_at: p.state_at, zaloha_z: new Date().toISOString(),
+      state: p.state || null
+    }, null, 2));
+  }
+  const v = await D.diagnostika(prisma, { hrac: q.hrac });
+  res.type('text/plain; charset=utf-8').send(
+    D.tisk(v, require('../services/game/limity').STAV_MAX));
+}));
+
 // GET /sklad-rozdily → co o skladu ví server proti tomu, co má hra.
 router.get('/sklad-rozdily', api(async (req, res) => {
   const { sklad, tiskSklad } = require('../services/game/srovnani');

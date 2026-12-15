@@ -723,7 +723,7 @@ const MESIC_MS = 43200000;        // herní měsíc = 12 skutečných hodin
 // Kam až smí vyrůst uložený stav. Musí zůstat pod limitem parseru těla
 // požadavku (4 MB o pár řádků výš), jinak by uložení spadlo dřív, než se
 // k téhle kontrole dostane, a hráč by místo srozumitelné hlášky dostal mlčení.
-const STAV_MAX = 3000000;
+const { STAV_MAX } = require('../services/game/limity');
 // Ceny strojů musí sedět s MODELS v public/compounder/game/game.js.
 const CENY_STROJU = { mini: Math.round(35000 * 24.35 * 1.25), flex: Math.round(52000 * 24.35 * 1.25),
   max: Math.round(67000 * 24.35 * 1.25) };
