@@ -723,7 +723,7 @@ const MESIC_MS = 43200000;        // herní měsíc = 12 skutečných hodin
 // Kam až smí vyrůst uložený stav. Musí zůstat pod limitem parseru těla
 // požadavku (4 MB o pár řádků výš), jinak by uložení spadlo dřív, než se
 // k téhle kontrole dostane, a hráč by místo srozumitelné hlášky dostal mlčení.
-const { STAV_MAX } = require('../services/game/limity');
+const { STAV_MAX, velikostStavu } = require('../services/game/limity');
 // Ceny strojů musí sedět s MODELS v public/compounder/game/game.js.
 const CENY_STROJU = { mini: Math.round(35000 * 24.35 * 1.25), flex: Math.round(52000 * 24.35 * 1.25),
   max: Math.round(67000 * 24.35 * 1.25) };
@@ -1658,17 +1658,6 @@ router.put('/account/state', requirePlayer, async (req, res, next) => {
       }
       st.areas = mame;
     }
-    // Strop je pojistka proti nesmyslu, ne proti velké síti. Do hlášky i do logu
-    // patří skutečná velikost — jinak hráč ani my nevíme, o kolik to přeteklo,
-    // a ukládání se zastaví potichu. Přesně to dva dny drželo žebříčky na
-    // starých číslech: stav přerostl 400 kB a každé uložení padalo na 413.
-    const velikost = JSON.stringify(st).length;
-    if (velikost > STAV_MAX) {
-      console.warn('[game] hráč #' + req.player.id + ' má stav ' + Math.round(velikost / 1024)
-        + ' kB, strop ' + Math.round(STAV_MAX / 1024) + ' kB — neuloženo');
-      return res.status(413).json({ error: stx(req)('server.stav_moc_velky_kb',
-        { p1: Math.round(velikost / 1024), p2: Math.round(STAV_MAX / 1024) }) });
-    }
     // Verze: klient posílá tu, ze které vychází. Když se mezitím uložilo odjinud
     // (druhé zařízení), uložení odmítneme a pošleme zpátky novější stav — jinak
     // by si hráč přepsal to, co před chvílí udělal jinde.
@@ -1685,6 +1674,26 @@ router.put('/account/state', requirePlayer, async (req, res, next) => {
     if (VERZE.konflikt(rev, req.player.state_rev, req.player.state)) {
       return res.status(409).json({ error: stx(req)('server.hra_se_mezitim_ulozila_z_jineho'),
         rev: akt, state: req.player.state || null });
+    }
+    // Strop je pojistka proti nesmyslu, ne proti velké síti. Do hlášky i do logu
+    // patří skutečná velikost — jinak hráč ani my nevíme, o kolik to přeteklo,
+    // a ukládání se zastaví potichu. Přesně to dva dny drželo žebříčky na
+    // starých číslech: stav přerostl 400 kB a každé uložení padalo na 413.
+    //
+    // Kontroluje se AŽ ZA shodou verzí, a to schválně. Dokud byl strop první,
+    // hra, která ho přerostla, se nikdy nedozvěděla, že jinde existuje novější
+    // stav — nedostala 409, dostala 413, novější stav nepřevzala a počítala si
+    // svoje dál. Dvě zařízení se tak rozdělila na dvě nezávislé hry, které se
+    // nemohly potkat. Takhle se hráč s přerostlým stavem aspoň srovná s tím,
+    // co je na serveru; neuloží se, ale o cizí postup nepřijde.
+    //
+    // Města se do velikosti nepočítají: nejsou to data hráče, viz limity.js.
+    const velikost = velikostStavu(st);
+    if (velikost > STAV_MAX) {
+      console.warn('[game] hráč #' + req.player.id + ' má stav ' + Math.round(velikost / 1024)
+        + ' kB bez měst, strop ' + Math.round(STAV_MAX / 1024) + ' kB — neuloženo');
+      return res.status(413).json({ error: stx(req)('server.stav_moc_velky_kb',
+        { p1: Math.round(velikost / 1024), p2: Math.round(STAV_MAX / 1024) }) });
     }
     // Zaplacený balíček nesmí zmizet: co je vyzvednuté, musí být i v zástavě.
     const podlaha = await zastavaPodlaha(req.player.id);

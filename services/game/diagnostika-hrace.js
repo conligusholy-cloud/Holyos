@@ -11,6 +11,7 @@
 // stav). Jakmile se ukládat PŘESTANE dařit, obě zařízení si dál počítají
 // svoje a nikdy se o sobě nedozvědí — a přesně tak vzniknou dvě hry.
 const CHYBY = require('./chyby');
+const LIMITY = require('./limity');
 
 function kb(x) { return Math.round(x / 1024); }
 function cas(d) {
@@ -80,7 +81,10 @@ async function diagnostika(prisma, opt, nactiChyby) {
   }
 
   const st = p.state && typeof p.state === 'object' ? p.state : null;
-  const velikost = st ? JSON.stringify(st).length : 0;
+  // Do stropu se počítá stav BEZ měst — stejně jako při ukládání. Celá
+  // velikost se ukazuje vedle, ať je vidět, kolik z toho dělají města.
+  const velikost = st ? LIMITY.velikostStavu(st) : 0;
+  const velikostCela = st ? JSON.stringify(st).length : 0;
 
   // Co o jeho síti ví server sám — nezávisle na uložené hře.
   const [zaboru, strojuVolnych, strojuPostavenych, karet] = await Promise.all([
@@ -104,7 +108,8 @@ async function diagnostika(prisma, opt, nactiChyby) {
     id: p.id, nick: p.nick, firma: p.company, email: p.email || null,
     zalozen: p.created_at, posledniPrihlaseni: p.last_login_at, jazyk: p.jazyk || 'cs',
     dvojnici,
-    stav: { je: !!st, velikost, rev: p.state_rev, ulozeno: p.state_at, shrnuti: zeStavu(st) },
+    stav: { je: !!st, velikost, velikostCela, rev: p.state_rev, ulozeno: p.state_at,
+      shrnuti: zeStavu(st) },
     server: { zaboru, strojuVolnych, strojuPostavenych, karet },
     chyby
   };
@@ -134,7 +139,10 @@ function tisk(v, strop) {
   else {
     r.push('Uloženo:      ' + cas(v.stav.ulozeno) + '   ' + pred(v.stav.ulozeno) + '\n');
     r.push('Verze:        ' + v.stav.rev + '\n');
-    r.push('Velikost:     ' + kb(v.stav.velikost) + ' kB   (strop ' + kb(strop) + ' kB)\n');
+    r.push('Velikost:     ' + kb(v.stav.velikost) + ' kB proti stropu ' + kb(strop) + ' kB'
+      + '   (celý stav ' + kb(v.stav.velikostCela) + ' kB, z toho '
+      + kb(v.stav.velikostCela - v.stav.velikost) + ' kB prozkoumaná města,\n'
+      + '              a ta se do stropu nepočítají — nejsou to data hráče)\n');
     if (v.stav.velikost > strop) {
       r.push('>>> STAV JE NAD STROPEM. Server každé uložení odmítá (413) —\n');
       r.push('    a protože se velikost kontroluje DŘÍV než shoda verzí, hra se\n');
