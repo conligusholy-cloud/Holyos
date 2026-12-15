@@ -62,6 +62,8 @@ section{padding:76px 0}section.w{background:#fff}section.z{background:var(--g);c
 .cisla{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:10px 0 30px}.cisla .ka{border-top:3px solid var(--gold)}.cisla .ka b{display:block;font-family:Montserrat,sans-serif;font-size:36px;color:var(--g)}.cisla .ka span{color:var(--ink2);font-size:14px}
 footer{background:var(--g3);color:rgba(250,246,237,.7);padding:54px 0 30px;font-size:14px}footer a{color:var(--iv)}footer b{color:#fff;font-family:Montserrat,sans-serif}
 footer .slogan{color:var(--gold2);font-size:15px;margin-top:10px}
+.soc{display:flex;gap:10px;margin-top:16px}.soc a{width:40px;height:40px;border-radius:50%;border:1px solid rgba(180,154,80,.5);display:grid;place-items:center;color:var(--gold2);text-decoration:none;transition:.15s}.soc a:hover{background:var(--gold);color:var(--g);border-color:var(--gold)}
+.soc.sv a{border-color:var(--line);color:var(--g);background:#fff}.soc.sv a:hover{background:var(--g);color:var(--gold2);border-color:var(--g)}
 .fg{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:30px}.disc{border-top:1px solid rgba(180,154,80,.25);margin-top:30px;padding-top:18px;font-size:12.5px;color:rgba(250,246,237,.5)}
 @media(max-width:900px){.hodn{grid-template-columns:repeat(3,1fr);row-gap:26px}.hodn div:nth-child(4){border-left:0}}
 @media(max-width:820px){.g2,.g3,.fg,.cisla{grid-template-columns:1fr}section{padding:54px 0}
@@ -69,6 +71,19 @@ footer .slogan{color:var(--gold2);font-size:15px;margin-top:10px}
  .wm{font-size:10.5px;letter-spacing:.26em}.mk{font-size:26px}.logo{gap:10px}.burger{display:block}nav{display:none;position:absolute;left:0;right:0;top:74px;background:var(--g);flex-direction:column;padding:10px 16px 18px}nav.open{display:flex}nav a{padding:13px 10px;font-size:17px}nav a.akc{margin:8px 0 0}}
 @media(max-width:520px){body{font-size:16px}.hero .btn,.form .btn{width:100%;justify-content:center;padding:15px 20px}.hero .tx>div[style]{flex-direction:column}h1{font-size:32px}.lead{font-size:16.5px}.ka{padding:20px}.cisla .ka b{font-size:30px}footer{line-height:2}.dok{flex-wrap:wrap}.dok .p{margin-left:54px}.hodn .p{font-size:38px}.hodn div{padding:6px 10px}.hodn{grid-template-columns:repeat(2,1fr)}.hodn div:nth-child(3),.hodn div:nth-child(5){border-left:0}.hodn div:nth-child(4){border-left:1px solid rgba(180,154,80,.4)}}
 `;
+
+// Sociální sítě (ikony SVG inline, barva přes currentColor)
+const IKONY = {
+  facebook: '<path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8v3h2.6V21h2.9z"/>',
+  instagram: '<path d="M12 7.3A4.7 4.7 0 1 0 12 16.7 4.7 4.7 0 0 0 12 7.3zm0 7.7a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm6-7.9a1.1 1.1 0 1 1-2.2 0 1.1 1.1 0 0 1 2.2 0zM21 8.2c-.1-1.5-.4-2.8-1.5-3.8S17.3 3 15.8 3H8.2C6.7 3.1 5.4 3.4 4.4 4.4S3 6.7 3 8.2v7.6c.1 1.5.4 2.8 1.5 3.8s2.3 1.4 3.8 1.4h7.6c1.5-.1 2.8-.4 3.8-1.5s1.4-2.3 1.4-3.8V8.2zm-2 9.3a3 3 0 0 1-1.7 1.7c-1.2.5-4 .4-5.3.4s-4.1.1-5.3-.4a3 3 0 0 1-1.7-1.7c-.5-1.2-.4-4-.4-5.3s-.1-4.1.4-5.3A3 3 0 0 1 6.7 5c1.2-.5 4-.4 5.3-.4s4.1-.1 5.3.4A3 3 0 0 1 19 6.7c.5 1.2.4 4 .4 5.3s.1 4.1-.4 5.5z"/>',
+  linkedin: '<path d="M6.9 21H3.3V9.3h3.6V21zM5.1 7.7a2.1 2.1 0 1 1 0-4.2 2.1 2.1 0 0 1 0 4.2zM21 21h-3.6v-5.7c0-1.4 0-3.1-1.9-3.1s-2.2 1.5-2.2 3V21H9.7V9.3h3.4v1.6h.1c.5-.9 1.6-1.9 3.4-1.9 3.6 0 4.3 2.4 4.3 5.5V21z"/>',
+};
+const NAZVY = { facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn' };
+function socialni(sp, svetle) {
+  const k = ['facebook', 'instagram', 'linkedin'].filter((x) => sp && /^https:\/\//.test(sp[x] || ''));
+  if (!k.length) return '';
+  return '<div class="soc' + (svetle ? ' sv' : '') + '">' + k.map((x) => `<a href="${esc(sp[x])}" target="_blank" rel="noopener" aria-label="${NAZVY[x]}" title="${NAZVY[x]}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">${IKONY[x]}</svg></a>`).join('') + '</div>';
+}
 
 function layout({ o, cesta, titulek, popis, telo, akcionar }) {
   const sp = (o && o.spolecnost) || {};
@@ -86,7 +101,7 @@ function layout({ o, cesta, titulek, popis, telo, akcionar }) {
 <nav>${polozky.map(([h, n]) => `<a href="${h}"${h === cesta ? ' class="on"' : ''}>${n}</a>`).join('')}<a class="akc${cesta === '/akcionar' ? ' on' : ''}" href="/akcionar">${akcionar ? 'Můj účet' : 'Pro akcionáře'}</a></nav></div></header>
 ${telo}
 <footer><div class="wrap"><div class="fg">
-<div><span class="mk" style="font-size:34px"><i>E</i><b></b><em>C</em></span><div class="wm" style="margin:10px 0 4px">ELVIOS CORP</div><div class="slogan">Building the future. Creating lasting value.</div><br><b>${esc(sp.nazev || 'Elvios Corp a.s.')}</b><br>${sp.sidlo ? esc(sp.sidlo) + '<br>' : ''}${sp.ico ? 'IČO ' + esc(sp.ico) : ''}${sp.dic ? ' · DIČ ' + esc(sp.dic) : ''}${sp.spisova_znacka ? '<br>' + esc(sp.spisova_znacka) : ''}</div>
+<div><span class="mk" style="font-size:34px"><i>E</i><b></b><em>C</em></span><div class="wm" style="margin:10px 0 4px">ELVIOS CORP</div><div class="slogan">Building the future. Creating lasting value.</div>${socialni(sp)}<br><b>${esc(sp.nazev || 'Elvios Corp a.s.')}</b><br>${sp.sidlo ? esc(sp.sidlo) + '<br>' : ''}${sp.ico ? 'IČO ' + esc(sp.ico) : ''}${sp.dic ? ' · DIČ ' + esc(sp.dic) : ''}${sp.spisova_znacka ? '<br>' + esc(sp.spisova_znacka) : ''}</div>
 <div><b>Web</b><br><a href="/oznameni">Oznámení</a><br><a href="/dokumenty">Dokumenty</a><br><a href="/akcionar">Pro akcionáře</a></div>
 ${sp.email || sp.telefon ? `<div><b>Kontakt</b><br>` : '<div>'}${sp.email ? `<a href="mailto:${esc(sp.email)}">${esc(sp.email)}</a><br>` : ''}${sp.telefon ? esc(sp.telefon) : ''}</div></div>
 <div class="disc">Informace na tomto webu mají informativní charakter a nejsou nabídkou ani výzvou k úpisu či koupi cenných papírů. © ${new Date().getFullYear()} ${esc(sp.nazev || 'Elvios Corp a.s.')}</div></div></footer>
@@ -117,7 +132,7 @@ function kontakt(o, akc) {
   const sp = o.spolecnost || {};
   return layout({ o, cesta: '/kontakt', titulek: 'Kontakt', popis: 'Kontakt', akcionar: akc,
     telo: `<section><div class="wrap g2"><div><span class="nad">Kontakt</span><h1>Kontakt</h1><div class="ka"><b style="font-size:18px">${esc(sp.nazev)}</b><br>${esc(sp.sidlo || '')}<br>${sp.ico ? 'IČO ' + esc(sp.ico) : ''}${sp.dic ? ' · DIČ ' + esc(sp.dic) : ''}${sp.spisova_znacka ? '<br><span style="color:var(--ink2)">' + esc(sp.spisova_znacka) + '</span>' : ''}</div></div>
-<div style="padding-top:60px">${sp.email ? `<p><b>E-mail</b><br><a href="mailto:${esc(sp.email)}">${esc(sp.email)}</a></p>` : ''}${sp.telefon ? `<p><b>Telefon</b><br>${esc(sp.telefon)}</p>` : ''}</div></div></section>` });
+<div style="padding-top:60px">${sp.email ? `<p><b>E-mail</b><br><a href="mailto:${esc(sp.email)}">${esc(sp.email)}</a></p>` : ''}${sp.telefon ? `<p><b>Telefon</b><br>${esc(sp.telefon)}</p>` : ''}${socialni(sp) ? `<p style="margin-bottom:0"><b>Sledujte nás</b></p>${socialni(sp, true)}` : ''}</div></div></section>` });
 }
 function prihlaseni(o, zprava) {
   return layout({ o, cesta: '/akcionar', titulek: 'Pro akcionáře', popis: 'Přihlášení akcionáře',
