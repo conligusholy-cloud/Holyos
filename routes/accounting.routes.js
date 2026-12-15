@@ -3737,6 +3737,19 @@ router.post('/invoices/:id/send', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// POST /api/accounting/invoices/:id/tax-receipt { date?, amount? } — ruční vystavení daňového dokladu
+// k přijaté platbě k zálohové faktuře vydané (když platba nešla přes spárovanou bankovní transakci)
+router.post('/invoices/:id/tax-receipt', async (req, res, next) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isFinite(id)) return res.status(400).json({ error: 'Neplatné id' });
+    const { createDepositTaxDocManual } = require('../services/accountant/deposit-tax-doc');
+    const r = await createDepositTaxDocManual(id, { date: req.body && req.body.date, amount: req.body && req.body.amount, userId: req.user && req.user.id });
+    logAudit({ action: 'create', entity: 'invoice', entity_id: r.id, description: 'Ručně vystaven daňový doklad k platbě ' + r.invoice_number + ' k záloze #' + id, user: req.user }).catch(() => {});
+    res.status(201).json(r);
+  } catch (err) { if (err.status) return res.status(err.status).json({ error: err.message }); next(err); }
+});
+
 // POST /api/accounting/invoices/:id/send-tax-receipt — ruční (znovu)odeslání
 // daňového dokladu k přijaté platbě (DPPP) zákazníkovi; eviduje stav odeslání (§14,§15).
 router.post('/invoices/:id/send-tax-receipt', async (req, res, next) => {

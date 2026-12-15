@@ -955,6 +955,25 @@
       if (token) h['Authorization'] = 'Bearer ' + token;
       return h;
     }
+    // Ruční vystavení daňového dokladu k přijaté platbě k zálohové faktuře vydané
+    async function issueTaxReceipt(id, number, total, cur) {
+      const d = prompt('Daňový doklad k přijaté platbě k záloze ' + number + '\n\nDatum přijetí platby (DUZP), např. 15.12.2026:', new Date().toLocaleDateString('cs-CZ').replace(/\s/g, ''));
+      if (d === null) return;
+      const m = String(d).trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+      if (!m) { alert('Zadej datum ve tvaru 15.12.2026'); return; }
+      const a = prompt('Přijatá částka vč. DPH (' + cur + '). Prázdné = celý zbytek zálohy (' + Number(total).toLocaleString('cs-CZ') + ' ' + cur + ' bez již vystavených DD).', '');
+      if (a === null) return;
+      if (!confirm('Vystavit daňový doklad k platbě k záloze ' + number + ' s DUZP ' + d + '?\nZáloha se zároveň označí jako uhrazená.')) return;
+      const body = { date: m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') };
+      if (String(a).trim()) body.amount = Number(String(a).replace(/\s/g, '').replace(',', '.'));
+      const r = await fetch('/api/accounting/invoices/' + id + '/tax-receipt', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { alert('Nelze vystavit: ' + (j.error || r.status)); return; }
+      alert('Vystaven daňový doklad ' + j.invoice_number + ' (' + Number(j.total).toLocaleString('cs-CZ') + ' ' + cur + '). Najdeš ho ve Vydaných; zákazníkovi ho pošli tlačítkem 📧 Odeslat zákazníkovi.');
+      if (typeof closeModal === 'function') closeModal();
+      if (typeof loadInvoices === 'function') loadInvoices();
+    }
+
     // Oprava druhu dokladu (OCR může např. „Daňový doklad k přijaté platbě" přečíst jako fakturu přijatou)
     const DOC_TYPES = [
       ['received', 'Faktura přijatá'], ['tax_receipt_received', 'Daňový doklad k platbě (přijatý) — po zaplacení zálohy'], ['proforma_received', 'Zálohová faktura přijatá'], ['credit_note_received', 'Dobropis přijatý'],
@@ -2433,6 +2452,7 @@
                 (inv.direction === 'ap' && smiNahravatOriginal()
                   ? '<button class="btn btn-secondary" onclick="uploadSourceFile(' + inv.id + ')" title="Nahrát PDF nebo foto dokladu">📎 ' + (inv.source_file_path ? 'Nahradit originál' : 'Nahrát originál') + '</button>'
                   : '') +
+                (inv.type === 'proforma_issued' && inv.direction === 'ar' && inv.status !== 'cancelled' ? '<button class="btn btn-secondary" onclick="issueTaxReceipt(' + inv.id + ', \'' + escapeHtml(inv.invoice_number) + '\', ' + Number(inv.total) + ', \'' + escapeHtml(inv.currency || 'CZK') + '\')" title="Vystaví daňový doklad k přijaté platbě (řada DD) — když platba nebyla spárována z banky">🧾 Daňový doklad k platbě</button>' : '') +
                 (inv.status === 'draft' ? '<button class="btn btn-secondary" onclick="editInvoice(' + inv.id + ')">✏️ Upravit</button>' : '') +
                 (canSubmitForApproval && inv.status !== 'awaiting_approval' ? '<button class="btn btn-secondary" onclick="submitForApproval(' + inv.id + ')">Poslat ke schválení</button>' : '') +
                 (inv.status === 'awaiting_approval' ? '<button class="btn btn-primary" onclick="approveInvoice(' + inv.id + ')">✅ Schválit</button><button class="btn btn-danger" onclick="rejectInvoice(' + inv.id + ')">❌ Zamítnout</button>' : '') +

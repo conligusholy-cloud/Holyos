@@ -142,6 +142,51 @@ async function createDepositTaxDocsForPayment(paymentId, opts = {}) {
 }
 
 /**
+ * Ruční vystavení DPPP k zálohové faktuře vydané — když platba nepřišla přes spárovanou
+ * bankovní transakci (hotovost, platba na jiný účet, zápočet…). DUZP = zadané datum přijetí.
+ * Částka výchozí = zbytek zálohy, na který ještě DPPP nevznikl. Zálohu označí jako uhrazenou.
+ * @param {number} invoiceId  id zálohové faktury vydané (proforma_issued, AR)
+ * @param {object} [opts] { prisma, date, amount, userId }
+ */
+async function createDepositTaxDocManual(invoiceId, opts = {}) {
+  const prisma = opts.prisma || defaultPrisma;
+  const src = await prisma.invoice.findUnique({ where: { id: invoiceId } });
+  if (!src) throw Object.assign(new Error('Doklad nenalezen'), { status: 404 });
+  if (src.direction !== 'ar' || src.type !== 'proforma_issued') throw Object.assign(new Error('Daňový doklad k platbě se vystavuje jen k zálohové faktuře vydané'), { status: 400 });
+  if (src.status === 'cancelled') throw Object.assign(new Error('Zálohová faktura je zrušená'), { status: 400 });
+  const prev = await prisma.invoice.findMany({ where: { type: 'tax_receipt', parent_invoice_id: src.id, status: { not: 'cancelled' } }, select: { total: true } });
+  const done = round2(prev.reduce((s, x) => s + Number(x.total), 0));
+  const zbyva = round2(Number(src.total) - done);
+  const gross = opts.amount != null && opts.amount !== '' ? round2(Number(opts.amount)) : zbyva;
+  if (!(gross > 0)) throw Object.assign(new Error(zbyva <= 0 ? 'K této záloze už je daňový doklad na celou částku' : 'Zadejte kladnou částku'), { status: 400 });
+  if (gross > zbyva + 0.01) throw Object.assign(new Error('Částka je vyšší než zbývající nevyúčtovaná část zálohy (' + zbyva + ' ' + src.currency + ')'), { status: 400 });
+  const received = opts.date ? new Date(opts.date) : new Date();
+  if (isNaN(received)) throw Object.assign(new Error('Neplatné datum přijetí platby'), { status: 400 });
+  const rate = deriveVatRate(src);
+  const base = rate > 0 ? round2(gross / (1 + rate / 100)) : gross;
+  const vat = round2(gross - base);
+  const dppp = await prisma.$transaction(async (tx) => {
+    const number = await generateInvoiceNumber('tax_receipt', { prisma: tx });
+    const inv = await tx.invoice.create({ data: {
+      type: 'tax_receipt', direction: 'ar', invoice_role: 'deposit_tax', company_id: src.company_id, order_id: src.order_id || null,
+      parent_invoice_id: src.id, currency: src.currency, exchange_rate: src.exchange_rate,
+      subtotal: base, vat_amount: vat, total: gross, paid_amount: gross, vat_regime: src.vat_regime,
+      date_issued: new Date(), date_taxable: received, date_due: received, payment_method: 'bank_transfer',
+      variable_symbol: src.variable_symbol || null, partner_bank_account: src.partner_bank_account || null, partner_iban: src.partner_iban || null,
+      status: 'issued', delivery_status: 'not_sent', source: 'manual', created_by_user_id: opts.userId || null,
+      note: 'Daňový doklad k přijaté platbě k zálohové faktuře ' + src.invoice_number + ' (vystaveno ručně)',
+      invoice_number: number,
+      items: { create: [{ line_order: 1, description: 'Přijatá úplata k zálohové faktuře ' + src.invoice_number, quantity: 1, unit: 'ks', unit_price: base, vat_rate: rate, subtotal: base, vat_amount: vat, total: gross }] },
+    } });
+    // záloha: připsat přijatou částku, při plné úhradě „zaplaceno"
+    const paidNow = round2(Number(src.paid_amount || 0) + gross);
+    await tx.invoice.update({ where: { id: src.id }, data: { paid_amount: paidNow, ...(paidNow >= Number(src.total) - 0.01 ? { status: 'paid' } : {}) } });
+    return inv;
+  });
+  return { id: dppp.id, invoice_number: dppp.invoice_number, total: gross, created: true };
+}
+
+/**
  * Odešle DPPP zákazníkovi e-mailem (PDF v příloze) a zaeviduje výsledek.
  * Idempotentní vůči existenci dokladu — NEVYTVÁŘÍ nový doklad, jen odesílá.
  * @param {number} invoiceId
@@ -220,6 +265,7 @@ async function processPaymentForDepositTaxDocs(paymentId, opts = {}) {
 }
 
 module.exports = {
+  createDepositTaxDocManual,
   createDepositTaxDocsForPayment,
   sendDepositTaxDoc,
   processPaymentForDepositTaxDocs,
