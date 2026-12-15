@@ -65,6 +65,9 @@
     .cek input { width:auto; margin-top:3px; }
     @media (max-width:900px) { .layout { grid-template-columns:1fr; } .main-wrapper { margin-left:0; } }
       .reseni { margin:4px 0 8px; padding:6px 10px; border-left:3px solid #22c55e; background:rgba(34,197,94,.08); border-radius:0 6px 6px 0; font-size:.95em; }
+      .rev { border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin:8px 0; }
+    .revt { width:100%; border-collapse:collapse; font-size:13px; margin:6px 0; }
+    .revt th, .revt td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
   </style>
 </head>
 <body>
@@ -154,7 +157,24 @@
         + (d.length ? d.map(function (x) { return '<div class="dok"><span>📄</span><b>' + esc(x.nazev) + '</b><span class="muted">' + (x.prazdny ? 'bez čitelného textu' : Math.round(x.znaku / 1000 * 10) / 10 + ' tis. znaků') + '</span><button class="d" data-dd="' + esc(x.id) + '" type="button">Odebrat</button></div>'; }).join('')
           : '<p class="muted" style="margin:0">Zatím nic. Nahrajte smlouvy, stanovy, výpisy z rejstříku, e-maily… Agenti z nich při rozboru vycházejí.</p>')
         + '<div class="drop" id="drop">Přetáhněte sem soubory nebo klikněte (PDF, DOCX, TXT; max. 15 MB)</div><input type="file" id="soubory" multiple accept=".pdf,.docx,.txt,.md,.csv,.json,.xml,.html" style="display:none">'
-        + (c.stav !== 'zadano' ? '<p class="muted" style="margin:8px 0 0">Nové podklady se použijí od dalšího kola expertů.</p>' : '') + '</div>';
+        + (c.stav !== 'zadano' ? '<p class="muted" style="margin:8px 0 0">Nové podklady se použijí od dalšího kola expertů.</p>' : '')
+        + (d.some(function (x) { return !x.prazdny; }) ? '<div class="lista"><button class="p" id="revize" type="button">📄 Revize dokumentů</button><span class="muted" style="font-size:12px">Každý dokument posoudí celý a zvlášť: použít beze změny / upravit / chybí. Respektuje zaměření níže.</span></div>' : '') + '</div>'
+        + revizeHtml(c);
+    }
+    function revizeHtml(c) {
+      var r = c.plan && c.plan.revize; if (!r || !r.dokumenty) return '';
+      var V = { pouzit: ['✅ Lze použít beze změny', '#22c55e'], upravit: ['✏️ Nutné úpravy', '#f59e0b'], nepouzitelne: ['⛔ Nepoužitelné v této podobě', '#ef4444'] };
+      return '<div class="karta"><h3>📄 Revize dokumentů <span class="muted" style="font-weight:400;font-size:12px">· ' + dt(r.at) + (r.zamereni ? ' · se zaměřením' : '') + '</span></h3>'
+        + r.dokumenty.map(function (d) {
+          if (d.chyba) return '<div class="rev"><b>' + esc(d.nazev) + '</b> — <span style="color:#ef4444">chyba: ' + esc(d.chyba) + '</span></div>';
+          var v = V[d.verdikt] || V.upravit;
+          return '<details class="rev" ' + (d.verdikt !== 'pouzit' ? 'open' : '') + '><summary style="cursor:pointer"><b>' + esc(d.nazev) + '</b> <span style="color:' + v[1] + ';font-weight:700;margin-left:8px">' + v[0] + '</span>' + (d.zmeny.length ? ' <span class="muted">· ' + d.zmeny.length + ' změn</span>' : '') + '</summary>'
+            + (d.shrnuti ? '<p style="margin:6px 0">' + esc(d.shrnuti) + '</p>' : '')
+            + (d.zmeny.length ? '<table class="revt"><thead><tr><th>Kde</th><th>Co změnit</th><th>Proč</th></tr></thead><tbody>' + d.zmeny.map(function (z) { return '<tr><td class="z-' + esc(z.zavaznost) + '" style="white-space:nowrap">' + esc(z.misto || '—') + '</td><td>' + esc(z.co) + '</td><td class="muted">' + esc(z.proc) + '</td></tr>'; }).join('') + '</tbody></table>' : '')
+            + (d.chybi.length ? '<h5>V dokumentu chybí</h5><ul>' + d.chybi.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
+            + (d.rozpory.length ? '<h5>Rozpory s ostatními dokumenty</h5><ul>' + d.rozpory.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
+            + (d.zkraceno ? '<p class="muted">Dokument byl velmi dlouhý — posouzena jen první část (150 tis. znaků).</p>' : '') + '</details>';
+        }).join('') + '<p class="muted" style="margin:8px 0 0">Podklad z AI, ne právní stanovisko — finální znění ověřte s advokátem a notářem.</p></div>';
     }
     async function nahraj(files) {
       if (!files || !files.length || BUSY) return; BUSY = true;
@@ -359,6 +379,8 @@
         await api('PUT', '/pripady/' + CASE.id + '/zamereni', zamBody());
         var t = slozOdpoved(); if (t) await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t });
         dSmaz(); CASE = (await api('POST', '/pripady/' + CASE.id + '/kolo')).pripad; vykresli(); seznam(); }); };
+      if ((b = $('revize'))) b.onclick = function () { akce(this, 'Posuzuji dokumenty (každý zvlášť, může trvat i 2–4 min)…', async function () {
+        CASE = (await api('POST', '/pripady/' + CASE.id + '/revize-dokumentu')).pripad; vykresli(); }); };
       if ((b = $('souhrn'))) b.onclick = function () { akce(this, 'Hlavní agent shrnuje…', async function () {
         var t = slozOdpoved();
         if (t) await api('POST', '/pripady/' + CASE.id + '/odpoved', { text: t });

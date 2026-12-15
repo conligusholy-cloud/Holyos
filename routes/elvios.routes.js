@@ -154,6 +154,12 @@ serviceRouter.get('/obsah', async (req, res, next) => { try { res.json({ obsah: 
 
 // Přihlášení akcionáře odkazem v e-mailu (bez hesla). Odpověď je vždy stejná — nikdo nezjistí, kdo je akcionář.
 const posledniOdeslani = new Map();
+// Odesílatel: vlastní ELVIOS_MAIL_FROM (musí být ověřený v Amazon SES), jinak výchozí odesílatel SES (SMTP_FROM).
+// Bez `from` by e-mail šel záložní SMTP cestou, která končí chybou 535.
+function odesilatel() {
+  if (process.env.ELVIOS_MAIL_FROM) return process.env.ELVIOS_MAIL_FROM;
+  try { return require('../services/ses/mailer').smtpConf().from || undefined; } catch (e) { return undefined; }
+}
 serviceRouter.post('/prihlaseni', async (req, res, next) => {
   try {
     const email = s(req.body && req.body.email, 200).toLowerCase();
@@ -173,7 +179,7 @@ serviceRouter.post('/prihlaseni', async (req, res, next) => {
       try {
         r = await require('../services/email').sendMail({ to: email, subject: 'Přihlášení do prostředí pro akcionáře — Elvios Corp a.s.',
           body: 'Dobrý den,\n\npro přihlášení do prostředí pro akcionáře společnosti Elvios Corp a.s. klikněte na odkaz níže. Odkaz platí 30 minut.\n\nPokud jste o přihlášení nežádali, e-mail ignorujte.',
-          link: odkaz, linkLabel: 'Přihlásit se', fromName: 'Elvios Corp a.s.', noLink: false, manual: true });
+          link: odkaz, linkLabel: 'Přihlásit se', fromName: 'Elvios Corp a.s.', noLink: false, manual: true, from: odesilatel() });
       } catch (e) { r = { sent: false, error: e.message }; }
       const ok = r && r.sent !== false;
       if (!ok) console.warn('[elvios] e-mail s odkazem neodeslán:', email, r && (r.error || r.skipped));

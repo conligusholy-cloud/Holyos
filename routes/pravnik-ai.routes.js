@@ -416,6 +416,42 @@ router.put('/pripady/:id/zamereni', wrap(async (req, res) => {
   res.json({ ok: true, pripad: pripad(u) });
 }));
 
+// POST /pripady/:id/revize-dokumentu — každý nahraný dokument posoudí AI zvlášť a CELÝ (bez zkracování):
+// lze použít beze změny / upravit (konkrétní změny) / nepoužitelné + co chybí. Ukládá se do plan.revize.
+const REVIZE_MAX = 150000; // znaků jednoho dokumentu v jednom volání
+router.post('/pripady/:id/revize-dokumentu', wrap(async (req, res) => {
+  const c = await nacti(idParam(req));
+  if (!c) return res.status(404).json({ error: 'Případ nenalezen.' });
+  const dok = (c.dokumenty || []).filter((d) => d.text);
+  if (!dok.length) return res.status(400).json({ error: 'Nejsou nahrané žádné dokumenty s čitelným textem.' });
+  const seznam = dok.map((d) => '- ' + d.nazev).join('\n');
+  const zaklad = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani + ((c.plan && c.plan.shrnuti) ? '\n\nROZBOR HLAVNÍHO AGENTA:\n' + c.plan.shrnuti : '') + zamereniText(c)
+    + (c.souhrn && c.souhrn.shrnuti ? '\n\nDOSAVADNÍ SOUHRN:\n' + str(c.souhrn.shrnuti, 4000) : '')
+    + '\n\nVŠECHNY DOKUMENTY PŘÍPADU (posuzuješ jen jeden z nich, ostatní ber jako kontext):\n' + seznam;
+  const posud = async (d) => {
+    const text = d.text.length > REVIZE_MAX ? d.text.slice(0, REVIZE_MAX) : d.text;
+    const user = zaklad + '\n\n=== POSUZOVANÝ DOKUMENT: ' + d.nazev + ' ===\n' + text + (d.text.length > REVIZE_MAX ? '\n…(dokument je delší, zbytek se nevešel)' : '')
+      + '\n\nÚKOL: Posuď tento dokument jako zkušený český advokát pro účel případu (a zaměření, pokud je uvedeno). '
+      + 'Řekni, zda ho lze použít beze změny, nebo co konkrétně opravit (článek/bod → co změnit a proč), co v něm chybí a co si odporuje s ostatními dokumenty. Nevymýšlej paragrafy. '
+      + 'Vrať POUZE JSON: {"verdikt":"pouzit|upravit|nepouzitelne","shrnuti":"1–3 věty","zmeny":[{"misto":"článek/bod","co":"co změnit / doplnit (konkrétní znění, je-li to možné)","proc":"proč","zavaznost":"nizka|stredni|vysoka"}],"chybi":["…"],"rozpory":["…"]}';
+    try {
+      const j = extractJson(await zavolej(HLAVNI_PROMPT, user, 6000));
+      if (!j) return { id: d.id, nazev: d.nazev, chyba: 'Odpověď AI se nepodařilo zpracovat.' };
+      return { id: d.id, nazev: d.nazev, zkraceno: d.text.length > REVIZE_MAX,
+        verdikt: ['pouzit', 'upravit', 'nepouzitelne'].includes(j.verdikt) ? j.verdikt : 'upravit', shrnuti: str(j.shrnuti, 1500),
+        zmeny: (Array.isArray(j.zmeny) ? j.zmeny : []).slice(0, 25).map((z) => ({ misto: str(z && z.misto, 200), co: str(z && (z.co || z), 1200), proc: str(z && z.proc, 800),
+          zavaznost: ['nizka', 'stredni', 'vysoka'].includes(z && z.zavaznost) ? z.zavaznost : 'stredni' })).filter((z) => z.co),
+        chybi: pole(j.chybi, 600, 12), rozpory: pole(j.rozpory, 600, 10) };
+    } catch (e) { return { id: d.id, nazev: d.nazev, chyba: e.message }; }
+  };
+  const vysl = [];
+  for (let i = 0; i < dok.length; i += 6) vysl.push(...await Promise.all(dok.slice(i, i + 6).map(posud))); // po šesti najednou (ať se vejdeme do časového limitu)
+  const cerstvy = await nacti(c.id);
+  const plan = Object.assign({}, cerstvy.plan || {}, { revize: { at: new Date().toISOString(), zamereni: ((c.plan && c.plan.zamereni && c.plan.zamereni.text) || ''), dokumenty: vysl } });
+  const u = await prisma.legalCase.update({ where: { id: c.id }, data: { plan } });
+  res.json({ ok: true, pripad: pripad(u) });
+}));
+
 // ─── 4) Závěrečné shrnutí hlavním agentem ────────────────────────────────────
 router.post('/pripady/:id/souhrn', wrap(async (req, res) => {
   const c = await nacti(idParam(req));
