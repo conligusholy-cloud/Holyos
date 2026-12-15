@@ -241,14 +241,17 @@ async function issueInvoiceForPayment(paymentId, opts = {}) {
     } });
   } else {
     // Finální: celkové plnění rozsahu − zaplacené zálohy téhož rozsahu (dle plánu)
-    const siblings = await db.orderPayment.findMany({ where: { order_id: order.id, order_item_id: p.order_item_id, kind: 'deposit', paid: true, id: { not: p.id } }, include: { invoice: { select: { invoice_number: true } } } });
+    const siblings = await db.orderPayment.findMany({ where: { order_id: order.id, order_item_id: p.order_item_id, kind: 'deposit', paid: true, id: { not: p.id } }, include: { invoice: { select: { id: true, invoice_number: true } } } });
+    // čísla daňových dokladů k přijatým platbám záloh (DPH ze zálohy už bylo přiznáno na nich)
+    const ddMap = {};
+    for (const s of siblings) if (s.invoice) { const dd = await db.invoice.findMany({ where: { type: 'tax_receipt', parent_invoice_id: s.invoice.id, status: { not: 'cancelled' } }, select: { invoice_number: true } }); ddMap[s.id] = dd.map((x) => x.invoice_number); }
     const plneni = money(base);
     const items = [{ line_order: 1, description: 'Celkové plnění — ' + scopeTxt + vybava, quantity: 1, unit: 'ks', unit_price: plneni.sub, vat_rate: rate, subtotal: plneni.sub, vat_amount: plneni.vat, total: plneni.tot, order_item_id: p.order_item_id || undefined }];
     let dSub = 0, dVat = 0, dTot = 0, li = 2;
     for (const s of siblings) {
       const m = money(amountOf(s, base));
       dSub += m.sub; dVat += m.vat; dTot += m.tot;
-      items.push({ line_order: li++, description: 'Odečet zaplacené zálohy' + (s.invoice ? ' dle ' + s.invoice.invoice_number : '') + ' (' + (MILESTONE_LABEL[s.milestone] || '').toLowerCase() + ')', quantity: 1, unit: 'ks', unit_price: -m.sub, vat_rate: rate, subtotal: -m.sub, vat_amount: -m.vat, total: -m.tot });
+      items.push({ line_order: li++, description: 'Odečet zaplacené zálohy' + (s.invoice ? ' dle ' + s.invoice.invoice_number : '') + ((ddMap[s.id] || []).length ? ', daňový doklad ' + ddMap[s.id].join(', ') : '') + ' (' + (MILESTONE_LABEL[s.milestone] || '').toLowerCase() + ')', quantity: 1, unit: 'ks', unit_price: -m.sub, vat_rate: rate, subtotal: -m.sub, vat_amount: -m.vat, total: -m.tot });
     }
     const invNo = await generateInvoiceNumber('issued', { prisma: db });
     invoice = await db.invoice.create({ data: {

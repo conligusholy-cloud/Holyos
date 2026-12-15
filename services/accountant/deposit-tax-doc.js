@@ -21,6 +21,20 @@
 const { prisma: defaultPrisma } = require('../../config/database');
 const { generateInvoiceNumber } = require('./invoice-numbering');
 
+// Zálohu uhrazenou daňovým dokladem promítnout do rozložení plateb objednávky (splátka „zaplaceno"),
+// aby ji finální faktura odečetla. Jen když DPPP pokrývají celou zálohu.
+async function syncSplatka(prisma, proformaId) {
+  try {
+    const src = await prisma.invoice.findUnique({ where: { id: proformaId }, select: { id: true, total: true } });
+    if (!src) return;
+    const dd = await prisma.invoice.findMany({ where: { type: 'tax_receipt', parent_invoice_id: proformaId, status: { not: 'cancelled' } }, select: { total: true, date_taxable: true } });
+    const sum = dd.reduce((s, x) => s + Number(x.total), 0);
+    if (sum < Number(src.total) - 0.01) return;
+    const last = dd.map((x) => x.date_taxable).filter(Boolean).sort().pop() || new Date();
+    await prisma.orderPayment.updateMany({ where: { invoice_id: proformaId, paid: false }, data: { paid: true, paid_at: last } });
+  } catch (e) { console.warn('[deposit-tax-doc] splátka:', e.message); }
+}
+
 function round2(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
 
 // Sazba DPH odvozená ze zálohové faktury (poměr total/subtotal), fallback dle režimu.
@@ -126,6 +140,7 @@ async function createDepositTaxDocsForPayment(paymentId, opts = {}) {
         });
       });
       results.push({ id: dppp.id, invoice_number: dppp.invoice_number, created: true });
+      await syncSplatka(prisma, src.id);
     } catch (e) {
       // P2002 = souběžné vytvoření stejného DPPP → ber jako již vytvořený (idempotence).
       if (e && e.code === 'P2002') {
@@ -183,6 +198,7 @@ async function createDepositTaxDocManual(invoiceId, opts = {}) {
     await tx.invoice.update({ where: { id: src.id }, data: { paid_amount: paidNow, ...(paidNow >= Number(src.total) - 0.01 ? { status: 'paid' } : {}) } });
     return inv;
   });
+  await syncSplatka(prisma, src.id);
   return { id: dppp.id, invoice_number: dppp.invoice_number, total: gross, created: true };
 }
 
