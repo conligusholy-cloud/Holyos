@@ -94,7 +94,7 @@ function vlaknoText(vlakno) {
     const d = m.data || {};
     const casti = [];
     if (d.otazky && d.otazky.length) casti.push('Otázky: ' + d.otazky.join(' | '));
-    if (d.rizika && d.rizika.length) casti.push('Rizika: ' + d.rizika.map((r) => '[' + r.zavaznost + '] ' + r.text).join(' | '));
+    if (d.rizika && d.rizika.length) casti.push('Rizika: ' + d.rizika.map((r) => '[' + r.zavaznost + '] ' + r.text + (r.reseni ? ' → řešení: ' + r.reseni : '')).join(' | '));
     if (d.doporuceni && d.doporuceni.length) casti.push('Doporučení: ' + d.doporuceni.join(' | '));
     if (d.odpoved_na_dotaz) casti.push('Odpověď na dotaz uživatele: ' + d.odpoved_na_dotaz);
     if (d.zduvodneni) casti.push('Posouzení týmu: ' + d.zduvodneni);
@@ -115,10 +115,10 @@ function agentVstup(c, vlakno) {
     + (plan.shrnuti ? '\n\nROZBOR HLAVNÍHO AGENTA:\n' + plan.shrnuti : '')
     + '\n\nDOSAVADNÍ PRŮBĚH (otázky expertů, odpovědi uživatele):\n' + (vlaknoText(vlakno) || '(zatím nic)');
   const instrukce = '\n\nTvůj úkol: posuď případ výhradně z pohledu své oblasti. Neopakuj, co už zaznělo, navazuj na odpovědi uživatele. '
-    + 'Ptej se jen na to, co opravdu potřebuješ (max 5 otázek, konkrétních, každá max 2 věty). Rizika hodnoť nizka/stredni/vysoka (max 7 rizik, každé max 3 věty). Buď stručný a věcný. '
+    + 'Ptej se jen na to, co opravdu potřebuješ (max 5 otázek, konkrétních, každá max 2 věty). Rizika hodnoť nizka/stredni/vysoka (max 7 rizik, každé max 3 věty) a ke každému napiš konkrétní doporučené řešení (co udělat, kdo, max 2 věty). Buď stručný a věcný. '
     + 'Doporučení musí být proveditelná. Pokud je něco mimo tvou oblast, jen to krátce označ v poznámce a řekni, který expert to má řešit. '
     + 'Pokud v průběhu najdeš "OTÁZKA UŽIVATELE", kterou neřešil nikdo jiný a spadá do tvé oblasti, odpověz na ni v poli odpoved_na_dotaz (jinak nech prázdný řetězec).\n'
-    + 'Vrať POUZE JSON: {"otazky":["…"],"rizika":[{"text":"…","zavaznost":"nizka|stredni|vysoka"}],"doporuceni":["…"],"odpoved_na_dotaz":"odpověď na vlastní dotaz uživatele nebo prázdný řetězec","poznamka":"krátká poznámka nebo prázdný řetězec"}';
+    + 'Vrať POUZE JSON: {"otazky":["…"],"rizika":[{"text":"…","zavaznost":"nizka|stredni|vysoka","reseni":"doporučené řešení"}],"doporuceni":["…"],"odpoved_na_dotaz":"odpověď na vlastní dotaz uživatele nebo prázdný řetězec","poznamka":"krátká poznámka nebo prázdný řetězec"}';
   return kontext + instrukce;
 }
 async function spustAgenta(a, vstup) {
@@ -129,7 +129,7 @@ async function spustAgenta(a, vstup) {
     return { agent: a, data: {
       otazky: pole(d.otazky, 600, 6),
       rizika: (Array.isArray(d.rizika) ? d.rizika : []).slice(0, 10).map((r) => ({
-        text: str(r && (r.text || r), 800), zavaznost: ['nizka', 'stredni', 'vysoka'].includes(r && r.zavaznost) ? r.zavaznost : 'stredni' })).filter((r) => r.text),
+        text: str(r && (r.text || r), 800), zavaznost: ['nizka', 'stredni', 'vysoka'].includes(r && r.zavaznost) ? r.zavaznost : 'stredni', reseni: str(r && r.reseni, 600) })).filter((r) => r.text),
       doporuceni: pole(d.doporuceni, 800, 10), odpoved_na_dotaz: str(d.odpoved_na_dotaz, 3000), poznamka: str(d.poznamka, 1200),
     } };
   } catch (e) { return { agent: a, chyba: humanizeAiError(e) }; }
@@ -400,17 +400,17 @@ router.post('/pripady/:id/souhrn', wrap(async (req, res) => {
   if (!(c.vlakno || []).some((m) => m.role === 'agent')) return res.status(400).json({ error: 'Nejdřív nechte experty projít případ.' });
   const user = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani + dokumentyText(c) + '\n\nCELÝ PRŮBĚH:\n' + vlaknoText(c.vlakno)
     + '\n\nSestav celkové shrnutí pro majitele firmy. Sluč duplicitní rizika, odhal rozpory mezi experty a uveď je. '
-    + 'Seřaď rizika od nejzávažnějších. Vrať POUZE JSON:\n'
-    + '{"shrnuti":"co je situace a kam směřujeme","rizika":[{"text":"…","zavaznost":"nizka|stredni|vysoka","zdroj":"který expert"}],'
+    + 'Seřaď rizika od nejzávažnějších a ke každému uveď konkrétní doporučené řešení (co udělat, kdo a v jakém pořadí; max 2–3 věty). Vrať POUZE JSON:\n'
+    + '{"shrnuti":"co je situace a kam směřujeme","rizika":[{"text":"…","zavaznost":"nizka|stredni|vysoka","zdroj":"který expert","reseni":"doporučené řešení"}],'
     + '"doporuceni":["…"],"dalsi_kroky":[{"krok":"…","kdo":"já / advokát / notář / daňový poradce / jiný","termin":"jak naléhavé"}],'
     + '"otevrene_otazky":["co ještě chybí vyjasnit"],"rozpory":["kde se experti liší"],"nutny_odbornik":"kdy a proč je nutný advokát/notář"}';
-  const text = await zavolej(HLAVNI_PROMPT, user, 6000);
+  const text = await zavolej(HLAVNI_PROMPT, user, 9000);
   const s = extractJson(text);
   if (!s) return res.json({ ok: false, error: 'Souhrn se nepodařilo zpracovat. Zkuste to prosím znovu.' });
   const souhrn = {
     shrnuti: str(s.shrnuti, 4000),
     rizika: (Array.isArray(s.rizika) ? s.rizika : []).slice(0, 20).map((r) => ({ text: str(r && (r.text || r), 800),
-      zavaznost: ['nizka', 'stredni', 'vysoka'].includes(r && r.zavaznost) ? r.zavaznost : 'stredni', zdroj: str(r && r.zdroj, 160) })).filter((r) => r.text),
+      zavaznost: ['nizka', 'stredni', 'vysoka'].includes(r && r.zavaznost) ? r.zavaznost : 'stredni', zdroj: str(r && r.zdroj, 160), reseni: str(r && r.reseni, 800) })).filter((r) => r.text),
     doporuceni: pole(s.doporuceni, 800, 15),
     dalsi_kroky: (Array.isArray(s.dalsi_kroky) ? s.dalsi_kroky : []).slice(0, 15).map((k) => ({ krok: str(k && (k.krok || k), 500), kdo: str(k && k.kdo, 120), termin: str(k && k.termin, 120) })).filter((k) => k.krok),
     otevrene_otazky: pole(s.otevrene_otazky, 500, 12), rozpory: pole(s.rozpory, 600, 8),

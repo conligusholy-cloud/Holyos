@@ -64,6 +64,7 @@
     .cek { display:flex; gap:8px; align-items:flex-start; }
     .cek input { width:auto; margin-top:3px; }
     @media (max-width:900px) { .layout { grid-template-columns:1fr; } .main-wrapper { margin-left:0; } }
+      .reseni { margin:4px 0 8px; padding:6px 10px; border-left:3px solid #22c55e; background:rgba(34,197,94,.08); border-radius:0 6px 6px 0; font-size:.95em; }
   </style>
 </head>
 <body>
@@ -128,7 +129,7 @@
     }
     function upoz() { return '<div class="upoz">AI není advokát. Výstupy berte jako podklad pro rozhodnutí; u zápisu do rejstříku, smluv, daní a sporů si je ověřte u advokáta, notáře či daňového poradce.</div>'; }
     function seznamUl(a) { return a && a.length ? '<ul>' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : ''; }
-    function rizikaHtml(r) { return r && r.length ? '<ul>' + r.map(function (x) { return '<li><span class="z-' + esc(x.zavaznost) + '">' + esc(x.zavaznost === 'vysoka' ? 'VYSOKÉ' : x.zavaznost === 'stredni' ? 'STŘEDNÍ' : 'NÍZKÉ') + '</span> ' + esc(x.text) + (x.zdroj ? ' <span class="muted">(' + esc(x.zdroj) + ')</span>' : '') + '</li>'; }).join('') + '</ul>' : ''; }
+    function rizikaHtml(r) { return r && r.length ? '<ul>' + r.map(function (x) { return '<li><span class="z-' + esc(x.zavaznost) + '">' + esc(x.zavaznost === 'vysoka' ? 'VYSOKÉ' : x.zavaznost === 'stredni' ? 'STŘEDNÍ' : 'NÍZKÉ') + '</span> ' + esc(x.text) + (x.zdroj ? ' <span class="muted">(' + esc(x.zdroj) + ')</span>' : '') + (x.reseni ? '<div class="reseni">✅ <b>Doporučené řešení:</b> ' + esc(x.reseni) + '</div>' : '') + '</li>'; }).join('') + '</ul>' : ''; }
 
     function vykresli() {
       var c = CASE; if (!c) return;
