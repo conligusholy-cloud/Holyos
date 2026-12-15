@@ -25,7 +25,7 @@ const cislo = (v) => { const n = parseInt(String(v == null ? '' : v).replace(/\s
 const nid = (p) => p + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
 
 const VYCHOZI = {
-  spolecnost: { nazev: 'Elvios Corp a.s.', ico: '29791391', dic: '', sidlo: '', spisova_znacka: '', email: '', telefon: '', web: 'www.elvios-corp.com',
+  spolecnost: { nazev: 'Elvios Corp a.s.', ico: '29791391', dic: '', sidlo: '', spisova_znacka: '', email: 'info@elvios-corp.com', telefon: '', web: 'www.elvios-corp.com',
     facebook: 'https://www.facebook.com/share/1CVLG2Ps4f/', instagram: 'https://www.instagram.com/elvioscorp', linkedin: 'https://www.linkedin.com/company/elvios-corp/' },
   texty: {
     hero_nadpis: 'Elvios Corp a.s.',
@@ -43,7 +43,7 @@ function ocisti(v) {
   const sp = b.spolecnost || {}, tx = b.texty || {};
   return {
     spolecnost: { nazev: s(sp.nazev, 160) || VYCHOZI.spolecnost.nazev, ico: s(sp.ico, 20), dic: s(sp.dic, 20), sidlo: s(sp.sidlo, 300),
-      spisova_znacka: s(sp.spisova_znacka, 200), email: s(sp.email, 160), telefon: s(sp.telefon, 60), web: s(sp.web, 160),
+      spisova_znacka: s(sp.spisova_znacka, 200), email: s(sp.email, 160) || VYCHOZI.spolecnost.email, telefon: s(sp.telefon, 60), web: s(sp.web, 160),
       ...Object.fromEntries(['facebook', 'instagram', 'linkedin'].map((k) => [k, k in sp ? (/^https:\/\//.test(s(sp[k], 300)) ? s(sp[k], 300) : '') : VYCHOZI.spolecnost[k]])) },
     texty: { hero_nadpis: s(tx.hero_nadpis, 160) || VYCHOZI.texty.hero_nadpis, hero_podnadpis: s(tx.hero_podnadpis, 400),
       o_nas: s(tx.o_nas, 6000), pro_akcionare: s(tx.pro_akcionare, 3000) },

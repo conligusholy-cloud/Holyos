@@ -11,7 +11,7 @@ const CACHE_MS = Math.max(10, parseInt(process.env.ELVIOS_CACHE_S || '60', 10)) 
 const SNAPSHOT = path.join(process.env.ELVIOS_DATA_DIR || '/tmp', 'elvios-obsah.json');
 
 const NOUZOVY = {
-  spolecnost: { nazev: 'Elvios Corp a.s.', ico: '29791391', sidlo: '', email: '', telefon: '', facebook: 'https://www.facebook.com/share/1CVLG2Ps4f/', instagram: 'https://www.instagram.com/elvioscorp', linkedin: 'https://www.linkedin.com/company/elvios-corp/' },
+  spolecnost: { nazev: 'Elvios Corp a.s.', ico: '29791391', sidlo: '', email: 'info@elvios-corp.com', telefon: '', facebook: 'https://www.facebook.com/share/1CVLG2Ps4f/', instagram: 'https://www.instagram.com/elvioscorp', linkedin: 'https://www.linkedin.com/company/elvios-corp/' },
   texty: { hero_nadpis: 'Elvios Corp a.s.', hero_podnadpis: 'Akciová společnost budující síť samoobslužných prádelen Prádlomat.', o_nas: '', pro_akcionare: '' },
   organy: [], oznameni: [], dokumenty: [],
 };
