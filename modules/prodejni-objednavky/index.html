@@ -1009,8 +1009,14 @@
       if (r.status === 401) {
         var t = sessionStorage.getItem('token');
         if (!t) { window.location.href = '/login.html?redirect=' + encodeURIComponent(window.location.pathname); return; }
+        return null;
       }
-    });
+      return r.json().catch(function () { return null; });
+    }).then(function (j) {
+      // Výrobní číslo smí ručně přepsat jen Tomáš a Jan Holý (server to hlídá znovu)
+      var p = j && j.user && j.user.person;
+      if (p) { var fn = String(p.first_name || '').trim().toLowerCase(), ln = String(p.last_name || '').trim().toLowerCase(); window.SERIAL_ADMIN = ln === 'holý' && (fn === 'tomáš' || fn === 'jan'); }
+    }).catch(function () {});
   </script>
 
   <script>
@@ -2758,7 +2764,7 @@
               const countrySel = isMachineRow
                 ? '<select ' + ((it.serial_number && it.destination_country) ? 'disabled ' : '') + 'onchange="setItemCountry(' + it.id + ',' + id + ',this)" title="Země, do které tento prádlomat jede — povinné; podle ní se přidělí výrobní číslo (po vygenerování čísla už nejde změnit)" style="width:140px;margin-bottom:4px;background:var(--bg);border:1px solid ' + (it.destination_country ? 'var(--border)' : '#ef4444') + ';border-radius:6px;padding:4px 6px;color:var(--text);font-size:12px;"><option value="">— země (povinné) —</option>' + serCountries.map(function (c) { return '<option value="' + c + '"' + (it.destination_country === c ? ' selected' : '') + '>' + c + ' · ' + esc((window.SER_COUNTRIES || {})[c] || '') + '</option>'; }).join('') + '</select>'
                 : '';
-              const serialCellEditable = '<div class="serial-cell">' + countrySel + '<div style="display:flex;align-items:center;"><input type="text" value="' + esc(it.serial_number || '') + '" placeholder="—" maxlength="100"' + (isMachineRow ? ' readonly' : '') + ' style="width:120px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:4px 8px;color:var(--text);font-size:12px;font-family:monospace;' + (isMachineRow ? 'opacity:.85;cursor:not-allowed;' : '') + '" onchange="updateOrderItemSerial(' + it.id + ',' + id + ',this.value,this)" title="' + (isMachineRow ? 'Vygenerované výrobní číslo — nelze ručně měnit' : 'Výrobní číslo — musí být unikátní') + '">' + (isMachineRow && !it.serial_number ? '<button type="button" class="btn btn-sm" style="margin-left:4px;" onclick="assignItemSerial(' + it.id + ',' + id + ',this)" title="Přidělit další číslo z číselné řady vybrané země">🔢</button>' : '') + '</div></div>';
+              const serialCellEditable = '<div class="serial-cell">' + countrySel + '<div style="display:flex;align-items:center;"><input type="text" value="' + esc(it.serial_number || '') + '" placeholder="—" maxlength="100"' + (isMachineRow ? ' readonly' : '') + ' style="width:120px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:4px 8px;color:var(--text);font-size:12px;font-family:monospace;' + (isMachineRow ? 'opacity:.85;cursor:not-allowed;' : '') + '" onchange="updateOrderItemSerial(' + it.id + ',' + id + ',this.value,this)" title="' + (isMachineRow && !window.SERIAL_ADMIN ? 'Vygenerované výrobní číslo — nelze ručně měnit' : 'Výrobní číslo — musí být unikátní') + '">' + (isMachineRow && !it.serial_number ? '<button type="button" class="btn btn-sm" style="margin-left:4px;" onclick="assignItemSerial(' + it.id + ',' + id + ',this)" title="Přidělit další číslo z číselné řady vybrané země">🔢</button>' : '') + '</div></div>';
               itemsHtml += '<tr>';
               itemsHtml += '<td>' + nameCell + configLine + '</td>';
               itemsHtml += '<td>' + serialCellEditable + '</td>';
@@ -2785,7 +2791,9 @@
               const nameCell2 = '<span class="person-name">' + nameTop2 + '</span>' +
                 (nameBottom2 ? '<div style="font-size:11px;color:var(--text2);margin-top:2px;font-style:italic;">' + nameBottom2 + '</div>' : '');
               // Výrobní číslo — jen zobrazit, zamčený stav
-              const serialCellLocked = it.serial_number
+              const serialCellLocked = window.SERIAL_ADMIN
+                ? '<input type="text" value="' + esc(it.serial_number || '') + '" placeholder="—" maxlength="100" style="width:120px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:4px 8px;color:#8b5cf6;font-size:12px;font-family:monospace;font-weight:600;" onchange="updateOrderItemSerial(' + it.id + ',' + id + ',this.value,this)" title="Výrobní číslo — upravit smí jen Tomáš a Jan Holý">'
+                : it.serial_number
                 ? '<span style="font-family:monospace;font-size:12px;background:rgba(139,92,246,0.12);color:#8b5cf6;padding:3px 8px;border-radius:6px;font-weight:600;">' + esc(it.serial_number) + '</span>'
                 : '<span style="color:var(--text2);font-size:11px;">—</span>';
               itemsHtml += '<tr>';
