@@ -66,8 +66,8 @@ footer .slogan{color:var(--gold2);font-size:15px;margin-top:10px}
 @media(max-width:900px){.hodn{grid-template-columns:repeat(3,1fr);row-gap:26px}.hodn div:nth-child(4){border-left:0}}
 @media(max-width:820px){.g2,.g3,.fg,.cisla{grid-template-columns:1fr}section{padding:54px 0}
  .hero{min-height:0;display:block}.hero .foto{position:relative;width:100%;height:240px;background-position:center 18%}.hero .foto:before{background:linear-gradient(0deg,var(--g) 0%,rgba(0,61,41,0) 55%)}.hero .wrap{padding-top:22px;padding-bottom:54px}
- .wm{display:none}.burger{display:block}nav{display:none;position:absolute;left:0;right:0;top:74px;background:var(--g);flex-direction:column;padding:10px 16px 18px}nav.open{display:flex}nav a{padding:13px 10px;font-size:17px}nav a.akc{margin:8px 0 0}}
-@media(max-width:520px){.hodn{grid-template-columns:repeat(2,1fr)}.hodn div:nth-child(3),.hodn div:nth-child(5){border-left:0}.hodn div:nth-child(4){border-left:1px solid rgba(180,154,80,.4)}}
+ .wm{font-size:10.5px;letter-spacing:.26em}.mk{font-size:26px}.logo{gap:10px}.burger{display:block}nav{display:none;position:absolute;left:0;right:0;top:74px;background:var(--g);flex-direction:column;padding:10px 16px 18px}nav.open{display:flex}nav a{padding:13px 10px;font-size:17px}nav a.akc{margin:8px 0 0}}
+@media(max-width:520px){body{font-size:16px}.hero .btn,.form .btn{width:100%;justify-content:center;padding:15px 20px}.hero .tx>div[style]{flex-direction:column}h1{font-size:32px}.lead{font-size:16.5px}.ka{padding:20px}.cisla .ka b{font-size:30px}footer{line-height:2}.dok{flex-wrap:wrap}.dok .p{margin-left:54px}.hodn .p{font-size:38px}.hodn div{padding:6px 10px}.hodn{grid-template-columns:repeat(2,1fr)}.hodn div:nth-child(3),.hodn div:nth-child(5){border-left:0}.hodn div:nth-child(4){border-left:1px solid rgba(180,154,80,.4)}}
 `;
 
 function layout({ o, cesta, titulek, popis, telo, akcionar }) {
@@ -88,7 +88,7 @@ ${telo}
 <footer><div class="wrap"><div class="fg">
 <div><span class="mk" style="font-size:34px"><i>E</i><b></b><em>C</em></span><div class="wm" style="margin:10px 0 4px">ELVIOS CORP</div><div class="slogan">Building the future. Creating lasting value.</div><br><b>${esc(sp.nazev || 'Elvios Corp a.s.')}</b><br>${sp.sidlo ? esc(sp.sidlo) + '<br>' : ''}${sp.ico ? 'IČO ' + esc(sp.ico) : ''}${sp.dic ? ' · DIČ ' + esc(sp.dic) : ''}${sp.spisova_znacka ? '<br>' + esc(sp.spisova_znacka) : ''}</div>
 <div><b>Web</b><br><a href="/oznameni">Oznámení</a><br><a href="/dokumenty">Dokumenty</a><br><a href="/akcionar">Pro akcionáře</a></div>
-<div><b>Kontakt</b><br>${sp.email ? `<a href="mailto:${esc(sp.email)}">${esc(sp.email)}</a><br>` : ''}${sp.telefon ? esc(sp.telefon) : ''}</div></div>
+${sp.email || sp.telefon ? `<div><b>Kontakt</b><br>` : '<div>'}${sp.email ? `<a href="mailto:${esc(sp.email)}">${esc(sp.email)}</a><br>` : ''}${sp.telefon ? esc(sp.telefon) : ''}</div></div>
 <div class="disc">Informace na tomto webu mají informativní charakter a nejsou nabídkou ani výzvou k úpisu či koupi cenných papírů. © ${new Date().getFullYear()} ${esc(sp.nazev || 'Elvios Corp a.s.')}</div></div></footer>
 </body></html>`;
 }
