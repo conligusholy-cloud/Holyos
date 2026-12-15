@@ -190,9 +190,9 @@
       v.forEach(function (m, i) { if (m.role === 'user') posledniUser = i; if (m.role === 'agent') posledniAgent = i; });
       if (posledniAgent < 0) {
         if (posledniUser < 0) ((c.plan && c.plan.upresneni) || []).forEach(function (q) { out.push({ zdroj: 'Hlavní agent', q: q }); });
-      } else if (posledniUser < posledniAgent) {
-        var at = v[posledniAgent].at;
-        v.forEach(function (m) { if (m.role === 'agent' && m.at === at && m.data) (m.data.otazky || []).forEach(function (q) { out.push({ zdroj: m.agent, q: q }); }); });
+      } else {
+        // všechny otázky expertů, které přišly po poslední odpovědi uživatele (i od experta přidaného mimo kolo)
+        v.forEach(function (m, i) { if (m.role === 'agent' && i > posledniUser && m.data) (m.data.otazky || []).forEach(function (q) { out.push({ zdroj: m.agent, q: q }); }); });
       }
       OTEV = out; return out;
     }
@@ -289,7 +289,7 @@
       [].forEach.call(document.querySelectorAll('[data-add]'), function (x) { x.onclick = function () {
         var pr = x.getAttribute('data-add').split('|'), m = CASE.vlakno.filter(function (v) { return v.role === 'hlavni' && v.at === pr[0]; })[0];
         var n = m && m.data.navrhy[Number(pr[1])]; if (!n) return;
-        akce(x, 'Hlavní agent píše profil experta…', async function () { CASE = (await api('POST', '/pripady/' + CASE.id + '/pridat-experta', { at: pr[0], nazev: n.nazev, obor: n.obor, popis: n.popis })).pripad; vykresli(); });
+        akce(x, 'Hlavní agent píše profil experta a ten posuzuje případ…', async function () { CASE = (await api('POST', '/pripady/' + CASE.id + '/pridat-experta', { at: pr[0], nazev: n.nazev, obor: n.obor, popis: n.popis })).pripad; vykresli(); });
       }; });
       var b;
       if ((b = $('smaz'))) b.onclick = async function () { if (!confirm('Smazat celý případ?')) return; await api('DELETE', '/pripady/' + CASE.id); CASE = null; $('detail').innerHTML = '<div class="karta muted">Případ smazán.</div>'; seznam(); };

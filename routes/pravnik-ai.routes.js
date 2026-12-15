@@ -88,6 +88,36 @@ function vlaknoText(vlakno) {
   return t;
 }
 
+
+// Vstup pro experta: zadání, podklady, rozbor, dosavadní průběh a instrukce k odpovědi
+function agentVstup(c, vlakno) {
+  const plan = c.plan || {};
+  const kontext = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani + dokumentyText(c)
+    + (plan.shrnuti ? '\n\nROZBOR HLAVNÍHO AGENTA:\n' + plan.shrnuti : '')
+    + '\n\nDOSAVADNÍ PRŮBĚH (otázky expertů, odpovědi uživatele):\n' + (vlaknoText(vlakno) || '(zatím nic)');
+  const instrukce = '\n\nTvůj úkol: posuď případ výhradně z pohledu své oblasti. Neopakuj, co už zaznělo, navazuj na odpovědi uživatele. '
+    + 'Ptej se jen na to, co opravdu potřebuješ (max 5 otázek, konkrétních). Rizika hodnoť nizka/stredni/vysoka. '
+    + 'Doporučení musí být proveditelná. Pokud je něco mimo tvou oblast, jen to krátce označ v poznámce a řekni, který expert to má řešit. '
+    + 'Pokud v průběhu najdeš "OTÁZKA UŽIVATELE", kterou neřešil nikdo jiný a spadá do tvé oblasti, odpověz na ni v poli odpoved_na_dotaz (jinak nech prázdný řetězec).\n'
+    + 'Vrať POUZE JSON: {"otazky":["…"],"rizika":[{"text":"…","zavaznost":"nizka|stredni|vysoka"}],"doporuceni":["…"],"odpoved_na_dotaz":"odpověď na vlastní dotaz uživatele nebo prázdný řetězec","poznamka":"krátká poznámka nebo prázdný řetězec"}';
+  return kontext + instrukce;
+}
+async function spustAgenta(a, vstup) {
+  try {
+    const text = await zavolej(a.system_prompt + '\n\n' + UPOZORNENI, vstup, 3500);
+    const d = extractJson(text);
+    if (!d) return { agent: a, data: null, text: str(text, 4000) };
+    return { agent: a, data: {
+      otazky: pole(d.otazky, 600, 6),
+      rizika: (Array.isArray(d.rizika) ? d.rizika : []).slice(0, 10).map((r) => ({
+        text: str(r && (r.text || r), 800), zavaznost: ['nizka', 'stredni', 'vysoka'].includes(r && r.zavaznost) ? r.zavaznost : 'stredni' })).filter((r) => r.text),
+      doporuceni: pole(d.doporuceni, 800, 10), odpoved_na_dotaz: str(d.odpoved_na_dotaz, 3000), poznamka: str(d.poznamka, 1200),
+    } };
+  } catch (e) { return { agent: a, chyba: humanizeAiError(e) }; }
+}
+const zpravaExperta = (v, at) => ({ role: 'agent', agent_id: v.agent.id, agent: v.agent.nazev, at,
+  data: v.data || null, text: v.chyba ? 'Chyba: ' + v.chyba : (v.data ? '' : v.text) });
+
 function pripad(c) {
   return { id: c.id, nazev: c.nazev, zadani: c.zadani, stav: c.stav, plan: c.plan || null, tym: c.tym || [],
     vlakno: c.vlakno || [], souhrn: c.souhrn || null,
@@ -290,35 +320,10 @@ router.post('/pripady/:id/kolo', wrap(async (req, res) => {
   const tymIds = Array.isArray(c.tym) ? c.tym : [];
   if (!tymIds.length) return res.status(400).json({ error: 'Nejdřív sestavte tým.' });
   const agenti = await prisma.legalAgent.findMany({ where: { id: { in: tymIds }, active: true } });
-  const plan = c.plan || {};
-  const vlakno = Array.isArray(c.vlakno) ? c.vlakno : [];
-  const kontext = 'ZADÁNÍ PŘÍPADU:\n' + c.zadani + dokumentyText(c)
-    + (plan.shrnuti ? '\n\nROZBOR HLAVNÍHO AGENTA:\n' + plan.shrnuti : '')
-    + '\n\nDOSAVADNÍ PRŮBĚH (otázky expertů, odpovědi uživatele):\n' + (vlaknoText(vlakno) || '(zatím nic)');
-  const instrukce = '\n\nTvůj úkol: posuď případ výhradně z pohledu své oblasti. Neopakuj, co už zaznělo, navazuj na odpovědi uživatele. '
-    + 'Ptej se jen na to, co opravdu potřebuješ (max 5 otázek, konkrétních). Rizika hodnoť nizka/stredni/vysoka. '
-    + 'Doporučení musí být proveditelná. Pokud je něco mimo tvou oblast, jen to krátce označ v poznámce a řekni, který expert to má řešit. '
-    + 'Pokud v průběhu najdeš "OTÁZKA UŽIVATELE", kterou neřešil nikdo jiný a spadá do tvé oblasti, odpověz na ni v poli odpoved_na_dotaz (jinak nech prázdný řetězec).\n'
-    + 'Vrať POUZE JSON: {"otazky":["…"],"rizika":[{"text":"…","zavaznost":"nizka|stredni|vysoka"}],"doporuceni":["…"],"odpoved_na_dotaz":"odpověď na vlastní dotaz uživatele nebo prázdný řetězec","poznamka":"krátká poznámka nebo prázdný řetězec"}';
-  const vysledky = await Promise.all(agenti.map(async (a) => {
-    try {
-      const text = await zavolej(a.system_prompt + '\n\n' + UPOZORNENI, kontext + instrukce, 3500);
-      const d = extractJson(text);
-      if (!d) return { agent: a, data: null, text: str(text, 4000) };
-      const data = {
-        otazky: pole(d.otazky, 600, 6),
-        rizika: (Array.isArray(d.rizika) ? d.rizika : []).slice(0, 10).map((r) => ({
-          text: str(r && (r.text || r), 800), zavaznost: ['nizka', 'stredni', 'vysoka'].includes(r && r.zavaznost) ? r.zavaznost : 'stredni' })).filter((r) => r.text),
-        doporuceni: pole(d.doporuceni, 800, 10), odpoved_na_dotaz: str(d.odpoved_na_dotaz, 3000), poznamka: str(d.poznamka, 1200),
-      };
-      return { agent: a, data };
-    } catch (e) {
-      return { agent: a, chyba: humanizeAiError(e) };
-    }
-  }));
+  const kontext = agentVstup(c, Array.isArray(c.vlakno) ? c.vlakno : []);
+  const vysledky = await Promise.all(agenti.map((a) => spustAgenta(a, kontext)));
   const at = new Date().toISOString();
-  const nove = vysledky.map((v) => ({ role: 'agent', agent_id: v.agent.id, agent: v.agent.nazev, at,
-    data: v.data || null, text: v.chyba ? 'Chyba: ' + v.chyba : (v.data ? '' : v.text) }));
+  const nove = vysledky.map((v) => zpravaExperta(v, at));
   // znovu načíst, ať se nepřepíše odpověď, kterou uživatel mezitím poslal
   const cerstvy = await nacti(c.id);
   const celeVlakno = [...(cerstvy.vlakno || []), ...nove];
@@ -352,7 +357,9 @@ router.post('/pripady/:id/pridat-experta', wrap(async (req, res) => {
   const cerstvy = await nacti(c.id);
   const vlakno = (cerstvy.vlakno || []).map((m) => (m.role === 'hlavni' && m.at === b.at && m.data && m.data.navrhy)
     ? { ...m, data: { ...m.data, navrhy: m.data.navrhy.map((n) => (n.nazev === a.nazev ? { ...n, pridan: true } : n)) } } : m);
-  const u = await prisma.legalCase.update({ where: { id: c.id }, data: { tym: [...new Set([...(cerstvy.tym || []), ag.id])], vlakno } });
+  // Nový expert se hned podívá na případ, ať jeho otázky a rizika naskočí bez dalšího kola celého týmu
+  const vysl = await spustAgenta(ag, agentVstup(cerstvy, vlakno));
+  const u = await prisma.legalCase.update({ where: { id: c.id }, data: { tym: [...new Set([...(cerstvy.tym || []), ag.id])], vlakno: [...vlakno, zpravaExperta(vysl, new Date().toISOString())], stav: 'v_praci' } });
   res.json({ ok: true, pripad: pripad(u) });
 }));
 
