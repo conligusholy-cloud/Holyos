@@ -123,34 +123,49 @@ function renderEmailHtml({ title, body, link, linkLabel = 'Otevřít v HolyOS', 
   }
 
   // ── Elvios Corp a.s. (brand manuál: British Green #003D29, Champagne Gold #B49A50, Ivory Cream #FAF6ED) ──
+  // Odolné vůči tmavému režimu Outlooku: barvy přes bgcolor + background-image (gradient se neinvertuje),
+  // [data-ogsc]/[data-ogsb] pravidla pro Outlook.com / nový Outlook, logo E|C z buněk tabulky.
   if (brand === 'elvios') {
     const site = process.env.ELVIOS_PUBLIC_URL || 'https://www.elvios-corp.com';
     const eLink = link && link.startsWith('http') ? link : (link ? site + link : '');
     const bodyHtml = rawHtml ? String(rawHtml) : (body ? escapeHtml(body).replace(/\n/g, '<br>') : '');
     const sans = "Montserrat,'Segoe UI',Helvetica,Arial,sans-serif", text = "Lato,'Segoe UI',Helvetica,Arial,sans-serif", serif = "Merriweather,Georgia,'Times New Roman',serif";
+    const G = '#003D29', G3 = '#002a1c', AU = '#B49A50', IV = '#FAF6ED';
+    const pevne = (c) => `background-color:${c};background-image:linear-gradient(${c},${c});`;
+    const nadpis = title ? String(title).replace(/\s*[—–-]\s*Elvios Corp a\.s\.\s*$/, '') : '';
     return `<!DOCTYPE html>
-<html lang="cs"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Lato:wght@400;700&family=Merriweather:ital@1&display=swap" rel="stylesheet"></head>
-<body style="margin:0;padding:0;background:#FAF6ED;font-family:${text};color:#10241c;">
+<html lang="cs"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Lato:wght@400;700&family=Merriweather:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light only;supported-color-schemes:light only}
+[data-ogsb] .e-g{background-color:${G}!important}[data-ogsb] .e-g3{background-color:${G3}!important}[data-ogsb] .e-au{background-color:${AU}!important}[data-ogsb] .e-w{background-color:#ffffff!important}[data-ogsb] .e-iv{background-color:${IV}!important}
+[data-ogsc] .t-iv{color:${IV}!important}[data-ogsc] .t-au{color:${AU}!important}[data-ogsc] .t-g{color:${G}!important}[data-ogsc] .t-ink{color:#10241c!important}[data-ogsc] .t-mut{color:#7a857f!important}
+@media (prefers-color-scheme:dark){.e-g{background-color:${G}!important}.e-g3{background-color:${G3}!important}.e-au{background-color:${AU}!important}.t-iv{color:${IV}!important}.t-au{color:${AU}!important}}
+</style></head>
+<body class="e-iv" style="margin:0;padding:0;${pevne(IV)}font-family:${text};color:#10241c;">
   ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}${'&zwnj;&nbsp;'.repeat(70)}</div>` : ''}
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FAF6ED;padding:28px 12px;"><tr><td align="center">
-    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#ffffff;border:1px solid #e7e1d2;">
-      <tr><td align="center" style="background:#003D29;padding:34px 24px 28px;">
-        <div style="font-family:${sans};font-weight:800;font-size:40px;line-height:1;letter-spacing:-1px;"><span style="color:#FAF6ED;">E</span><span style="display:inline-block;width:2px;height:38px;background:#B49A50;margin:0 7px;vertical-align:-5px;"></span><span style="color:#B49A50;">C</span></div>
-        <div style="font-family:${sans};font-weight:600;font-size:12px;letter-spacing:6px;color:#FAF6ED;margin-top:12px;">ELVIOS&nbsp;CORP</div>
-        <div style="width:56px;height:1px;background:#B49A50;margin:16px auto 0;font-size:0;line-height:0;">&nbsp;</div>
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${IV}" class="e-iv" style="${pevne(IV)}padding:28px 12px;"><tr><td align="center">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" class="e-w" style="max-width:600px;background-color:#ffffff;border:1px solid #e7e1d2;">
+      <tr><td align="center" bgcolor="${G}" class="e-g" style="${pevne(G)}padding:34px 24px 28px;">
+        <table cellpadding="0" cellspacing="0" border="0" role="presentation"><tr>
+          <td class="t-iv" style="font-family:${sans};font-weight:800;font-size:42px;line-height:44px;color:${IV};">E</td>
+          <td style="padding:0 8px;"><table cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td width="2" height="40" bgcolor="${AU}" class="e-au" style="${pevne(AU)}width:2px;height:40px;font-size:0;line-height:0;">&nbsp;</td></tr></table></td>
+          <td class="t-au" style="font-family:${sans};font-weight:800;font-size:42px;line-height:44px;color:${AU};">C</td>
+        </tr></table>
+        <div class="t-iv" style="font-family:${sans};font-weight:600;font-size:12px;letter-spacing:6px;color:${IV};margin-top:12px;">ELVIOS&nbsp;CORP</div>
       </td></tr>
-      <tr><td style="height:3px;background:#B49A50;font-size:0;line-height:0;">&nbsp;</td></tr>
-      <tr><td style="padding:38px 40px 14px;">
-        ${title ? `<div style="font-family:${sans};font-weight:800;font-size:21px;line-height:1.3;color:#003D29;margin:0 0 20px;">${escapeHtml(String(title).replace(/\s*[—–-]\s*Elvios Corp a\.s\.\s*$/, ''))}</div>` : ''}
-        <div style="font-family:${text};font-size:16px;line-height:1.7;color:#10241c;">${bodyHtml}</div>
-        ${eLink && !noLink ? `<table cellpadding="0" cellspacing="0" border="0" style="margin:30px 0 8px;"><tr><td style="background:#B49A50;border-radius:6px;">
-          <a href="${escapeHtml(eLink)}" style="display:inline-block;padding:15px 34px;font-family:${sans};font-weight:800;font-size:15px;color:#003D29;text-decoration:none;letter-spacing:.3px;">${escapeHtml(linkLabel || 'Otevřít')}</a></td></tr></table>
-        <div style="font-size:12px;color:#7a857f;line-height:1.5;margin-top:14px;word-break:break-all;">Pokud tlačítko nefunguje, zkopírujte do prohlížeče:<br><a href="${escapeHtml(eLink)}" style="color:#003D29;">${escapeHtml(eLink)}</a></div>` : ''}
+      <tr><td height="3" bgcolor="${AU}" class="e-au" style="${pevne(AU)}height:3px;font-size:0;line-height:0;">&nbsp;</td></tr>
+      <tr><td class="e-w" bgcolor="#ffffff" style="background-color:#ffffff;padding:38px 40px 14px;">
+        ${nadpis ? `<div class="t-g" style="font-family:${sans};font-weight:800;font-size:21px;line-height:1.3;color:${G};margin:0 0 20px;">${escapeHtml(nadpis)}</div>` : ''}
+        <div class="t-ink" style="font-family:${text};font-size:16px;line-height:1.7;color:#10241c;">${bodyHtml}</div>
+        ${eLink && !noLink ? `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="margin:30px 0 8px;"><tr><td bgcolor="${AU}" class="e-au" style="${pevne(AU)}border-radius:6px;">
+          <a href="${escapeHtml(eLink)}" class="t-g" style="display:inline-block;padding:15px 34px;font-family:${sans};font-weight:800;font-size:15px;color:${G};text-decoration:none;letter-spacing:.3px;">${escapeHtml(linkLabel || 'Otevřít')}</a></td></tr></table>
+        <div class="t-mut" style="font-size:12px;color:#7a857f;line-height:1.5;margin-top:14px;word-break:break-all;">Pokud tlačítko nefunguje, zkopírujte do prohlížeče:<br><a href="${escapeHtml(eLink)}" class="t-g" style="color:${G};">${escapeHtml(eLink)}</a></div>` : ''}
       </td></tr>
-      <tr><td style="padding:22px 40px 34px;"><div style="border-top:1px solid #e7e1d2;padding-top:20px;font-family:${serif};font-style:italic;font-size:15px;color:#B49A50;">Building the future. Creating lasting value.</div></td></tr>
-      <tr><td align="center" style="background:#002a1c;padding:22px 24px;font-family:${text};font-size:12px;line-height:1.7;color:rgba(250,246,237,.7);">
-        <b style="color:#FAF6ED;font-family:${sans};">Elvios Corp a.s.</b> · IČO 29791391<br><a href="${escapeHtml(site)}" style="color:#B49A50;text-decoration:none;">${escapeHtml(site.replace(/^https?:\/\//, ''))}</a>
+      <tr><td class="e-w" bgcolor="#ffffff" style="background-color:#ffffff;padding:22px 40px 34px;"><div class="t-au" style="border-top:1px solid #e7e1d2;padding-top:20px;font-family:${serif};font-style:italic;font-size:15px;color:${AU};">Building the future. Creating lasting value.</div></td></tr>
+      <tr><td align="center" bgcolor="${G3}" class="e-g3" style="${pevne(G3)}padding:22px 24px;font-family:${text};font-size:12px;line-height:1.7;color:#c9cfc8;">
+        <b class="t-iv" style="color:${IV};font-family:${sans};">Elvios Corp a.s.</b> · IČO 29791391<br><a href="${escapeHtml(site)}" class="t-au" style="color:${AU};text-decoration:none;">${escapeHtml(site.replace(/^https?:\/\//, ''))}</a>
       </td></tr>
     </table>
   </td></tr></table>${pixelImg}
