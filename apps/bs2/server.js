@@ -1705,6 +1705,15 @@ app.get('/vybery', wrap(requireUser), wrap(async (req, res) => {
   res.send(V.supporterVybery(req.user, { rows, payout, msg: String(req.query.msg || '').slice(0, 200), err: String(req.query.err || '').slice(0, 200) }));
 }));
 // Žádost o výběr (tester) — měna podle účtu: Kč u korunových, € u eurových
+// Převod podílu na vyrovnávací účet na žádost uživatele (jen když nemá nárok na výběr — pod 100 Kč / 4 €)
+app.post('/vybery/prevod', wrap(requireUser), wrap(async (req, res) => {
+  if (!V.vyberyVisible(req.user)) return res.status(404).send(V.errorPage('Stránka nenalezena', 'Tato stránka neexistuje.', '/'));
+  const r = await VYR.bookPending(req.user.id);
+  if (!r.booked) return res.redirect('/vybery?err=' + encodeURIComponent('Není co převádět.'));
+  try { await log({ name: 'uživatel ' + (req.user.nick || req.user.id) }, 'balance_transfer', { id: req.user.id, amount: r.amount, months: r.booked }); } catch (e) { /* log nepovinný */ }
+  res.redirect('/vybery?msg=' + encodeURIComponent('Převedeno na vyrovnávací účet: ' + r.amount.toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (r.cur === 'EUR' ? ' €' : ' Kč') + '. Úročí se ode dne rozdělení výplaty.'));
+}));
+
 app.post('/vybery/request', wrap(requireUser), wrap(async (req, res) => {
   if (!V.vyberyVisible(req.user)) return res.status(404).send(V.errorPage('Stránka nenalezena', 'Tato stránka neexistuje.', '/'));
   if (!(await VYB_CHECK.allowed(req.user.id))) return res.redirect('/vybery');

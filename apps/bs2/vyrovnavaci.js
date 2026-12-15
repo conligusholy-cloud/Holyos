@@ -248,21 +248,38 @@ module.exports = function mountVyrovnavaci(app, ctx) {
     out.carry = has ? Math.max(0, r2(out.available - Math.max(0, r2((sp.pay || 0) - out.requested)))) : out.available;
     out.belowMin = out.available > 0 && out.available < out.min;
     // Pod minimem výběru (100 Kč / 4 €) si uživatel o výběr požádat nemůže — podíl pro vyrovnávací účet
-    // se mu proto připíše hned (každý měsíc jen jednou), částka k výběru se dál sčítá do dalších měsíců.
+    // si může převést sám tlačítkem (POST /vybery/prevod → bookPending); 30 % k výběru se dál sčítá.
     if (out.available < out.min) {
-      let booked = 0;
-      for (const x of pers) { try { const r = await bookUser(u, x.period, Number(x.avg_visits), 'automaticky (pod minimem výběru)', null, true); if (r.credit) booked++; } catch (e) { console.warn('[bs2] připsání na vyrovnávací účet:', e.message); } }
-      // dřív připsané automatiky (s datem připsání) posunout na den rozdělení výplaty — úročí se od něj
+      // dřív automaticky připsané pohyby (s datem připsání) posunout na den rozdělení výplaty — úročí se od něj
       try { const fx = await q(`UPDATE balance_entries SET value_date = LEAST(now(), ((to_date(period, 'YYYY-MM') + interval '1 month' + interval '${SPLIT_DAY - 1} days')::timestamp AT TIME ZONE 'Europe/Prague'))
         WHERE supporter_id=$1 AND kind='credit' AND created_by='automaticky (pod minimem výběru)' AND period IS NOT NULL
-          AND value_date > ((to_date(period, 'YYYY-MM') + interval '1 month' + interval '${SPLIT_DAY - 1} days')::timestamp AT TIME ZONE 'Europe/Prague')`, [id]); booked += fx.rowCount || 0; } catch (e) { console.warn('[bs2] datum úročení:', e.message); }
-      if (booked) { out.balance = ((await balances([id])).get(id) || {})[cur] || 0; await loadEntries(); }
+          AND value_date > ((to_date(period, 'YYYY-MM') + interval '1 month' + interval '${SPLIT_DAY - 1} days')::timestamp AT TIME ZONE 'Europe/Prague')`, [id]);
+        if (fx.rowCount) { out.balance = ((await balances([id])).get(id) || {})[cur] || 0; await loadEntries(); } } catch (e) { console.warn('[bs2] datum úročení:', e.message); }
+      const done = new Set((await q("SELECT period FROM balance_entries WHERE supporter_id=$1 AND kind='credit' AND period IS NOT NULL", [id])).rows.map((x) => x.period));
+      let pend = 0, n = 0; out.pendingList = [];
+      for (const x of pers) { if (done.has(x.period)) continue; const t = V.provizeVyplaty(u, { period: x.period, avgVisits: Number(x.avg_visits) }); const s2 = split(t.total, out.pct); if (s2.bal > 0) { pend += s2.bal; n++; out.pendingList.push({ period: x.period, amount: r2(s2.bal) }); } }
+      out.pendingBal = r2(pend); out.pendingMonths = n;
     }
     if (!has && out.available <= 0) out.available = null; // za minulý měsíc se teprve počítá a nic naspořeno není
     return out;
   }
 
-  return { DEFAULT_PCT, RATE_PA, pctOf, split, balances, detailHtml, payoutFor, bookOnRequest,
+  // Převod podílu pro vyrovnávací účet na žádost uživatele (jen pod minimem výběru): všechny zadané měsíce,
+  // které ještě připsané nejsou; úročí se ode dne rozdělení výplaty za daný měsíc.
+  async function bookPending(id) {
+    const o = await payoutFor(id);
+    if (!o || !(o.pendingBal > 0) || !(o.available < o.min)) return { booked: 0, amount: 0, cur: o ? o.cur : 'CZK' };
+    const u = (await q(`SELECT s.id, s.mig_position, s.payout_pct, partner_support->>'std_currency' AS std_currency, partner_support->>'std_total' AS std_total,
+      partner_support->>'std_expanze_all' AS std_expanze_all, partner_support->>'exp_invested' AS exp_invested, partner_support->>'position' AS legacy_position, partner_support->>'ov_exrate' AS ov_exrate, partner_support->>'ov_minvis' AS ov_minvis
+      FROM supporters s WHERE s.id=$1`, [id])).rows[0];
+    const start = ACC_START || (await q('SELECT min(period) AS p FROM vybery_periods WHERE avg_visits IS NOT NULL')).rows[0].p;
+    const pers = (await q('SELECT period, avg_visits FROM vybery_periods WHERE period >= $1 AND period <= $2 AND avg_visits IS NOT NULL ORDER BY period', [start, o.period])).rows;
+    let booked = 0;
+    for (const x of pers) { const r = await bookUser(u, x.period, Number(x.avg_visits), 'na žádost uživatele (pod minimem výběru)', null, true); if (r.credit) booked++; }
+    return { booked, amount: o.pendingBal, cur: o.cur };
+  }
+
+  return { DEFAULT_PCT, RATE_PA, pctOf, split, balances, detailHtml, payoutFor, bookOnRequest, bookPending,
     async bookedPeriod(period) { return (await q("SELECT count(*)::int AS n FROM balance_entries WHERE period=$1 AND kind='credit'", [period])).rows[0].n; } };
 };
 module.exports.DEFAULT_PCT = DEFAULT_PCT;
