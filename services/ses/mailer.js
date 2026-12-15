@@ -188,7 +188,7 @@ async function sesSenders() {
   const add = (raw, extra) => { const p = parseAddr(raw); const a = p.address.toLowerCase(); if (!a || !a.includes('@') || seen.has(a)) return; seen.add(a); out.push({ raw: String(raw).trim(), address: p.address, name: p.name, domain: a.split('@')[1], extra: !!extra }); };
   if (process.env.SMTP_FROM) add(process.env.SMTP_FROM, false);
   (await extraSenders()).forEach((s) => add(s, true));
-  ['GM_MAIL_FROM', 'LM_OFFER_FROM'].forEach((k) => { if (process.env[k]) add(process.env[k], true); }); // odesílatelé Laundromats (domena laundromats.eu je v SES ověřená)
+  ['GM_MAIL_FROM', 'LM_OFFER_FROM', 'ELVIOS_MAIL_FROM'].forEach((k) => { if (process.env[k]) add(process.env[k], true); }); // odesílatelé Laundromats (domena laundromats.eu je v SES ověřená)
   return out;
 }
 /** Vrátí odesílatele SES pro danou adresu „From" (nebo null, když adresa přes SES nejde).
