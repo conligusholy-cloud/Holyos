@@ -8,6 +8,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const H = require('./holyos');
 const S = require('./stranky');
+const P = require('./portal');
 
 const PORT = process.env.PORT || 8080;
 const PUBLIC_URL = String(process.env.PUBLIC_URL || 'https://www.elvios-corp.com').replace(/\/$/, '');
@@ -43,12 +44,19 @@ app.get('/oznameni', w(async (req, res) => posli(res, S.oznameni(await H.obsah()
 app.get('/dokumenty', w(async (req, res) => posli(res, S.dokumenty(await H.obsah(), !!akcionar(req)), true)));
 app.get('/kontakt', w(async (req, res) => posli(res, S.kontakt(await H.obsah(), !!akcionar(req)), true)));
 
-app.get('/akcionar', w(async (req, res) => {
+// Akcionářský účet: /akcionar (přehled) a /akcionar/<sekce>
+const ucet = (sekce) => w(async (req, res) => {
   const o = await H.obsah(), sid = akcionar(req);
-  if (!sid) return posli(res, S.prihlaseni(o), true);
-  try { posli(res, S.portal(o, await H.api('GET', '/akcionar/' + encodeURIComponent(sid))), true); }
-  catch (e) { nastavCookie(res, '', 0); posli(res, S.prihlaseni(o, { ok: false, text: 'Přihlášení vypršelo nebo účet není aktivní. Přihlaste se prosím znovu.' }), true); }
-}));
+  if (!sid) return sekce ? res.redirect(302, '/akcionar') : posli(res, S.prihlaseni(o), true);
+  let d;
+  try { d = await H.api('GET', '/akcionar/' + encodeURIComponent(sid)); }
+  catch (e) {
+    if (e.status === 404 || e.status === 401 || e.status === 403) { nastavCookie(res, '', 0); return posli(res, S.prihlaseni(o, { ok: false, text: 'Přihlášení vypršelo nebo účet není aktivní. Přihlaste se prosím znovu.' }), true); }
+    throw e;
+  }
+  posli(res, P.SEKCE[sekce](d), true);
+});
+app.get('/akcionar', ucet(''));
 app.post('/akcionar/prihlaseni', w(async (req, res) => {
   const o = await H.obsah();
   try { await H.api('POST', '/prihlaseni', { email: String(req.body.email || '') }); }
@@ -68,6 +76,7 @@ app.get('/akcionar/vstup', w(async (req, res) => {
   } catch (e) { posli(res, S.prihlaseni(o, { ok: false, text: e.message || 'Odkaz je neplatný.' }), true); }
 }));
 app.get('/akcionar/odhlasit', (req, res) => { nastavCookie(res, '', 0); res.redirect(302, '/'); });
+Object.keys(P.SEKCE).filter(Boolean).forEach((k) => app.get('/akcionar/' + k, ucet(k)));
 
 // Soubory dokumentů (veřejné všem, „pro akcionáře" jen přihlášeným)
 app.get('/soubor/:id', w(async (req, res) => {

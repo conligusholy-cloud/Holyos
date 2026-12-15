@@ -51,6 +51,7 @@
       <button class="tab-btn active" data-t="spol" type="button">🏛️ Společnost a texty</button>
       <button class="tab-btn" data-t="ozn" type="button">📣 Oznámení</button>
       <button class="tab-btn" data-t="dok" type="button">📄 Dokumenty</button>
+      <button class="tab-btn" data-t="ucet" type="button">📈 Akcionářský účet</button>
       <button class="tab-btn" data-t="akc" type="button">👥 Akcionáři</button>
     </div>
 
@@ -104,10 +105,30 @@
       <div id="dokumenty"></div>
     </div>
 
+    <div class="content" id="t-ucet" style="display:none">
+      <p class="muted" style="margin-top:0">Údaje pro účet akcionáře na webu (přehled, graf hodnoty, dividendy, valné hromady, emise). Ukládají se tlačítkem <b>Uložit změny</b> nahoře.</p>
+      <div class="karta"><h3>Akcie a ocenění</h3>
+        <div class="mrizka m3" style="grid-template-columns:repeat(3,1fr)">
+          <div><span class="k">Aktuální cena akcie B (Kč)</span><input data-c="akcie.cena_b" type="number" step="0.01" min="0"></div>
+          <div><span class="k">Jmenovitá hodnota akcie B (Kč)</span><input data-c="akcie.jmenovita_b" type="number" step="0.01" min="0"></div>
+          <div><span class="k">Akcií B celkem vydáno (ks)</span><input data-c="akcie.celkem_b" type="number" min="0"></div>
+          <div><span class="k">Aktuální cena akcie A (Kč)</span><input data-c="akcie.cena_a" type="number" step="0.01" min="0"></div>
+          <div><span class="k">Jmenovitá hodnota akcie A (Kč)</span><input data-c="akcie.jmenovita_a" type="number" step="0.01" min="0"></div>
+          <div><span class="k">Akcií A celkem vydáno (ks)</span><input data-c="akcie.celkem_a" type="number" min="0"></div>
+        </div>
+        <p class="muted" style="margin:8px 0 0">Podíl na zisku akcionáře = jeho akcie B ÷ akcie B celkem. Hodnota podílu = akcie × aktuální cena.</p>
+      </div>
+      <div class="karta"><h3>Vývoj ceny akcie (body grafu)</h3><div class="bar"><button class="g" type="button" data-pridat="vyvoj_ceny">+ Přidat ocenění</button></div><div id="l-vyvoj_ceny"></div></div>
+      <div class="karta"><h3>Dividendy</h3><div class="bar"><button class="g" type="button" data-pridat="dividendy">+ Přidat dividendu</button><span class="muted">Částka na 1 akcii B; akcionáři se dopočítá podle počtu jeho akcií.</span></div><div id="l-dividendy"></div></div>
+      <div class="karta"><h3>Valné hromady</h3><div class="bar"><button class="g" type="button" data-pridat="valne_hromady">+ Přidat valnou hromadu</button></div><div id="l-valne_hromady"></div></div>
+      <div class="karta"><h3>Emise akcií</h3><div class="bar"><button class="g" type="button" data-pridat="emise">+ Přidat emisi</button></div><div id="l-emise"></div></div>
+      <div class="karta"><h3>Podpora pro akcionáře</h3><div class="mrizka m2"><div><span class="k">E-mail</span><input data-c="podpora.email"></div><div><span class="k">Telefon</span><input data-c="podpora.telefon"></div></div></div>
+    </div>
+
     <div class="content" id="t-akc" style="display:none">
       <div class="bar"><button class="g" type="button" id="akc-pridat">+ Přidat akcionáře</button><button class="p" type="button" id="akc-ulozit">Uložit akcionáře</button><span class="soucet" id="akc-soucet"></span></div>
       <p class="muted" style="margin-top:-4px">Akcionář se na webu přihlásí odkazem poslaným na zde uvedený e-mail (bez hesla). Neaktivní akcionář se nepřihlásí. Evidence slouží jen pro přístup na web — oficiální seznam akcionářů vede společnost / CDCP.</p>
-      <div style="overflow-x:auto"><table class="t"><thead><tr><th>Jméno / firma</th><th>E-mail pro přihlášení</th><th>Telefon</th><th>Akcie A</th><th>Akcie B</th><th>Aktivní</th><th>Poznámka</th><th>Poslední přihlášení</th><th></th></tr></thead><tbody id="akcionari"></tbody></table></div>
+      <div style="overflow-x:auto"><table class="t"><thead><tr><th>Jméno / firma</th><th>E-mail pro přihlášení</th><th>Telefon</th><th>Akcie A</th><th>Akcie B</th><th>Vstup (datum)</th><th>Investováno (Kč)</th><th>Aktivní</th><th>Poznámka</th><th>Poslední přihlášení</th><th></th></tr></thead><tbody id="akcionari"></tbody></table></div>
       <div id="akc-log" style="margin-top:22px"></div>
     </div>
   </div>
@@ -145,6 +166,31 @@
     $('organy').addEventListener('input', function (e) { var r = e.target.closest('[data-i]'); if (!r || !e.target.dataset.f) return; O.organy[+r.dataset.i][e.target.dataset.f] = e.target.value; zmena(); });
     $('organy').addEventListener('click', function (e) { if (!e.target.classList.contains('smaz')) return; O.organy.splice(+e.target.closest('[data-i]').dataset.i, 1); zmena(); kresliOrgany(); });
     $('org-pridat').onclick = function () { O.organy.push({ jmeno: '', funkce: '', od: '' }); zmena(); kresliOrgany(); };
+
+    // Akcionářský účet — obecný editor seznamů
+    var SEZ = {
+      vyvoj_ceny: { nove: function () { return { datum: new Date().toISOString().slice(0, 10), cena_b: '', cena_a: '' }; }, pole: [['datum', 'Datum ocenění', 'date'], ['cena_b', 'Cena akcie B (Kč)', 'number'], ['cena_a', 'Cena akcie A (Kč, volitelně)', 'number']] },
+      dividendy: { nove: function () { return { obdobi: '', datum: '', na_akcii: '', stav: 'vyplaceno', popis: '' }; }, pole: [['obdobi', 'Období (např. 2026 nebo IV/2027)', 'text'], ['datum', 'Datum výplaty', 'date'], ['na_akcii', 'Na 1 akcii B (Kč)', 'number'], ['stav', 'Stav', [['vyplaceno', 'Vyplaceno'], ['planovano', 'Předpoklad']]], ['popis', 'Poznámka', 'text']] },
+      valne_hromady: { nove: function () { return { nazev: 'Řádná valná hromada', datum: '', misto: '', stav: 'pripravovana', popis: '' }; }, pole: [['nazev', 'Název', 'text'], ['datum', 'Datum', 'date'], ['misto', 'Místo / forma', 'text'], ['stav', 'Stav', [['pripravovana', 'Připravována'], ['svolana', 'Svolána'], ['probehla', 'Proběhla']]], ['popis', 'Program / informace', 'area']] },
+      emise: { nove: function () { return { nazev: '', od: '', do: '', cena: '', pocet: '', stav: 'pripravovana', popis: '' }; }, pole: [['nazev', 'Název emise', 'text'], ['od', 'Od', 'date'], ['do', 'Do', 'date'], ['cena', 'Emisní kurz (Kč/akcie)', 'number'], ['pocet', 'Počet akcií', 'number'], ['stav', 'Stav', [['pripravovana', 'Připravována'], ['probiha', 'Probíhá'], ['ukoncena', 'Ukončena']]], ['popis', 'Popis', 'area']] },
+    };
+    function kresliSez(k) {
+      var d = SEZ[k], l = O[k] = O[k] || [];
+      $('l-' + k).innerHTML = l.map(function (x, i) {
+        return '<div class="radek" data-s="' + k + '" data-i="' + i + '"><div class="mrizka" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">' + d.pole.map(function (p) {
+          var v = x[p[0]] == null ? '' : x[p[0]], inp;
+          if (Array.isArray(p[2])) inp = '<select data-f="' + p[0] + '">' + p[2].map(function (o) { return '<option value="' + o[0] + '"' + (v === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+          else if (p[2] === 'area') inp = '<textarea data-f="' + p[0] + '" style="min-height:60px">' + esc(v) + '</textarea>';
+          else inp = '<input data-f="' + p[0] + '" type="' + p[2] + '"' + (p[2] === 'number' ? ' step="0.01" min="0"' : '') + ' value="' + esc(v) + '">';
+          return '<div' + (p[2] === 'area' ? ' style="grid-column:1/-1"' : '') + '><span class="k">' + p[1] + '</span>' + inp + '</div>';
+        }).join('') + '</div><div style="margin-top:8px"><button class="smaz" type="button">Smazat</button></div></div>';
+      }).join('') || '<p class="muted">Zatím nic.</p>';
+    }
+    ['input', 'change'].forEach(function (ev) { $('t-ucet').addEventListener(ev, function (e) { var r = e.target.closest('[data-s]'); if (!r || !e.target.dataset.f) return; O[r.dataset.s][+r.dataset.i][e.target.dataset.f] = e.target.value; zmena(); }); });
+    $('t-ucet').addEventListener('click', function (e) {
+      if (e.target.dataset.pridat) { var k = e.target.dataset.pridat; (O[k] = O[k] || []).unshift(SEZ[k].nove()); zmena(); kresliSez(k); return; }
+      if (e.target.classList.contains('smaz')) { var r = e.target.closest('[data-s]'); if (!r || !confirm('Smazat položku?')) return; O[r.dataset.s].splice(+r.dataset.i, 1); zmena(); kresliSez(r.dataset.s); }
+    });
 
     // Oznámení
     function kresliOzn() {
@@ -193,9 +239,10 @@
       $('akcionari').innerHTML = A.map(function (a, i) {
         return '<tr data-i="' + i + '"><td><input data-f="jmeno" value="' + esc(a.jmeno) + '" style="min-width:160px"></td><td><input data-f="email" type="email" value="' + esc(a.email) + '" style="min-width:180px"></td><td><input data-f="telefon" value="' + esc(a.telefon) + '" style="min-width:110px"></td>'
           + '<td><input data-f="akcie_a" type="number" min="0" value="' + (a.akcie_a || 0) + '" style="width:80px"></td><td><input data-f="akcie_b" type="number" min="0" value="' + (a.akcie_b || 0) + '" style="width:90px"></td>'
+          + '<td><input data-f="vstup_datum" type="date" value="' + esc(a.vstup_datum) + '" style="width:140px"></td><td><input data-f="vstup_hodnota" type="number" min="0" step="0.01" value="' + (a.vstup_hodnota || '') + '" style="width:120px"></td>'
           + '<td style="text-align:center"><input data-f="aktivni" type="checkbox" style="width:auto"' + (a.aktivni !== false ? ' checked' : '') + '></td><td><input data-f="poznamka" value="' + esc(a.poznamka) + '" style="min-width:140px"></td>'
           + '<td class="muted">' + (a.posledni_prihlaseni ? new Date(a.posledni_prihlaseni).toLocaleString('cs-CZ') : '—') + '</td><td><button class="smaz" type="button">🗑</button></td></tr>';
-      }).join('') || '<tr><td colspan="9" class="muted">Zatím žádní akcionáři.</td></tr>';
+      }).join('') || '<tr><td colspan="11" class="muted">Zatím žádní akcionáři.</td></tr>';
       var sa = A.reduce(function (s, a) { return s + (+a.akcie_a || 0); }, 0), sb = A.reduce(function (s, a) { return s + (+a.akcie_b || 0); }, 0);
       $('akc-soucet').textContent = A.length + ' akcionářů · akcie A ' + sa.toLocaleString('cs-CZ') + ' · akcie B ' + sb.toLocaleString('cs-CZ');
     }
@@ -209,10 +256,10 @@
     $('ulozit').onclick = async function () {
       try { stav('Ukládám…'); O = (await api('PUT', '/obsah', { obsah: O })).obsah; SPINAVE = false; $('ulozit').disabled = true; kresliVse(); stav('Uloženo — na webu do minuty', 'ok'); } catch (err) { stav(err.message, 'err'); }
     };
-    function kresliVse() { kresliSpol(); kresliOzn(); kresliDok(); }
+    function kresliVse() { kresliSpol(); kresliOzn(); kresliDok(); Object.keys(SEZ).forEach(kresliSez); }
     document.querySelectorAll('.tab-btn').forEach(function (b) { b.addEventListener('click', function () {
       document.querySelectorAll('.tab-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
-      ['spol', 'ozn', 'dok', 'akc'].forEach(function (t) { $('t-' + t).style.display = t === b.dataset.t ? '' : 'none'; });
+      ['spol', 'ozn', 'dok', 'ucet', 'akc'].forEach(function (t) { $('t-' + t).style.display = t === b.dataset.t ? '' : 'none'; });
     }); });
     window.addEventListener('beforeunload', function (e) { if (SPINAVE) { e.preventDefault(); e.returnValue = ''; } });
     (async function () {

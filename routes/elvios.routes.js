@@ -22,6 +22,8 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 
 const s = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 const pole = (v) => (Array.isArray(v) ? v : []);
 const cislo = (v) => { const n = parseInt(String(v == null ? '' : v).replace(/\s/g, ''), 10); return Number.isFinite(n) && n >= 0 ? n : 0; };
+const des = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0; };
+const datumOk = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(s(v, 10)) ? s(v, 10) : '');
 const nid = (p) => p + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
 
 const VYCHOZI = {
@@ -36,6 +38,13 @@ const VYCHOZI = {
   organy: [],
   oznameni: [],
   dokumenty: [],
+  // Akcionářský účet: parametry akcií, vývoj ceny, dividendy, valné hromady, emise, podpora
+  akcie: { jmenovita_a: 20000, cena_a: 20000, celkem_a: 100, jmenovita_b: 1, cena_b: 10000, celkem_b: 12500 },
+  vyvoj_ceny: [],
+  dividendy: [],
+  valne_hromady: [],
+  emise: [],
+  podpora: { email: 'info@elvios-corp.com', telefon: '' },
 };
 
 function ocisti(v) {
@@ -53,11 +62,23 @@ function ocisti(v) {
     dokumenty: pole(b.dokumenty).slice(0, 300).map((d) => ({ id: s(d.id, 40), nazev: s(d.nazev, 200), kategorie: s(d.kategorie, 80), datum: s(d.datum, 20),
       pro: d.pro === 'akcionari' ? 'akcionari' : 'verejne', soubor: d.soubor && typeof d.soubor === 'object' ? { jmeno: s(d.soubor.jmeno, 200), typ: s(d.soubor.typ, 100), velikost: cislo(d.soubor.velikost) } : null }))
       .filter((d) => d.id && d.nazev),
+    akcie: (() => { const a = b.akcie && typeof b.akcie === 'object' ? b.akcie : VYCHOZI.akcie;
+      return Object.fromEntries(Object.keys(VYCHOZI.akcie).map((k) => [k, k in a ? des(a[k]) : VYCHOZI.akcie[k]])); })(),
+    vyvoj_ceny: pole(b.vyvoj_ceny).slice(0, 500).map((x) => ({ datum: datumOk(x.datum), cena_b: des(x.cena_b), cena_a: des(x.cena_a) })).filter((x) => x.datum && x.cena_b)
+      .sort((x, y) => x.datum.localeCompare(y.datum)),
+    dividendy: pole(b.dividendy).slice(0, 300).map((x) => ({ id: s(x.id, 40) || nid('d'), datum: datumOk(x.datum), obdobi: s(x.obdobi, 40), na_akcii: des(x.na_akcii),
+      stav: x.stav === 'planovano' ? 'planovano' : 'vyplaceno', popis: s(x.popis, 500) })).filter((x) => x.datum || x.obdobi),
+    valne_hromady: pole(b.valne_hromady).slice(0, 200).map((x) => ({ id: s(x.id, 40) || nid('v'), datum: datumOk(x.datum), nazev: s(x.nazev, 200), misto: s(x.misto, 200),
+      stav: ['pripravovana', 'svolana', 'probehla'].includes(x.stav) ? x.stav : 'pripravovana', popis: s(x.popis, 5000) })).filter((x) => x.nazev),
+    emise: pole(b.emise).slice(0, 100).map((x) => ({ id: s(x.id, 40) || nid('e'), nazev: s(x.nazev, 200), od: datumOk(x.od), do: datumOk(x.do), cena: des(x.cena),
+      pocet: cislo(x.pocet), stav: ['pripravovana', 'probiha', 'ukoncena'].includes(x.stav) ? x.stav : 'pripravovana', popis: s(x.popis, 5000) })).filter((x) => x.nazev),
+    podpora: { email: s(b.podpora && b.podpora.email, 160) || VYCHOZI.podpora.email, telefon: s(b.podpora && b.podpora.telefon, 60) },
   };
 }
 function ocistiAkc(v) {
   return pole(v).slice(0, 5000).map((a) => ({ id: s(a.id, 40) || nid('a'), jmeno: s(a.jmeno, 160), email: s(a.email, 200).toLowerCase(), telefon: s(a.telefon, 60),
     akcie_a: cislo(a.akcie_a), akcie_b: cislo(a.akcie_b), aktivni: a.aktivni !== false, poznamka: s(a.poznamka, 1000),
+    vstup_datum: datumOk(a.vstup_datum), vstup_hodnota: des(a.vstup_hodnota),
     posledni_prihlaseni: s(a.posledni_prihlaseni, 40) })).filter((a) => a.jmeno || a.email);
 }
 async function nacti() { const v = await settings.getSetting(KEY, { type: 'json', defaultValue: null }).catch(() => null); return ocisti(v || VYCHOZI); }
@@ -208,8 +229,10 @@ serviceRouter.get('/akcionar/:sid', async (req, res, next) => {
     const a = (await nactiAkc()).find((x) => x.id === req.params.sid && x.aktivni);
     if (!a) return res.status(404).json({ error: 'Akcionář nenalezen' });
     const o = await nacti();
-    res.json({ akcionar: { jmeno: a.jmeno, email: a.email, akcie_a: a.akcie_a, akcie_b: a.akcie_b },
-      oznameni: o.oznameni, dokumenty: o.dokumenty });
+    res.json({ akcionar: { jmeno: a.jmeno, email: a.email, telefon: a.telefon, akcie_a: a.akcie_a, akcie_b: a.akcie_b,
+        vstup_datum: a.vstup_datum, vstup_hodnota: a.vstup_hodnota, posledni_prihlaseni: a.posledni_prihlaseni },
+      oznameni: o.oznameni, dokumenty: o.dokumenty, spolecnost: o.spolecnost, akcie: o.akcie, vyvoj_ceny: o.vyvoj_ceny,
+      dividendy: o.dividendy, valne_hromady: o.valne_hromady, emise: o.emise, podpora: o.podpora });
   } catch (e) { next(e); }
 });
 // Soubor dokumentu: veřejný komukoli, „pro akcionáře" jen s platným sid
