@@ -1765,8 +1765,9 @@ router.post('/orders/:id/items', async (req, res, next) => {
 function smiMenitVyrobniCislo(user) {
   const person = user && user.person;
   if (!person) return false;
-  const fn = String(person.first_name || '').trim().toLowerCase(), ln = String(person.last_name || '').trim().toLowerCase();
-  return ln === 'holý' && (fn === 'tomáš' || fn === 'jan');
+  const nz = (x) => String(x || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const fn = nz(person.first_name), ln = nz(person.last_name);
+  return ln === 'holy' && (fn === 'tomas' || fn === 'jan');
 }
 
 // PUT /api/wh/orders/:orderId/items/:itemId
