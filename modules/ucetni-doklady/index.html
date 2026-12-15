@@ -966,7 +966,7 @@
       if (!confirm('Vystavit daňový doklad k platbě k záloze ' + number + ' s DUZP ' + d + '?\nZáloha se zároveň označí jako uhrazená.')) return;
       const body = { date: m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') };
       if (String(a).trim()) body.amount = Number(String(a).replace(/\s/g, '').replace(',', '.'));
-      const r = await fetch('/api/accounting/invoices/' + id + '/tax-receipt', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await fetch('/api/accounting/invoices/' + id + '/tax-receipt', { method: 'POST', credentials: 'include', headers: authHeaders(), body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { alert('Nelze vystavit: ' + (j.error || r.status)); return; }
       alert('Vystaven daňový doklad ' + j.invoice_number + ' (' + Number(j.total).toLocaleString('cs-CZ') + ' ' + cur + '). Najdeš ho ve Vydaných; zákazníkovi ho pošli tlačítkem 📧 Odeslat zákazníkovi.');
@@ -979,6 +979,8 @@
       ['received', 'Faktura přijatá'], ['tax_receipt_received', 'Daňový doklad k platbě (přijatý) — po zaplacení zálohy'], ['proforma_received', 'Zálohová faktura přijatá'], ['credit_note_received', 'Dobropis přijatý'],
       ['issued', 'Faktura vydaná'], ['tax_receipt', 'Daňový doklad k platbě (vydaný)'], ['proforma_issued', 'Zálohová faktura vydaná'], ['credit_note_issued', 'Dobropis vydaný'],
     ];
+    window.issueTaxReceipt = issueTaxReceipt; // volá se z onclick v detailu dokladu
+
     async function changeDocType(invoiceId) {
       const r0 = await api('GET', '/api/accounting/invoices/' + invoiceId);
       if (r0.status !== 200) return alert('Nelze načíst doklad');
