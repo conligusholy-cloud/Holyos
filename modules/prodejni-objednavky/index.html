@@ -3325,6 +3325,11 @@
       try {
         var res = await fetch('/api/wh/orders/' + PP.orderId + '/payments/' + pid + '/invoice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
         var d = await res.json();
+        if (res.status === 409 && d.code === 'unpaid_deposits') {
+          if (!confirm('⚠ ' + d.error + '\n\nDoporučení: nejdřív počkej na úhradu zálohy a daňový doklad.\n\nPřesto vystavit finální fakturu na celou cenu?')) return false;
+          res = await fetch('/api/wh/orders/' + PP.orderId + '/payments/' + pid + '/invoice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force: true }) });
+          d = await res.json();
+        }
         if (!res.ok) { alert('Nelze vystavit: ' + (d.error || res.status)); return false; }
         if (!skipConfirm) {
           await loadPayPlan(PP.orderId);

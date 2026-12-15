@@ -204,6 +204,11 @@ async function issueInvoiceForPayment(paymentId, opts = {}) {
   const base = baseOf(order, p.order_item);
   const net = amountOf(p, base);
   if (net <= 0) throw Object.assign(new Error('Částka splátky je 0'), { status: 400 });
+  // Finální faktura odečítá jen ZAPLACENÉ zálohy — upozornit, když nějaká záloha ještě zaplacená není
+  if (p.kind === 'final' && !opts.force) {
+    const nezapl = await db.orderPayment.findMany({ where: { order_id: p.order_id, order_item_id: p.order_item_id, kind: 'deposit', paid: false, id: { not: p.id } }, include: { invoice: { select: { invoice_number: true } } } });
+    if (nezapl.length) throw Object.assign(new Error('Zálohy ' + nezapl.map((x) => (x.invoice ? x.invoice.invoice_number : 'bez faktury')).join(', ') + ' ještě nejsou zaplacené (bez daňového dokladu) — finální faktura by je neodečetla a zákazník by platil celou cenu.'), { status: 409, code: 'unpaid_deposits' });
+  }
 
   const { generateInvoiceNumber } = require('../accountant/invoice-numbering');
   const isForeign = (order.currency || 'CZK') !== 'CZK';

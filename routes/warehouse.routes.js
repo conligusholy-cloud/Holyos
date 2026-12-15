@@ -1299,9 +1299,9 @@ router.put('/orders/:id/payments', async (req, res, next) => {
 router.post('/orders/:id/payments/:pid/invoice', async (req, res, next) => {
   try {
     const pp = require('../services/orders/payment-plan');
-    const r = await pp.issueInvoiceForPayment(parseInt(req.params.pid, 10), { createdByUserId: (req.user && req.user.id) || null, actor: (req.user && (req.user.username || req.user.email)) || 'uživatel' });
+    const r = await pp.issueInvoiceForPayment(parseInt(req.params.pid, 10), { force: !!(req.body && req.body.force), createdByUserId: (req.user && req.user.id) || null, actor: (req.user && (req.user.username || req.user.email)) || 'uživatel' });
     res.json(r);
-  } catch (err) { if (err.status) return res.status(err.status).json({ error: err.message }); next(err); }
+  } catch (err) { if (err.status) return res.status(err.status).json({ error: err.message, code: err.code }); next(err); }
 });
 router.post('/orders/:id/payments/:pid/sent', async (req, res, next) => {
   try {
