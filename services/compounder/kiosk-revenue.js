@@ -5,7 +5,7 @@
 
 function baseTxUrl() {
   return (process.env.SIS_KIOSK_TX_API_URL
-    || (process.env.SIS_KIOSK_API_URL ? process.env.SIS_KIOSK_API_URL.replace(/kiosk-values\/?$/, 'kiosk-transactions') : 'https://sis-test.infinitygrid.cloud/api/public/kiosk-transactions')
+    || (process.env.SIS_KIOSK_API_URL ? process.env.SIS_KIOSK_API_URL.replace(/kiosk-values\/?$/, 'kiosk-transactions') : 'https://sis.infinitygrid.cloud/api/public/kiosk-transactions')
   ).replace(/\/$/, '');
 }
 

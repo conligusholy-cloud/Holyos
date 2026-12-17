@@ -434,7 +434,7 @@ let _geoRunning = false;
 async function fetchSisKiosks() {
   const apiKey = process.env.SIS_KIOSK_API_KEY;
   if (!apiKey) return [];
-  const apiUrl = process.env.SIS_KIOSK_API_URL || 'https://sis-test.infinitygrid.cloud/api/public/kiosk-values';
+  const apiUrl = process.env.SIS_KIOSK_API_URL || 'https://sis.infinitygrid.cloud/api/public/kiosk-values';
   const ctrl = new AbortController();
   const to = setTimeout(() => ctrl.abort(), 12000);
   try {

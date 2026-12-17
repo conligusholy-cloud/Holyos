@@ -13,7 +13,7 @@ function loadEnv() {
 }
 const env = loadEnv();
 const API_KEY = process.env.SIS_KIOSK_API_KEY || env.SIS_KIOSK_API_KEY;
-const VALUES_URL = (process.env.SIS_KIOSK_API_URL || env.SIS_KIOSK_API_URL || 'https://sis-test.infinitygrid.cloud/api/public/kiosk-values').replace(/\/$/, '');
+const VALUES_URL = (process.env.SIS_KIOSK_API_URL || env.SIS_KIOSK_API_URL || 'https://sis.infinitygrid.cloud/api/public/kiosk-values').replace(/\/$/, '');
 const TX_URL = (process.env.SIS_KIOSK_TX_API_URL || env.SIS_KIOSK_TX_API_URL || VALUES_URL.replace(/kiosk-values\/?$/, 'kiosk-transactions')).replace(/\/$/, '');
 const CZ = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen', 'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec'];
 const norm = (s) => (s == null ? '' : String(s)).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

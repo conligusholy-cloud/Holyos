@@ -16,7 +16,7 @@ const CAT_NAME = { rent: 'nájem lokality', energy: 'energie / média', parts_se
 async function kioskContext(code) {
   try {
     const key = process.env.SIS_KIOSK_API_KEY; if (!key) return {};
-    const url = process.env.SIS_KIOSK_API_URL || 'https://sis-test.infinitygrid.cloud/api/public/kiosk-values';
+    const url = process.env.SIS_KIOSK_API_URL || 'https://sis.infinitygrid.cloud/api/public/kiosk-values';
     const r = await fetch(url, { headers: { 'X-API-Key': key, Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
     if (!r.ok) return {};
     const j = await r.json(); const list = Array.isArray(j) ? j : (j.kiosks || j.data || []);

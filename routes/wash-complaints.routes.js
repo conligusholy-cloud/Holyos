@@ -61,7 +61,7 @@ async function loadPlaces() {
   const key = process.env.SIS_KIOSK_API_KEY;
   if (key) {
     try {
-      const url = process.env.SIS_KIOSK_API_URL || 'https://sis-test.infinitygrid.cloud/api/public/kiosk-values';
+      const url = process.env.SIS_KIOSK_API_URL || 'https://sis.infinitygrid.cloud/api/public/kiosk-values';
       const r = await fetch(url, { headers: { 'X-API-Key': key, Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
       if (r.ok) { const j = await r.json(); if (Array.isArray(j.kiosks)) kiosks = j.kiosks; }
     } catch (e) { /* zkusíme snapshot */ }

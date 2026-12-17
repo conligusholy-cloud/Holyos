@@ -40,7 +40,7 @@ let _buildState = { building: false, startedAt: null, finishedAt: null, error: n
 
 async function _fetchKioskList() {
   const apiKey = process.env.SIS_KIOSK_API_KEY;
-  const url = (process.env.SIS_KIOSK_API_URL || 'https://sis-test.infinitygrid.cloud/api/public/kiosk-values').replace(/\/$/, '');
+  const url = (process.env.SIS_KIOSK_API_URL || 'https://sis.infinitygrid.cloud/api/public/kiosk-values').replace(/\/$/, '');
   const r = await fetch(url, { headers: { 'X-API-Key': apiKey, 'Accept': 'application/json' } });
   if (!r.ok) throw new Error('kiosk-values HTTP ' + r.status);
   const j = await r.json();

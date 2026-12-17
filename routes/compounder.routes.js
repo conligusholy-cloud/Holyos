@@ -6651,7 +6651,7 @@ router.get('/kiosk-values', requireAuth, async (req, res, next) => {
       });
     }
     const apiUrl = process.env.SIS_KIOSK_API_URL
-      || 'https://sis-test.infinitygrid.cloud/api/public/kiosk-values';
+      || 'https://sis.infinitygrid.cloud/api/public/kiosk-values';
 
     // Cache (obejít přes ?fresh=1)
     const fresh = req.query.fresh === '1' || req.query.fresh === 'true';
@@ -6792,7 +6792,7 @@ router.get('/kiosk-transactions/:code', requireAuth, async (req, res, next) => {
     const baseUrl = process.env.SIS_KIOSK_TX_API_URL
       || (process.env.SIS_KIOSK_API_URL
         ? process.env.SIS_KIOSK_API_URL.replace(/kiosk-values\/?$/, 'kiosk-transactions')
-        : 'https://sis-test.infinitygrid.cloud/api/public/kiosk-transactions');
+        : 'https://sis.infinitygrid.cloud/api/public/kiosk-transactions');
     const apiUrl = baseUrl.replace(/\/$/, '') + '/' + encodeURIComponent(code)
       + '?limit=' + limit + '&offset=' + offset;
 
@@ -6853,7 +6853,7 @@ async function _computeKioskRevenue(code, fresh) {
   const cc = _revCache[code];
   if (cc && (Date.now() - cc.at) < REV_CACHE_MS && !fresh) return { ...cc.data, cached: true };
   const baseUrl = (process.env.SIS_KIOSK_TX_API_URL
-    || (process.env.SIS_KIOSK_API_URL ? process.env.SIS_KIOSK_API_URL.replace(/kiosk-values\/?$/, 'kiosk-transactions') : 'https://sis-test.infinitygrid.cloud/api/public/kiosk-transactions')).replace(/\/$/, '');
+    || (process.env.SIS_KIOSK_API_URL ? process.env.SIS_KIOSK_API_URL.replace(/kiosk-values\/?$/, 'kiosk-transactions') : 'https://sis.infinitygrid.cloud/api/public/kiosk-transactions')).replace(/\/$/, '');
   const now = Date.now();
   const nowD = new Date(now);
   const CZ_MONTHS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
@@ -6972,7 +6972,7 @@ async function _computeKioskPeriodTx(code, period) {
   if (!range) { const e = new Error('BAD_PERIOD'); e.code = 'BAD_PERIOD'; throw e; }
   const [start, end] = range;
   const baseUrl = (process.env.SIS_KIOSK_TX_API_URL
-    || (process.env.SIS_KIOSK_API_URL ? process.env.SIS_KIOSK_API_URL.replace(/kiosk-values\/?$/, 'kiosk-transactions') : 'https://sis-test.infinitygrid.cloud/api/public/kiosk-transactions')).replace(/\/$/, '');
+    || (process.env.SIS_KIOSK_API_URL ? process.env.SIS_KIOSK_API_URL.replace(/kiosk-values\/?$/, 'kiosk-transactions') : 'https://sis.infinitygrid.cloud/api/public/kiosk-transactions')).replace(/\/$/, '');
   let currency = null, offset = 0, pages = 0, total = 0, complete = false, successfulSum = 0;
   const out = [];
   const CAP = 20000;
@@ -7038,7 +7038,7 @@ async function _sisKiosks() {
   const stale = (_kioskCache.data && Array.isArray(_kioskCache.data.kiosks)) ? _kioskCache.data.kiosks : [];
   if (!apiKey) return stale;
   const apiUrl = process.env.SIS_KIOSK_API_URL
-    || 'https://sis-test.infinitygrid.cloud/api/public/kiosk-values';
+    || 'https://sis.infinitygrid.cloud/api/public/kiosk-values';
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
@@ -10152,7 +10152,7 @@ async function portalKiosks() {
   }
   const apiKey = process.env.SIS_KIOSK_API_KEY;
   if (!apiKey) return (_kioskCache.data && _kioskCache.data.kiosks) || (await _kioskSnapshotLoad());
-  const apiUrl = process.env.SIS_KIOSK_API_URL || 'https://sis-test.infinitygrid.cloud/api/public/kiosk-values';
+  const apiUrl = process.env.SIS_KIOSK_API_URL || 'https://sis.infinitygrid.cloud/api/public/kiosk-values';
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   try {
@@ -11173,7 +11173,7 @@ router.post('/reservations/:id(\\d+)/generate-contracts', requireAuth, async (re
 // předvyplněných daty rezervace/kontaktu, lokality (Compounding) a SIS (příloha 3). Vrací ZIP.
 const contractDocx = require('../services/docx/contract-docx');
 async function _sisTxBase() {
-  return (process.env.SIS_KIOSK_TX_API_URL || (process.env.SIS_KIOSK_API_URL ? process.env.SIS_KIOSK_API_URL.replace(/kiosk-values\/?$/, 'kiosk-transactions') : 'https://sis-test.infinitygrid.cloud/api/public/kiosk-transactions')).replace(/\/$/, '');
+  return (process.env.SIS_KIOSK_TX_API_URL || (process.env.SIS_KIOSK_API_URL ? process.env.SIS_KIOSK_API_URL.replace(/kiosk-values\/?$/, 'kiosk-transactions') : 'https://sis.infinitygrid.cloud/api/public/kiosk-transactions')).replace(/\/$/, '');
 }
 async function _sisRevenueForContract(code) {
   const apiKey = process.env.SIS_KIOSK_API_KEY;

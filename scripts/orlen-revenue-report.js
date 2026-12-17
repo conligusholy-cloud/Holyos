@@ -20,7 +20,7 @@ try {
 } catch (e) { /* .env nemusí existovat */ }
 
 const KEY = process.env.SIS_KIOSK_API_KEY;
-const VALUES_URL = process.env.SIS_KIOSK_API_URL || 'https://sis-test.infinitygrid.cloud/api/public/kiosk-values';
+const VALUES_URL = process.env.SIS_KIOSK_API_URL || 'https://sis.infinitygrid.cloud/api/public/kiosk-values';
 const TX_URL = (process.env.SIS_KIOSK_TX_API_URL || VALUES_URL.replace(/kiosk-values\/?$/, 'kiosk-transactions')).replace(/\/$/, '');
 
 const args = process.argv.slice(2);

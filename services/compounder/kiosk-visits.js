@@ -51,7 +51,7 @@ async function sisFetch(url) {
     return await r.json();
   } finally { clearTimeout(to); }
 }
-const listUrl = () => process.env.SIS_KIOSK_API_URL || 'https://sis-test.infinitygrid.cloud/api/public/kiosk-values';
+const listUrl = () => process.env.SIS_KIOSK_API_URL || 'https://sis.infinitygrid.cloud/api/public/kiosk-values';
 const txUrl = () => (process.env.SIS_KIOSK_TX_API_URL || listUrl().replace(/kiosk-values\/?$/, 'kiosk-transactions')).replace(/\/$/, '');
 
 async function loadState() {

@@ -116,7 +116,7 @@ async function buildHistory(params) {
 // Default fetchTx proti SIS (server-side, klíč z env). Vrací { transactions, total }.
 function makeSisFetchTx(env) {
   const apiKey = (env && env.SIS_KIOSK_API_KEY) || process.env.SIS_KIOSK_API_KEY;
-  const valuesUrl = (env && env.SIS_KIOSK_API_URL) || process.env.SIS_KIOSK_API_URL || 'https://sis-test.infinitygrid.cloud/api/public/kiosk-values';
+  const valuesUrl = (env && env.SIS_KIOSK_API_URL) || process.env.SIS_KIOSK_API_URL || 'https://sis.infinitygrid.cloud/api/public/kiosk-values';
   const txUrl = ((env && env.SIS_KIOSK_TX_API_URL) || process.env.SIS_KIOSK_TX_API_URL
     || valuesUrl.replace(/kiosk-values\/?$/, 'kiosk-transactions')).replace(/\/$/, '');
   return async function fetchTx(code, limit, offset) {
