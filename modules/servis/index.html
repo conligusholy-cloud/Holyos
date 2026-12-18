@@ -1590,19 +1590,41 @@
             .catch(function(e){ err.textContent='Smazání se nepovedlo: '+e.message; });
         };
       };
-      // ── Přiřazení kreditu z tabulky hovorů (Požadavek #167) ────────────────
+      // ── Ruční přiřazení kreditu telefonnímu číslu (Požadavky #167 a #164) ──
       // Na rozdíl od 💰 u konkrétního hovoru se tenhle formulář otevírá PRÁZDNÝ —
       // číslo si operátor zadá sám, takže může přiřadit kredit i číslu, které
-      // zatím nevolalo. Všechna tři pole jsou povinná. Uložené číslo s kreditem
-      // a poznámkou se hned propíše do mobilní Infolinky (čte stejnou tabulku).
-      window.infoNewCredit = function(){
+      // zatím nikdy nevolalo nebo už v historii hovorů není. Uložené číslo
+      // s kreditem a poznámkou se hned propíše do mobilní Infolinky (čte stejnou
+      // tabulku phone_credits).
+      //
+      // Dialog je záměrně globální (window.*), protože ho volá i Reklamace praní
+      // z modules/servis/reklamace.js.
+      //
+      // Volitelné nastavení: { subtitle, note, onSaved }
+      var _creditsByTail = null;   // mapa posledních 9 číslic → kredit (z /phone-credits)
+      function loadAllCredits(){
+        // Vlastní seznam kreditů se načítá kvůli varování před přepsáním. Nestačí
+        // se dívat do načtených hovorů — dialog se otevírá i mimo Infolinku, kde
+        // žádné hovory načtené nejsou.
+        return api('/phone-credits').then(function(rows){
+          var map={};
+          (Array.isArray(rows)?rows:[]).forEach(function(r){ if(r&&r.phone_tail) map[r.phone_tail]=r; });
+          _creditsByTail=map; return map;
+        }).catch(function(){ _creditsByTail=_creditsByTail||{}; return _creditsByTail; });
+      }
+      function knownCredit(tail){
+        return (_creditsByTail && _creditsByTail[tail]) || creditOf(tail) || null;
+      }
+      window.infoNewCredit = function(opts){
+        opts = opts || {};
         var ov=document.createElement('div'); ov.className='modal-overlay';
         ov.innerHTML='<div class="modal" style="width:440px;max-width:96vw;">'
           +'<h2 style="margin-bottom:4px;">💰 Přiřadit kredit</h2>'
-          +'<div style="color:var(--text2);font-size:13px;margin-bottom:14px;">Kredit uvidí operátor v mobilní Infolince, jakmile z toho čísla někdo zavolá.</div>'
+          +'<div style="color:var(--text2);font-size:13px;margin-bottom:14px;">'+esc(opts.subtitle||'Kredit uvidí operátor v mobilní Infolince, jakmile z toho čísla někdo zavolá.')+'</div>'
           +'<div class="form-row"><label>Telefonní číslo *</label><input id="nc-phone" type="tel" placeholder="např. +420601285055" autocomplete="off"></div>'
+          +'<div id="nc-known" style="font-size:12px;color:#facc15;min-height:16px;margin:-6px 0 6px;"></div>'
           +'<div class="form-row"><label>Výše kreditu (Kč) *</label><input id="nc-amount" type="number" step="0.01" placeholder="např. 200"></div>'
-          +'<div class="form-row"><label>Poznámka *</label><input id="nc-note" type="text" placeholder="za co kredit je"></div>'
+          +'<div class="form-row"><label>Poznámka *</label><input id="nc-note" type="text" placeholder="za co kredit je" value="'+esc(opts.note||'')+'"></div>'
           +'<div id="nc-err" style="color:#ef4444;font-size:12px;min-height:16px;"></div>'
           +'<div class="modal-actions">'
             +'<button class="btn btn-secondary" id="nc-cancel">Zrušit</button>'
@@ -1612,10 +1634,20 @@
         function close(){ ov.remove(); }
         ov.addEventListener('click',function(e){ if(e.target===ov) close(); });
         var err=ov.querySelector('#nc-err');
+        var known=ov.querySelector('#nc-known');
+        var phoneIn=ov.querySelector('#nc-phone');
         ov.querySelector('#nc-cancel').onclick=close;
-        setTimeout(function(){ try{ ov.querySelector('#nc-phone').focus(); }catch(_){ } },30);
+        setTimeout(function(){ try{ phoneIn.focus(); }catch(_){ } },30);
+        // Seznam už přiřazených kreditů — kvůli upozornění, že se kredit přepíše.
+        loadAllCredits().then(showKnown);
+        function showKnown(){
+          var tail=String(phoneIn.value||'').replace(/\D/g,'').slice(-9);
+          var cur=(tail.length>=9)?knownCredit(tail):null;
+          known.textContent = cur ? ('Pozor: číslo už kredit má — '+infoMoney(cur.amount,cur.currency)+(cur.note?(' ('+cur.note+')'):'')+'. Uložením se přepíše.') : '';
+        }
+        phoneIn.addEventListener('input', showKnown);
         ov.querySelector('#nc-save').onclick=function(){
-          var phone=String(ov.querySelector('#nc-phone').value||'').trim();
+          var phone=String(phoneIn.value||'').trim();
           var amountRaw=String(ov.querySelector('#nc-amount').value||'').trim();
           var note=String(ov.querySelector('#nc-note').value||'').trim();
           var tail=phone.replace(/\D/g,'').slice(-9);
@@ -1624,12 +1656,18 @@
           if(amountRaw===''||!isFinite(amount)){ err.textContent='Zadej výši kreditu.'; return; }
           if(!note){ err.textContent='Vyplň poznámku — je povinná.'; return; }
           // Číslo může kredit už mít (z dřívějška nebo z mobilu) — uložením se přepíše.
-          var cur=creditOf(tail);
+          var cur=knownCredit(tail);
           if(cur && !confirm('Číslo '+phone+' už kredit má ('+infoMoney(cur.amount,cur.currency)+').\nUložením se přepíše na '+infoMoney(amount,'CZK')+'. Pokračovat?')) return;
           err.textContent='Ukládám…';
           api('/phone-credits',{ method:'PUT', headers:{'Content-Type':'application/json'},
             body: JSON.stringify({ phone: phone, amount: amount, note: note }) })
-            .then(function(){ close(); window.infoLoadCalls(); })
+            .then(function(res){
+              if(_creditsByTail && res && res.credit) _creditsByTail[res.credit.phone_tail]=res.credit;
+              close();
+              // Tabulku hovorů má smysl přepsat jen tehdy, když je vůbec načtená.
+              if((_infoCalls||[]).length) window.infoLoadCalls();
+              if(typeof opts.onSaved==='function') opts.onSaved(res&&res.credit);
+            })
             .catch(function(e){ err.textContent='Uložení se nepovedlo: '+e.message; });
         };
       };
@@ -2974,6 +3012,6 @@
   })();
   </script>
   <script src="modules/servis/app.js?v=2026-05-17-7"></script>
-  <script src="modules/servis/reklamace.js?v=2026-11-16-1"></script>
+  <script src="modules/servis/reklamace.js?v=2026-12-18-1"></script>
 </body>
 </html>

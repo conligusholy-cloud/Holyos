@@ -25,6 +25,8 @@
       + '<div style="font-size:14px;font-weight:600"><span style="font-family:Consolas,monospace;color:#22d3ee">https://pradlomaty.info/podpora</span></div>'
       + '<div style="font-size:11px;color:var(--text2);margin-top:3px">Žádosti se sem zapíšou samy; nová žádost pošle upozornění do Velína.</div></div>'
       + '<button class="btn btn-sm btn-secondary" id="rp-copy">📋 Kopírovat</button><a class="btn btn-sm btn-secondary" href="https://pradlomaty.info/podpora" target="_blank" rel="noopener">↗ Otevřít</a>'
+      // Ruční přiřazení kreditu na číslo, které v historii volání vůbec není. (Požadavek #164)
+      + '<button class="btn btn-sm btn-secondary" id="rp-credit" title="Zadáš telefonní číslo a kredit — propíše se rovnou do Infolinky, v tabulce níže se nic neobjeví">💰 Přiřadit kredit na číslo</button>'
       + '<button class="btn btn-sm btn-secondary" id="rp-set">⚙️ Nastavení</button></div>'
       + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">'
       + '<button class="btn" data-rpk="refund">💸 Žádosti o vrácení platby <span id="rp-n-refund"></span></button>'
@@ -35,6 +37,18 @@
     $('rp-copy').onclick = function () { var t = 'https://pradlomaty.info/podpora', b = this; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = '✅ Zkopírováno'; setTimeout(function () { b.textContent = '📋 Kopírovat'; }, 1500); }).catch(function () { prompt('Odkaz:', t); }); };
     $('rp-reload').onclick = load;
     $('rp-set').onclick = openSettings;
+    // Stejný dialog jako v Záznamech hovorů Infolinky (modules/servis/index.html),
+    // jen otevřený odsud a s předvyplněnou poznámkou. Kredit jde přímo do
+    // phone_credits, do tabulky reklamací se nezapisuje nic. (Požadavek #164)
+    $('rp-credit').onclick = function () {
+      var b = this;
+      if (typeof window.infoNewCredit !== 'function') { alert('Dialog pro kredit se nenačetl. Zkus stránku načíst znovu.'); return; }
+      window.infoNewCredit({
+        subtitle: 'Reklamace praní — kredit se propíše rovnou do Infolinky. V tabulce žádostí se neobjeví.',
+        note: 'Reklamace praní',
+        onSaved: function () { b.textContent = '✅ Kredit přiřazen'; setTimeout(function () { b.textContent = '💰 Přiřadit kredit na číslo'; }, 2500); },
+      });
+    };
     box.querySelectorAll('[data-rpk]').forEach(function (b) { b.onclick = function () { KIND = b.getAttribute('data-rpk'); render(); }; });
   }
 
