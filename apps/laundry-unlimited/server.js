@@ -8,6 +8,7 @@ const path = require('path');
 const jwt = require('jsonwebtoken');
 const { Pool } = require('pg');
 const { LANGS, NAMES, T, QSEC } = require('./i18n');
+const PREKLAD = require('./preklad');
 const AUD = require('./audit');
 const QS_FIELDS = QSEC.en.flatMap((sec) => sec.f.filter(Array.isArray));
 const QS_KEYS = QS_FIELDS.map((f) => f[0]); const QS_LABELS = QS_FIELDS.map((f) => f[2]);
@@ -542,6 +543,47 @@ app.get('/img/stroj/:kind(mini|midi|max)', async (req, res) => {
     res.set('Content-Type', type).set('Cache-Control', 'public, max-age=86400').send(buf);
   } catch (e) { if (c) return res.set('Content-Type', c.type).send(c.buf); res.status(404).end(); }
 });
+// ── Překlad stránek: web EN → DE/PT, administrace CS → EN/DE/PT (viz preklad.js) ──
+const ADMIN_LANGS = ['cs', 'en', 'de', 'pt'];
+const adminLang = (req) => { const l = String(readCookie(req, 'lu_alang') || ''); return ADMIN_LANGS.includes(l) ? l : 'cs'; };
+app.use((req, res, next) => {
+  const send = res.send.bind(res);
+  res.send = function (body) {
+    try {
+      if (typeof body === 'string' && body.length) {
+        const ct = String(res.get('Content-Type') || ''), js = /javascript/.test(ct), html = !ct || /html/.test(ct);
+        if (js || html) {
+          const cil = /^\/admin/.test(req.path) ? adminLang(req) : (res.locals.prekladCs || '');
+          if (cil && cil !== 'cs') {
+            body = PREKLAD.preloz(body, 'cs>' + cil, js);
+            if (html) body = body.replace(/<html lang="cs"/i, '<html lang="' + cil + '"');
+          }
+          if (html && /^\/admin/.test(req.path)) body = body.replace('<a data-al="' + (cil || 'cs') + '"', '<a class="on" data-al="' + (cil || 'cs') + '"');
+          if ((!cil || cil === 'cs') && html && !js) {
+            const m = /<html lang="(de|pt)"/i.exec(body.slice(0, 300));
+            if (m) body = PREKLAD.preloz(body, 'en>' + m[1].toLowerCase());
+          }
+        }
+      }
+    } catch (e) { console.warn('[lu-i18n] překlad:', e.message); }
+    return send(body);
+  };
+  next();
+});
+{
+  const F = ['server.js', 'i18n.js', 'tasks-client.js', 'finance-client.js', 'model-client.js', 'audit-client.js', 'audit.js', 'tabulka01.html'].map((f) => path.join(__dirname, f));
+  PREKLAD.start({ HOLYOS_URL, SECRET: LU_SECRET, zdroje: F });
+  // Předehřátí: texty webu (EN) do DE/PT a české texty administrace do EN/DE/PT.
+  const ploch = (v, out) => { if (typeof v === 'string') out.push(v); else if (Array.isArray(v)) v.forEach((x) => ploch(x, out)); else if (v && typeof v === 'object') Object.values(v).forEach((x) => ploch(x, out)); return out; };
+  const webEn = ploch([T.en, QSEC.en], []).filter((x) => !/^[a-z_]+$/.test(x) && !/^(text|num|area)$/.test(x));
+  PREKLAD.predehrej('en>de', webEn); PREKLAD.predehrej('en>pt', webEn);
+  const adminCs = [].concat(...F.filter((f) => !/i18n\.js$/.test(f)).map((f) => { try { return PREKLAD.extrahujJs(fs.readFileSync(f, 'utf8')); } catch (e) { return []; } }));
+  ['cs>en', 'cs>de', 'cs>pt'].forEach((p) => PREKLAD.predehrej(p, adminCs));
+}
+app.get('/admin/lang', (req, res) => {
+  const l = String(req.query.l || ''); if (ADMIN_LANGS.includes(l)) res.setHeader('Set-Cookie', 'lu_alang=' + l + '; Path=/; Max-Age=31536000; SameSite=Lax' + (PUBLIC_URL.startsWith('https') ? '; Secure' : ''));
+  let zpet = String(req.query.r || ''); if (!zpet) { try { const u = new URL(String(req.headers.referer || '')); zpet = u.pathname + u.search; } catch (e) { zpet = '/admin'; } } res.redirect(302, /^\/(admin|portal)(\/|$|\?)/.test(zpet) ? zpet : '/admin');
+});
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', index: false }));
 // Finanční report master franšízy (z „fin report master franchise.xlsx", všechny listy) — neindexuje se
 // Záložka „Ekonomika prádlomatu" v /tabulka01 = kalkulačka z laundromats.eu (skripty se načítají odtamtud);
@@ -560,7 +602,7 @@ app.get('/media/:f([\\w.-]+)', (req, res) => res.redirect(302, LM_URL + '/media/
 app.get('/tabulka01', (req, res) => res.redirect(302, '/admin/m/report'));
 const BEZ_JAZYKA = /^\/(api|admin|portal|login|sso|robots\.txt|sitemap\.xml)/;
 app.use((req, res, next) => {
-  const m = /^\/(en|cs|pl|de)(\/|$)/.exec(req.path);
+  const m = /^\/(en|cs|pl|de|pt)(\/|$)/.exec(req.path);
   if (m) { req.lang = m[1]; req.url = req.url.slice(m[0].length - (m[2] === '/' ? 1 : 0)) || '/'; if (req.url.charAt(0) === '?') req.url = '/' + req.url; return next(); }
   req.lang = 'en';
   if (req.method === 'GET' && !BEZ_JAZYKA.test(req.path) && req.path === '/' && !req.query.l) {
@@ -710,7 +752,7 @@ const SEKCE = [
   { k: 'technika', ico: '🛠', cs: 'Technické parametry', en: 'Technical parameters', listy: ['TECH'] },
   { k: 'proc', ico: '💡', cs: 'Proč Laundry Unlimited', en: 'Why Laundry Unlimited', listy: ['FR', 'MFR'] },
 ];
-const BAR_CSS = `.uside{position:fixed;left:0;top:0;bottom:0;width:244px;z-index:60;display:flex;flex-direction:column;gap:14px;padding:18px 14px;background:rgba(5,10,24,.94);border-right:1px solid rgba(255,255,255,.08);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+const BAR_CSS = `.alng{display:flex;gap:4px;padding:0 10px 8px}.alng a{flex:1;text-align:center;padding:4px 0!important;border:1px solid rgba(255,255,255,.18);border-radius:6px;font-size:11px;font-weight:700;letter-spacing:.04em;opacity:.7;justify-content:center!important}.alng a.on{opacity:1;background:rgba(34,230,255,.18);border-color:#22e6ff}.uside{position:fixed;left:0;top:0;bottom:0;width:244px;z-index:60;display:flex;flex-direction:column;gap:14px;padding:18px 14px;background:rgba(5,10,24,.94);border-right:1px solid rgba(255,255,255,.08);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 body:has(> .uside){padding-left:244px}.uside .brand{display:flex;flex-direction:column;gap:8px;text-decoration:none;padding:4px 6px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
 .uside .ttl{font-weight:800;font-size:15px;color:#fff}.uside .ttl small{display:block;font-weight:600;font-size:10.5px;color:#9fb0cc;letter-spacing:.08em;text-transform:uppercase;margin-top:2px}
 .uside nav{display:flex;flex-direction:column;gap:3px;flex:1;overflow-y:auto}.uside nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:11px;color:#a9b8d3;text-decoration:none;font-weight:700;font-size:14px}
@@ -748,7 +790,7 @@ function topBar(o) {
     ? [{ k: 'ukoly', href: '/admin/tasks', t: 'Tasky' }, { k: 'leady', href: '/admin', t: 'Leady' }].concat(SEKCE.map((x) => ({ k: x.k, href: '/admin/m/' + x.k, t: x.cs })), [{ k: 'model', href: '/admin/model', t: 'Modelace business modelu' }, { k: 'split', href: '/admin/finance', t: 'Rozdělení financí' }, { k: 'mp', href: '/admin/marketplace', t: 'Marketplace lokalit' }])
     : SEKCE.filter((x) => (o.sekce || []).includes(x.k)).map((x) => ({ k: x.k, href: '/portal/m/' + x.k, t: en ? x.en : x.cs }));
   const rt = o.mode === 'admin'
-    ? `<a href="/portal" class="rtl">${uico('report')}<span>Uživatelské prostředí</span></a><a href="/portal/logout" class="rtl"><span>Odhlásit</span></a>`
+    ? `<span class="alng">${ADMIN_LANGS.map((l) => `<a data-al="${l}" href="/admin/lang?l=${l}">${l.toUpperCase()}</a>`).join('')}</span><a href="/portal" class="rtl">${uico('report')}<span>Uživatelské prostředí</span></a><a href="/portal/logout" class="rtl"><span>Odhlásit</span></a>`
     : `<span class="who">${esc(o.user || '')}</span>${o.admin ? `<a href="/admin" class="rtl">${uico('leady')}<span>Administrace</span></a>` : ''}<a href="/portal/logout">${en ? 'Log out' : 'Odhlásit'}</a>`;
   return `<aside class="uside"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="lugr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22e6ff"/><stop offset="1" stop-color="#2f7bff"/></linearGradient></defs></svg><a class="brand" href="${o.mode === 'admin' ? '/admin' : '/portal'}">${logoHtml(30)}<span class="ttl">${o.mode === 'admin' ? 'Administrace' : (en ? 'Partner portal' : 'Partnerský portál')}<small>${o.mode === 'admin' ? 'jen pro tým' : 'Laundry Unlimited'}</small></span></a>
 <nav>${tabs.map((x) => `<a href="${x.href}"${x.k === o.active ? ' class="on"' : ''}${x.k === 'ukoly' ? ' id="nav-ukoly"' : ''}>${uico(x.k)}<span>${esc(x.t)}</span></a>`).join('')}</nav>${o.mode === 'admin' ? '<script>fetch("/admin/api/tasks/count").then(function(r){return r.json()}).then(function(j){var a=document.getElementById("nav-ukoly");if(a&&j&&j.mine>0){var b=document.createElement("b");b.textContent=j.mine;b.title="Moje otevřené tasky";b.style.cssText="margin-left:auto;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:linear-gradient(135deg,#22e6ff,#2f7bff);color:#03101f;font-size:12px;display:inline-grid;place-items:center";a.appendChild(b)}}).catch(function(){})</script>' : ''}${o.mode === 'admin' ? `<div class="setw"><div class="setmenu" id="set-menu" hidden><a href="/admin/account"${o.active === 'ucet' ? ' class="on"' : ''}>${uico('ucet')}<span>Nastavení mého účtu</span></a><a href="/admin/audit"${o.active === 'audit' ? ' class="on"' : ''}>${uico('audit')}<span>Historie změn</span></a><a href="/admin/users"${o.active === 'uzivatele' ? ' class="on"' : ''}>${uico('uzivatele')}<span>Uživatelé administrace</span></a></div><button type="button" class="setbtn${['ucet', 'audit', 'uzivatele'].includes(o.active) ? ' on' : ''}" id="set-btn" aria-haspopup="true" aria-expanded="false">${uico('gear')}<span>Nastavení</span><i>▴</i></button></div><script>(function(){var b=document.getElementById("set-btn"),m=document.getElementById("set-menu");if(!b||!m)return;function c(){m.hidden=true;b.setAttribute("aria-expanded","false")}b.onclick=function(e){e.stopPropagation();var o=m.hidden;m.hidden=!o;b.setAttribute("aria-expanded",o?"true":"false")};document.addEventListener("click",function(e){if(!m.hidden&&!m.contains(e.target))c()});document.addEventListener("keydown",function(e){if(e.key==="Escape")c()})})()</script>` : ''}</aside><div class="utop">${rt}</div>`;
@@ -1023,7 +1065,7 @@ const portalHits = new Map();
 function portalLimited(ip) { const now = Date.now(), a = (portalHits.get(ip) || []).filter((x) => now - x < 3600e3); a.push(now); portalHits.set(ip, a); if (portalHits.size > 5000) portalHits.clear(); return a.length > 8; }
 function portalShell(lang, body, bar) {
   const T2 = ptx(lang);
-  return `<!doctype html><html lang="${lang === 'cs' ? 'cs' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(T2.title)} — Laundry Unlimited</title>
+  return `<!doctype html><html lang="${['cs', 'de', 'pt'].includes(lang) ? lang : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(T2.title)} — Laundry Unlimited</title>
 <style>${ADMIN_CSS}${BAR_CSS}.pbox{max-width:460px;margin:70px auto;padding:30px;border:1px solid var(--line);border-radius:20px;background:var(--card)}.pbox h1{margin:0 0 8px;font-size:26px}.pbox p{color:var(--mut)}.pbox input{width:100%;margin:6px 0 14px}</style></head><body>${bar || ''}${body}</body></html>`;
 }
 const loginBox = (lang, msg) => { const T2 = ptx(lang); return `<div class="pbox"><div style="margin-bottom:18px">${logoHtml(34)}</div><h1>${esc(T2.title)}</h1><p>${esc(msg || T2.lead)}</p>${msg ? '' : `<form method="post" action="/portal/login"><input type="hidden" name="lang" value="${esc(lang)}"><label>${esc(T2.email)}</label><input name="email" type="email" required maxlength="160" autocomplete="email"><button class="btn">${esc(T2.send)}</button></form>`}</div>`; };
@@ -1058,6 +1100,7 @@ app.get('/portal/m/:sekce(report|ekonomika|technika|proc)', async (req, res) => 
   if (!u) return res.redirect(302, '/portal');
   const sek = portalSek(u);
   if (!sek.includes(req.params.sekce)) return res.redirect(302, '/portal');
+  if (u.lang && u.lang !== 'cs') res.locals.prekladCs = ['en', 'de', 'pt'].includes(u.lang) ? u.lang : 'en';
   res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(materialsPage(req.params.sekce, topBar({ mode: 'portal', lang: u.lang, sekce: sek, active: req.params.sekce, user: u.name, admin: u._admin }), ptx(u.lang).title));
 });
 app.get('/portal/logout', (req, res) => { res.set('Set-Cookie', [UCOOKIE + '=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0', COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0']); res.redirect(302, '/login'); });

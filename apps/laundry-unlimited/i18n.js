@@ -1,6 +1,7 @@
-// Laundry Unlimited — texty webu (EN výchozí, CS, PL, DE)
-const LANGS = ['en', 'cs', 'pl', 'de'];
-const NAMES = { en: 'EN', cs: 'CS', pl: 'PL', de: 'DE' };
+// Laundry Unlimited — texty webu (EN výchozí, CS, PL, DE, PT)
+// DE a PT: co tu není přeložené, vykreslí se anglicky a přeloží se automaticky (preklad.js, pár en>de / en>pt).
+const LANGS = ['en', 'cs', 'de', 'pt', 'pl'];
+const NAMES = { en: 'EN', cs: 'CS', de: 'DE', pt: 'PT', pl: 'PL' };
 
 const T = {
   en: {
@@ -301,8 +302,11 @@ const QSEC = {
       ['return', 'num', 'Jaká jsou vaše očekávání návratnosti?', 'např. návratnost v letech / % ročně']] }
   ]
 };
-QSEC.pl = QSEC.en; QSEC.de = QSEC.en;
+QSEC.pl = QSEC.en; QSEC.de = QSEC.en; QSEC.pt = QSEC.en;
 Object.assign(T.en, { q_p: 'Thank you, we have your contact. Your answers help us understand your business and territory so that the first conversation is meaningful and we do not call you back with empty hands. It takes about 10 minutes; everything except the contact is optional, but the more you share, the better.' });
 Object.assign(T.cs, { q_p: 'Děkujeme, kontakt máme. Vaše odpovědi nám pomohou pochopit váš byznys a území, aby první rozhovor dával smysl. Zabere to zhruba 10 minut; vše je nepovinné, ale čím více napíšete, tím lépe.' });
+
+// Portugalština: zdrojem je angličtina, překlad dělá preklad.js (en>pt).
+T.pt = Object.assign({}, T.en);
 
 module.exports = { LANGS, NAMES, T, QSEC };
