@@ -53,6 +53,8 @@
       <button class="tab-btn" data-t="dok" type="button">📄 Dokumenty</button>
       <button class="tab-btn" data-t="ucet" type="button">📈 Akcionářský účet</button>
       <button class="tab-btn" data-t="akc" type="button">👥 Akcionáři</button>
+      <button class="tab-btn" data-t="zaj" type="button">🧑‍💼 Zájemci</button>
+      <button class="tab-btn" data-t="lok" type="button">📍 Nabídky lokalit</button>
     </div>
 
     <div class="content" id="t-spol">
@@ -146,6 +148,15 @@
         <h3 style="margin-top:16px">Cesta na burzu – milníky</h3><div class="bar"><button class="g" type="button" data-pridat="investice.ipo">+ Přidat</button></div><div id="l-investice.ipo"></div>
         <h3 style="margin-top:16px">Statistiky (zelený pruh dole)</h3><div class="bar"><button class="g" type="button" data-pridat="investice.statistiky">+ Přidat</button></div><div id="l-investice.statistiky"></div>
       </div>
+      <div class="karta"><h3>Investorská zóna – čekárna pro zájemce</h3><p class="muted">Registrovaní zájemci vidí na webu (Investorská zóna) odpočet do otevření emise a mohou si nezávazně rezervovat akcie.</p>
+        <div class="mrizka m2">
+          <div><span class="k">Otevření emise (odpočet)</span><input type="datetime-local" data-c="cekarna.otevreni"></div>
+          <div><span class="k">Emise pro rezervace (ID, např. em1)</span><input data-c="cekarna.emise_id"></div>
+          <div><span class="k">Rezervace</span><select data-c="cekarna.rezervace_zapnuta"><option value="true">Zapnuté</option><option value="false">Vypnuté</option></select></div>
+          <div><span class="k">Počet akcií v rezervaci (min – max)</span><div style="display:flex;gap:8px"><input data-c="cekarna.min_akcii" inputmode="numeric"><input data-c="cekarna.max_akcii" inputmode="numeric"></div></div>
+        </div>
+        <div style="margin-top:10px"><span class="k">Upozornění na rizika (zobrazuje se v čekárně)</span><textarea data-c="cekarna.upozorneni" rows="3" style="width:100%"></textarea></div>
+      </div>
       <div class="karta"><h3>Podpora pro akcionáře</h3><div class="mrizka m2"><div><span class="k">E-mail</span><input data-c="podpora.email"></div><div><span class="k">Telefon</span><input data-c="podpora.telefon"></div></div></div>
     </div>
 
@@ -155,6 +166,17 @@
       <div style="overflow-x:auto"><table class="t"><thead><tr><th>Jméno / firma</th><th>E-mail pro přihlášení</th><th>Telefon</th><th>Akcie A</th><th>Akcie B</th><th>Vstup (datum)</th><th>Investováno (Kč)</th><th>Aktivní</th><th>Poznámka</th><th>Poslední přihlášení</th><th></th></tr></thead><tbody id="akcionari"></tbody></table></div>
       <div id="akc-log" style="margin-top:22px"></div>
       <div id="akc-trh" style="margin-top:26px"></div>
+    </div>
+
+    <div class="content" id="t-zaj" style="display:none">
+      <p class="muted">Lidé registrovaní na webu (Investorská zóna). Stav posouvá onboarding v jejich čekárně: registrován → rezervace → ověřená totožnost → potvrzená rezervace → akcionář.</p>
+      <div id="zaj-souhrn" class="soucet" style="margin-bottom:10px"></div>
+      <div style="overflow-x:auto"><table class="t"><thead><tr><th>Jméno</th><th>E-mail</th><th>Registrace</th><th>Orient. investice</th><th>Rezervace</th><th>Info</th><th>Stav</th><th>Poznámka</th><th></th></tr></thead><tbody id="zajemci"></tbody></table></div>
+    </div>
+
+    <div class="content" id="t-lok" style="display:none">
+      <p class="muted">Nabídky lokalit z kontaktního formuláře na webu. Upozornění chodí i e-mailem na adresu podpory.</p>
+      <div id="lokality"></div>
     </div>
   </div>
 
@@ -304,8 +326,56 @@
     function kresliVse() { kresliSpol(); kresliOzn(); kresliDok(); Object.keys(SEZ).forEach(kresliSez); }
     document.querySelectorAll('.tab-btn').forEach(function (b) { b.addEventListener('click', function () {
       document.querySelectorAll('.tab-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
-      ['spol', 'ozn', 'dok', 'ucet', 'akc'].forEach(function (t) { $('t-' + t).style.display = t === b.dataset.t ? '' : 'none'; });
+      ['spol', 'ozn', 'dok', 'ucet', 'akc', 'zaj', 'lok'].forEach(function (t) { $('t-' + t).style.display = t === b.dataset.t ? '' : 'none'; });
+      if (b.dataset.t === 'zaj') nactiZaj(); if (b.dataset.t === 'lok') nactiLok();
     }); });
+    // ── Zájemci ──
+    var ZS = { registrovan: 'Registrován', rezervace: 'Rezervace', overen: 'Ověřená totožnost', potvrzeno: 'Potvrzená rezervace', akcionar: 'Akcionář' };
+    var dt = function (d) { return d ? new Date(d).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; };
+    async function nactiZaj() {
+      try {
+        var r = await api('GET', '/zajemci'), l = (r.zajemci || []).slice().sort(function (a, b) { return String(b.vytvoreno).localeCompare(String(a.vytvoreno)); });
+        var rez = l.filter(function (z) { return z.rezervace; }), ks = rez.reduce(function (a, z) { return a + (z.rezervace.pocet || 0); }, 0), kc = rez.reduce(function (a, z) { return a + (z.rezervace.pocet || 0) * (z.rezervace.cena || 0); }, 0);
+        $('zaj-souhrn').textContent = l.length + ' zájemců · ' + rez.length + ' rezervací · ' + ks.toLocaleString('cs-CZ') + ' akcií · orientačně ' + Math.round(kc).toLocaleString('cs-CZ') + ' Kč';
+        $('zajemci').innerHTML = l.map(function (z) {
+          return '<tr data-id="' + esc(z.id) + '"><td><b>' + esc(z.jmeno + ' ' + z.prijmeni) + '</b>' + (z.overeno ? '' : '<br><small class="muted">neověřený e-mail</small>') + '</td><td><a href="mailto:' + esc(z.email) + '">' + esc(z.email) + '</a></td><td>' + dt(z.vytvoreno) + '</td><td>' + esc(z.castka || '') + '</td>'
+            + '<td>' + (z.rezervace ? '<b>' + z.rezervace.pocet + ' ks</b><br><small>' + esc(z.rezervace.emise || '') + ' · ' + dt(z.rezervace.kdy) + '</small>' + (z.rezervace.poznamka ? '<br><small>' + esc(z.rezervace.poznamka) + '</small>' : '') : '—') + '</td><td>' + (z.info ? 'ano' : 'ne') + '</td>'
+            + '<td><select class="zs">' + Object.keys(ZS).map(function (k) { return '<option value="' + k + '"' + (k === z.stav ? ' selected' : '') + '>' + ZS[k] + '</option>'; }).join('') + '</select></td>'
+            + '<td><input class="zp" value="' + esc(z.poznamka || '') + '" style="min-width:160px"></td><td><button class="smazz" type="button" title="Smazat zájemce">🗑</button></td></tr>';
+        }).join('') || '<tr><td colspan="9" class="muted">Zatím nikdo.</td></tr>';
+      } catch (e) { $('zajemci').innerHTML = '<tr><td colspan="9">' + esc(e.message) + '</td></tr>'; }
+    }
+    $('zajemci').addEventListener('change', async function (e) {
+      var tr = e.target.closest('tr[data-id]'); if (!tr) return;
+      var b = e.target.classList.contains('zs') ? { stav: e.target.value } : e.target.classList.contains('zp') ? { poznamka: e.target.value } : null; if (!b) return;
+      try { await api('PUT', '/zajemci/' + encodeURIComponent(tr.dataset.id), b); stav('Zájemce uložen', 'ok'); } catch (err) { alert(err.message); }
+    });
+    $('zajemci').addEventListener('click', async function (e) {
+      if (!e.target.classList.contains('smazz')) return; var tr = e.target.closest('tr[data-id]');
+      if (!confirm('Smazat zájemce i s rezervací? Tento krok nelze vrátit.')) return;
+      try { await api('DELETE', '/zajemci/' + encodeURIComponent(tr.dataset.id)); nactiZaj(); } catch (err) { alert(err.message); }
+    });
+    // ── Nabídky lokalit ──
+    var LS = { nova: 'Nová', resi_se: 'Řeší se', zajimava: 'Zajímavá', odmitnuta: 'Odmítnutá', uzavrena: 'Uzavřená' }, NZ = { venkovni: 'Venkovní', vnitrni: 'Vnitřní', oboji: 'Obojí', prodej: 'Prodej', pronajem: 'Pronájem' };
+    async function nactiLok() {
+      try {
+        var l = (await api('GET', '/lokality')).lokality || [];
+        $('lokality').innerHTML = l.map(function (x) {
+          return '<div class="karta" data-id="' + esc(x.id) + '"><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><h3 style="margin:0;flex:1">' + esc(x.adresa) + '</h3><select class="ls">' + Object.keys(LS).map(function (k) { return '<option value="' + k + '"' + (k === x.stav ? ' selected' : '') + '>' + LS[k] + '</option>'; }).join('') + '</select></div>'
+            + '<p style="margin:8px 0">' + NZ[x.typ_prostoru] + ' prostor · ' + NZ[x.typ_nabidky] + ' · míst: ' + esc(x.pocet_mist) + ' · cena: <b>' + esc(x.cena) + '</b><br>' + esc(x.jmeno) + ' · <a href="mailto:' + esc(x.email) + '">' + esc(x.email) + '</a>' + (x.telefon ? ' · ' + esc(x.telefon) : '') + ' · ' + dt(x.kdy) + '</p>'
+            + '<div class="fotky" style="display:flex;gap:8px;flex-wrap:wrap">' + (x.fotky || []).map(function (f) { return '<img data-fid="' + esc(f.id) + '" alt="' + esc(f.jmeno) + '" style="width:140px;height:100px;object-fit:cover;border-radius:8px;background:#eee;cursor:zoom-in">'; }).join('') + '</div>'
+            + '<input class="lp" placeholder="Poznámka" value="' + esc(x.poznamka || '') + '" style="width:100%;margin-top:10px"></div>';
+        }).join('') || '<p class="muted">Zatím žádné nabídky.</p>';
+        document.querySelectorAll('#lokality img[data-fid]').forEach(async function (img) {
+          try { var r = await fetch('/api/elvios/lokality/foto/' + encodeURIComponent(img.dataset.fid), { credentials: 'include' }); if (r.ok) { var u = URL.createObjectURL(await r.blob()); img.src = u; img.onclick = function () { window.open(u, '_blank'); }; } } catch (e) { /* nic */ }
+        });
+      } catch (e) { $('lokality').innerHTML = '<p>' + esc(e.message) + '</p>'; }
+    }
+    $('lokality').addEventListener('change', async function (e) {
+      var k = e.target.closest('[data-id]'); if (!k) return;
+      var b = e.target.classList.contains('ls') ? { stav: e.target.value } : e.target.classList.contains('lp') ? { poznamka: e.target.value } : null; if (!b) return;
+      try { await api('PUT', '/lokality/' + encodeURIComponent(k.dataset.id), b); stav('Uloženo', 'ok'); } catch (err) { alert(err.message); }
+    });
     window.addEventListener('beforeunload', function (e) { if (SPINAVE) { e.preventDefault(); e.returnValue = ''; } });
     (async function () {
       try { O = (await api('GET', '/obsah')).obsah; var ra = await api('GET', '/akcionari'); A = ra.akcionari; kresliVse(); kresliAkc(); kresliLog(ra.log || []); nactiTrh(); stav('Načteno'); }

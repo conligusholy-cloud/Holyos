@@ -51,6 +51,9 @@ const VYCHOZI = {
     { id: 'em5', nazev: '5. emise', od: '', do: '', cena: 14000, pocet: 2000, upsano: 0, stav: 'pripravovana', popis: '' },
   ],
   podpora: { email: 'info@elvios-corp.com', telefon: '' },
+  // Čekárna pro registrované zájemce (investorská zóna): odpočet do otevření emise, nezávazné rezervace
+  cekarna: { otevreni: '', emise_id: 'em1', rezervace_zapnuta: true, min_akcii: 1, max_akcii: 2000,
+    upozorneni: 'Informace v investorské zóně nejsou nabídkou ani výzvou k úpisu cenných papírů. Rezervace je nezávazný projev zájmu. Investice do akcií je spojena s rizikem — hodnota akcií může klesat i stoupat a minulé ani plánované výsledky nezaručují budoucí výnosy.' },
   // Stránka „Investiční příležitost" v účtu akcionáře (vidí jen přihlášení akcionáři)
   investice: {
     nadpis: 'Investujte do moderní sítě samoobslužných prádelen v Evropě',
@@ -115,6 +118,10 @@ function ocisti(v) {
     emise: pole('emise' in b ? stareEmise(b.emise) : VYCHOZI.emise).slice(0, 100).map((x) => ({ id: s(x.id, 40) || nid('e'), nazev: s(x.nazev, 200), od: datumOk(x.od), do: datumOk(x.do), cena: des(x.cena),
       pocet: cislo(x.pocet), upsano: des(x.upsano), stav: ['pripravovana', 'probiha', 'ukoncena'].includes(x.stav) ? x.stav : 'pripravovana', popis: s(x.popis, 5000) })).filter((x) => x.nazev),
     podpora: { email: s(b.podpora && b.podpora.email, 160) || VYCHOZI.podpora.email, telefon: s(b.podpora && b.podpora.telefon, 60) },
+    cekarna: (() => { const c = b.cekarna && typeof b.cekarna === 'object' ? b.cekarna : VYCHOZI.cekarna, V = VYCHOZI.cekarna;
+      return { otevreni: /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(s(c.otevreni, 16)) ? s(c.otevreni, 16) : '', emise_id: s(c.emise_id, 40) || V.emise_id,
+        rezervace_zapnuta: c.rezervace_zapnuta !== false && c.rezervace_zapnuta !== 'false', min_akcii: cislo(c.min_akcii) || 1, max_akcii: cislo(c.max_akcii) || V.max_akcii,
+        upozorneni: s('upozorneni' in c ? c.upozorneni : V.upozorneni, 2000) || V.upozorneni }; })(),
     investice: (() => {
       const i = b.investice && typeof b.investice === 'object' ? b.investice : VYCHOZI.investice, V = VYCHOZI.investice, pr = i.projekt || {};
       return { nadpis: s(i.nadpis, 200), body: pole(i.body).slice(0, 6).map((x) => s(x, 160)).filter(Boolean),
@@ -231,7 +238,8 @@ adminRouter.get('/dokumenty/:id/soubor', async (req, res, next) => {
 
 // ── Most pro server webu (servisní JWT) ───────────────────────────────────
 const serviceRouter = express.Router();
-serviceRouter.use(express.json({ limit: '200kb' }));
+const jsonMaly = express.json({ limit: '200kb' }), jsonFotky = express.json({ limit: '12mb' });
+serviceRouter.use((req, res, next) => (req.path === '/poptavka/lokalita' ? jsonFotky : jsonMaly)(req, res, next));
 serviceRouter.use((req, res, next) => {
   const secret = process.env.ELVIOS_SSO_SECRET; const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
   if (!secret || !m) return res.status(401).json({ error: 'Neautorizováno' });
@@ -390,6 +398,207 @@ serviceRouter.get('/soubor/:id', async (req, res, next) => {
     if (!f || !f.data) return res.status(404).json({ error: 'Soubor nenalezen' });
     res.json({ jmeno: f.jmeno, typ: f.typ, data: f.data });
   } catch (e) { next(e); }
+});
+
+// ══ Registrovaní zájemci (investorská zóna / čekárna) ═══════════════════════
+// Heslo se ukládá jen jako scrypt otisk. Odpovědi na registraci a zapomenuté heslo jsou vždy stejné,
+// aby nikdo nezjistil, kdo je registrovaný.
+const KEY_ZAJ = 'elvios_zajemci';
+const STAVY_ZAJ = ['registrovan', 'rezervace', 'overen', 'potvrzeno', 'akcionar'];
+async function nactiZaj() { const v = await settings.getSetting(KEY_ZAJ, { type: 'json', defaultValue: [] }).catch(() => []); return Array.isArray(v) ? v : []; }
+const ulozZaj = (l) => settings.setSetting(KEY_ZAJ, l.slice(-20000), { type: 'json', scope: 'elvios', description: 'Elvios Corp a.s. — registrovaní zájemci o investici (investorská zóna)' });
+const hashHeslo = (h) => { const salt = crypto.randomBytes(16).toString('hex'); return salt + ':' + crypto.scryptSync(String(h), salt, 64).toString('hex'); };
+const overHeslo = (h, ulozene) => { try { const [salt, x] = String(ulozene).split(':'); const a = Buffer.from(x, 'hex'), b = crypto.scryptSync(String(h), salt, 64); return a.length === b.length && crypto.timingSafeEqual(a, b); } catch (e) { return false; } };
+const emailOk = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+const zajVerejne = (z) => ({ id: z.id, jmeno: z.jmeno, prijmeni: z.prijmeni, email: z.email, stav: z.stav, info: z.info, castka: z.castka, rezervace: z.rezervace || null,
+  vytvoreno: z.vytvoreno, posledni_prihlaseni: z.posledni_prihlaseni });
+const pokusy = new Map();
+function omez(klic, max, okno) { const now = Date.now(), a = (pokusy.get(klic) || []).filter((t) => now - t < okno); a.push(now); pokusy.set(klic, a); if (pokusy.size > 5000) pokusy.clear(); return a.length > max; }
+async function posliMail(to, subject, body, link, linkLabel, preheader) {
+  try { const r = await require('../services/email').sendMail({ to, subject, body, link, linkLabel, fromName: 'Elvios Corp a.s.', noLink: !link, manual: true, from: odesilatel(), brand: 'elvios', unsubscribe: false, preheader });
+    if (r && r.sent === false) console.warn('[elvios] e-mail neodeslán:', to, r.error || r.skipped); return r && r.sent !== false; }
+  catch (e) { console.warn('[elvios] e-mail:', e.message); return false; }
+}
+async function upozorniSpolecnost(subject, body, replyTo) {
+  try { const o = await nacti(); const to = (o.podpora && o.podpora.email) || o.spolecnost.email || 'info@elvios-corp.com';
+    await require('../services/email').sendMail({ to, subject, body, fromName: 'Web elvios-corp.com', noLink: true, manual: true, from: odesilatel(), brand: 'elvios', unsubscribe: false, replyTo }); }
+  catch (e) { console.warn('[elvios] upozornění:', e.message); }
+}
+const tokenZaj = (id, typ, exp) => jwt.sign({ zid: id, typ }, process.env.ELVIOS_SSO_SECRET, { expiresIn: exp, issuer: 'holyos', audience: 'elvios-zajemce' });
+const overToken = (t, typ) => { const p = jwt.verify(s(t, 2000), process.env.ELVIOS_SSO_SECRET, { issuer: 'holyos', audience: 'elvios-zajemce' }); if (p.typ !== typ) throw new Error('typ'); return p; };
+
+// POST /registrace { jmeno, prijmeni, email, heslo, info, castka }
+serviceRouter.post('/registrace', async (req, res, next) => {
+  try {
+    const b = req.body || {}, email = s(b.email, 160).toLowerCase(), jmeno = s(b.jmeno, 60), prijmeni = s(b.prijmeni, 80), heslo = String(b.heslo || '');
+    if (!jmeno || !prijmeni) return res.status(400).json({ error: 'Vyplňte jméno a příjmení.' });
+    if (!emailOk(email)) return res.status(400).json({ error: 'Zadejte platný e-mail.' });
+    if (heslo.length < 8 || heslo.length > 200) return res.status(400).json({ error: 'Heslo musí mít alespoň 8 znaků.' });
+    if (omez('reg:' + email, 3, 3600e3)) return res.json({ ok: true });
+    const l = await nactiZaj(); let z = l.find((x) => x.email === email);
+    if (z && z.overeno) {
+      await posliMail(email, 'Účet v investorské zóně už máte — Elvios Corp a.s.', 'Dobrý den,\n\nna tento e-mail už účet v investorské zóně ELVIOS CORP existuje. Přihlaste se tlačítkem níže. Pokud si heslo nepamatujete, použijte na přihlašovací stránce „Zapomněli jste heslo?".\n\nPokud jste se neregistrovali, e-mail ignorujte.', PUBLIC_URL() + '/investor', 'Přihlásit se');
+      return res.json({ ok: true });
+    }
+    if (!z) { z = { id: nid('z'), email, vytvoreno: new Date().toISOString(), stav: 'registrovan' }; l.push(z); }
+    Object.assign(z, { jmeno, prijmeni, heslo: hashHeslo(heslo), info: b.info === true || b.info === '1', castka: s(b.castka, 60), overeno: false });
+    await ulozZaj(l);
+    const odkaz = PUBLIC_URL() + '/registrace/overit?t=' + encodeURIComponent(tokenZaj(z.id, 'overeni', '24h'));
+    await posliMail(email, 'Potvrďte svůj e-mail — investorská zóna Elvios Corp a.s.', `Dobrý den, ${jmeno},\n\nděkujeme za registraci do investorské zóny ELVIOS CORP. Pro dokončení registrace potvrďte svůj e-mail tlačítkem níže. Odkaz platí 24 hodin.\n\nRegistrace je zdarma a k ničemu vás nezavazuje.`, odkaz, 'Potvrdit e-mail', 'Dokončete registraci do investorské zóny.');
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+// POST /registrace/overit { t } → { zid }
+serviceRouter.post('/registrace/overit', async (req, res, next) => {
+  try {
+    let p; try { p = overToken(req.body && req.body.t, 'overeni'); } catch (e) { return res.status(400).json({ error: 'Odkaz vypršel nebo je neplatný. Zaregistrujte se prosím znovu.' }); }
+    const l = await nactiZaj(), z = l.find((x) => x.id === p.zid);
+    if (!z) return res.status(404).json({ error: 'Účet nenalezen.' });
+    const novy = !z.overeno; z.overeno = true; z.posledni_prihlaseni = new Date().toISOString(); await ulozZaj(l);
+    if (novy) upozorniSpolecnost('Nový registrovaný zájemce: ' + z.jmeno + ' ' + z.prijmeni, `Na webu elvios-corp.com se zaregistroval nový zájemce o investici.\n\nJméno: ${z.jmeno} ${z.prijmeni}\nE-mail: ${z.email}\nOrientační výše investice: ${z.castka || '—'}\nChce informace o emisi: ${z.info ? 'ano' : 'ne'}\n\nPřehled zájemců: HolyOS → Soukromé → Elvios Corp → Zájemci.`, z.email);
+    res.json({ ok: true, zid: z.id });
+  } catch (e) { next(e); }
+});
+// POST /zajemce/prihlaseni { email, heslo } → { zid }
+serviceRouter.post('/zajemce/prihlaseni', async (req, res, next) => {
+  try {
+    const email = s(req.body && req.body.email, 160).toLowerCase(), heslo = String((req.body && req.body.heslo) || '');
+    if (omez('login:' + email, 8, 900e3)) return res.status(429).json({ error: 'Příliš mnoho pokusů. Zkuste to prosím za 15 minut.' });
+    const l = await nactiZaj(), z = l.find((x) => x.email === email);
+    if (!z || !z.heslo || !overHeslo(heslo, z.heslo)) return res.status(401).json({ error: 'Nesprávný e-mail nebo heslo.' });
+    if (!z.overeno) return res.status(403).json({ error: 'Nejdřív prosím potvrďte svůj e-mail odkazem, který jsme vám poslali při registraci.' });
+    z.posledni_prihlaseni = new Date().toISOString(); await ulozZaj(l).catch(() => {});
+    res.json({ ok: true, zid: z.id });
+  } catch (e) { next(e); }
+});
+// POST /zajemce/zapomenute { email } — odkaz na nové heslo (odpověď vždy stejná)
+serviceRouter.post('/zajemce/zapomenute', async (req, res, next) => {
+  try {
+    const email = s(req.body && req.body.email, 160).toLowerCase();
+    if (emailOk(email) && !omez('reset:' + email, 3, 3600e3)) {
+      const z = (await nactiZaj()).find((x) => x.email === email);
+      if (z) await posliMail(email, 'Nové heslo do investorské zóny — Elvios Corp a.s.', 'Dobrý den,\n\nnové heslo do investorské zóny ELVIOS CORP si nastavíte tlačítkem níže. Odkaz platí 1 hodinu.\n\nPokud jste o změnu nežádali, e-mail ignorujte — vaše heslo zůstává beze změny.',
+        PUBLIC_URL() + '/investor/nove-heslo?t=' + encodeURIComponent(jwt.sign({ zid: z.id, typ: 'heslo', pv: String(z.heslo || '').slice(0, 12) }, process.env.ELVIOS_SSO_SECRET, { expiresIn: '1h', issuer: 'holyos', audience: 'elvios-zajemce' })), 'Nastavit nové heslo');
+    }
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+// POST /zajemce/nove-heslo { t, heslo } → { zid }
+serviceRouter.post('/zajemce/nove-heslo', async (req, res, next) => {
+  try {
+    let p; try { p = overToken(req.body && req.body.t, 'heslo'); } catch (e) { return res.status(400).json({ error: 'Odkaz vypršel nebo je neplatný. Požádejte o nový.' }); }
+    const heslo = String((req.body && req.body.heslo) || ''); if (heslo.length < 8 || heslo.length > 200) return res.status(400).json({ error: 'Heslo musí mít alespoň 8 znaků.' });
+    const l = await nactiZaj(), z = l.find((x) => x.id === p.zid);
+    if (!z || String(z.heslo || '').slice(0, 12) !== p.pv) return res.status(400).json({ error: 'Odkaz už byl použitý. Požádejte o nový.' });
+    z.heslo = hashHeslo(heslo); z.overeno = true; await ulozZaj(l);
+    res.json({ ok: true, zid: z.id });
+  } catch (e) { next(e); }
+});
+// GET /zajemce/:zid → data pro čekárnu
+serviceRouter.get('/zajemce/:zid', async (req, res, next) => {
+  try {
+    const z = (await nactiZaj()).find((x) => x.id === req.params.zid && x.overeno);
+    if (!z) return res.status(404).json({ error: 'Účet nenalezen' });
+    const o = await nacti();
+    res.json({ zajemce: zajVerejne(z), cekarna: o.cekarna, emise: o.emise, akcie: o.akcie, investice: o.investice, spolecnost: o.spolecnost, podpora: o.podpora,
+      oznameni: o.oznameni.filter((x) => x.pro === 'verejne'), dokumenty: o.dokumenty.filter((x) => x.pro === 'verejne') });
+  } catch (e) { next(e); }
+});
+// POST /zajemce/:zid/rezervace { pocet, poznamka } — nezávazná rezervace akcií
+serviceRouter.post('/zajemce/:zid/rezervace', async (req, res, next) => {
+  try {
+    const o = await nacti(), c = o.cekarna;
+    if (!c.rezervace_zapnuta) return res.status(400).json({ error: 'Rezervace teď nejsou otevřené.' });
+    const l = await nactiZaj(), z = l.find((x) => x.id === req.params.zid && x.overeno);
+    if (!z) return res.status(404).json({ error: 'Účet nenalezen' });
+    const pocet = cislo(req.body && req.body.pocet);
+    if (pocet < c.min_akcii || pocet > c.max_akcii) return res.status(400).json({ error: `Zadejte počet akcií od ${c.min_akcii} do ${c.max_akcii}.` });
+    if (!(req.body && (req.body.souhlas === true || req.body.souhlas === '1'))) return res.status(400).json({ error: 'Potvrďte prosím, že rezervace je nezávazná a že jste se seznámili s riziky.' });
+    const em = o.emise.find((x) => x.id === c.emise_id) || o.emise[0] || {};
+    z.rezervace = { pocet, cena: em.cena || 0, emise: em.nazev || '', poznamka: s(req.body.poznamka, 500), kdy: new Date().toISOString() };
+    if (z.stav === 'registrovan') z.stav = 'rezervace';
+    await ulozZaj(l);
+    const castka = Math.round(pocet * (em.cena || 0)).toLocaleString('cs-CZ');
+    upozorniSpolecnost('Nezávazná rezervace akcií: ' + z.jmeno + ' ' + z.prijmeni + ' (' + pocet + ' ks)', `Zájemce si v investorské zóně nezávazně rezervoval akcie.\n\nJméno: ${z.jmeno} ${z.prijmeni}\nE-mail: ${z.email}\nEmise: ${em.nazev || '—'}\nPočet akcií: ${pocet}\nOrientačně: ${castka} Kč\nPoznámka: ${z.rezervace.poznamka || '—'}\n\nDalší krok: ověření totožnosti (HolyOS → Elvios Corp → Zájemci).`, z.email);
+    posliMail(z.email, 'Vaše nezávazná rezervace akcií — Elvios Corp a.s.', `Dobrý den, ${z.jmeno},\n\nevidujeme vaši nezávaznou rezervaci: ${pocet} akcií (${em.nazev || 'připravovaná emise'}), orientačně ${castka} Kč.\n\nRezervace je nezávazný projev zájmu, nejde o úpis akcií. Před otevřením emise vás budeme kontaktovat kvůli ověření totožnosti a potvrzení podmínek.`, PUBLIC_URL() + '/zona', 'Otevřít investorskou zónu');
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+// POST /zajemce/:zid/zmena-hesla { stare, nove }
+serviceRouter.post('/zajemce/:zid/zmena-hesla', async (req, res, next) => {
+  try {
+    const l = await nactiZaj(), z = l.find((x) => x.id === req.params.zid && x.overeno);
+    if (!z) return res.status(404).json({ error: 'Účet nenalezen' });
+    if (!overHeslo(String((req.body && req.body.stare) || ''), z.heslo)) return res.status(400).json({ error: 'Současné heslo nesouhlasí.' });
+    const n = String((req.body && req.body.nove) || ''); if (n.length < 8 || n.length > 200) return res.status(400).json({ error: 'Nové heslo musí mít alespoň 8 znaků.' });
+    z.heslo = hashHeslo(n); await ulozZaj(l); res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+// POST /zajemce/:zid/profil { info } — souhlas se zasíláním informací
+serviceRouter.post('/zajemce/:zid/profil', async (req, res, next) => {
+  try {
+    const l = await nactiZaj(), z = l.find((x) => x.id === req.params.zid && x.overeno);
+    if (!z) return res.status(404).json({ error: 'Účet nenalezen' });
+    z.info = req.body && (req.body.info === true || req.body.info === '1'); await ulozZaj(l); res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+// POST /zajemce/:zid/zrusit — zrušení účtu (výmaz údajů)
+serviceRouter.post('/zajemce/:zid/zrusit', async (req, res, next) => {
+  try {
+    const l = await nactiZaj(), i = l.findIndex((x) => x.id === req.params.zid);
+    if (i < 0) return res.status(404).json({ error: 'Účet nenalezen' });
+    const z = l[i]; l.splice(i, 1); await ulozZaj(l);
+    upozorniSpolecnost('Zájemce zrušil účet: ' + z.jmeno + ' ' + z.prijmeni, `Zájemce ${z.jmeno} ${z.prijmeni} (${z.email}) zrušil svůj účet v investorské zóně. Jeho údaje byly z evidence zájemců odstraněny.`);
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// ══ Nabídky lokalit z formuláře na webu ═════════════════════════════════════
+const KEY_LOK = 'elvios_lokality';
+async function nactiLok() { const v = await settings.getSetting(KEY_LOK, { type: 'json', defaultValue: [] }).catch(() => []); return Array.isArray(v) ? v : []; }
+const ulozLok = (l) => settings.setSetting(KEY_LOK, l.slice(-3000), { type: 'json', scope: 'elvios', description: 'Elvios Corp a.s. — nabídky lokalit z webu' });
+const NAZ = { venkovni: 'Venkovní', vnitrni: 'Vnitřní', oboji: 'Obojí', prodej: 'Prodej', pronajem: 'Pronájem' };
+serviceRouter.post('/poptavka/lokalita', async (req, res, next) => {
+  try {
+    const b = req.body || {}, email = s(b.email, 160).toLowerCase();
+    const x = { id: nid('l'), kdy: new Date().toISOString(), stav: 'nova', typ_prostoru: ['venkovni', 'vnitrni', 'oboji'].includes(b.typ_prostoru) ? b.typ_prostoru : 'venkovni',
+      typ_nabidky: b.typ_nabidky === 'pronajem' ? 'pronajem' : 'prodej', pocet_mist: s(b.pocet_mist, 30), adresa: s(b.adresa, 300), cena: s(b.cena, 120),
+      jmeno: s(b.jmeno, 120), email, telefon: s(b.telefon, 40), fotky: [], poznamka: '' };
+    if (!x.adresa || !x.cena || !x.pocet_mist || !x.jmeno) return res.status(400).json({ error: 'Vyplňte prosím všechna povinná pole.' });
+    if (!emailOk(email)) return res.status(400).json({ error: 'Zadejte platný e-mail.' });
+    if (omez('lok:' + email, 5, 3600e3) || omez('lok:ip:' + s(b.ip, 60), 10, 3600e3)) return res.status(429).json({ error: 'Příliš mnoho nabídek za krátkou dobu. Zkuste to prosím později.' });
+    for (const f of pole(b.fotky).slice(0, 6)) {
+      const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(f && f.data || ''));
+      if (!m || m[2].length > 4.5e6) continue;
+      const id = nid('f'); await settings.setSetting(SOUBOR(id), { jmeno: s(f.jmeno, 200) || 'foto.jpg', typ: m[1], data: m[2] }, { type: 'json', scope: 'elvios', description: 'Elvios — fotka nabízené lokality' });
+      x.fotky.push({ id, jmeno: s(f.jmeno, 200) || 'foto.jpg', velikost: Math.round(m[2].length * 0.75) });
+    }
+    const l = await nactiLok(); l.push(x); await ulozLok(l);
+    upozorniSpolecnost('Nabídka lokality: ' + x.adresa, `Přes web elvios-corp.com přišla nabídka lokality.\n\nTyp prostoru: ${NAZ[x.typ_prostoru]}\nTyp nabídky: ${NAZ[x.typ_nabidky]}\nPočet míst: ${x.pocet_mist}\nAdresa: ${x.adresa}\nPožadovaná cena / nájem: ${x.cena}\n\nKontakt: ${x.jmeno}, ${x.email}${x.telefon ? ', ' + x.telefon : ''}\nFotky: ${x.fotky.length}\n\nDetail a fotky: HolyOS → Soukromé → Elvios Corp → Lokality.`, x.email);
+    posliMail(x.email, 'Děkujeme za nabídku lokality — Elvios Corp a.s.', `Dobrý den,\n\nděkujeme za nabídku lokality (${x.adresa}). Prověříme ji a ozveme se vám.`, '', '');
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// ── Administrace: zájemci a lokality ──
+adminRouter.get('/zajemci', async (req, res, next) => { try { res.set('Cache-Control', 'no-store').json({ zajemci: (await nactiZaj()).map((z) => Object.assign(zajVerejne(z), { overeno: !!z.overeno, poznamka: z.poznamka || '' })), stavy: STAVY_ZAJ }); } catch (e) { next(e); } });
+adminRouter.put('/zajemci/:id', async (req, res, next) => {
+  try { const l = await nactiZaj(), z = l.find((x) => x.id === req.params.id); if (!z) return res.status(404).json({ error: 'Nenalezeno' });
+    if (STAVY_ZAJ.includes(req.body && req.body.stav)) z.stav = req.body.stav;
+    if (req.body && 'poznamka' in req.body) z.poznamka = s(req.body.poznamka, 2000);
+    await ulozZaj(l); res.json({ ok: true }); } catch (e) { next(e); }
+});
+adminRouter.delete('/zajemci/:id', async (req, res, next) => { try { const l = await nactiZaj(); const i = l.findIndex((x) => x.id === req.params.id); if (i < 0) return res.status(404).json({ error: 'Nenalezeno' }); l.splice(i, 1); await ulozZaj(l); res.json({ ok: true }); } catch (e) { next(e); } });
+adminRouter.get('/lokality', async (req, res, next) => { try { res.set('Cache-Control', 'no-store').json({ lokality: (await nactiLok()).slice().reverse() }); } catch (e) { next(e); } });
+adminRouter.put('/lokality/:id', async (req, res, next) => {
+  try { const l = await nactiLok(), x = l.find((y) => y.id === req.params.id); if (!x) return res.status(404).json({ error: 'Nenalezeno' });
+    if (['nova', 'resi_se', 'zajimava', 'odmitnuta', 'uzavrena'].includes(req.body && req.body.stav)) x.stav = req.body.stav;
+    if (req.body && 'poznamka' in req.body) x.poznamka = s(req.body.poznamka, 2000);
+    await ulozLok(l); res.json({ ok: true }); } catch (e) { next(e); }
+});
+adminRouter.get('/lokality/foto/:fid', async (req, res, next) => {
+  try { const f = await settings.getSetting(SOUBOR(s(req.params.fid, 40)), { type: 'json', defaultValue: null }).catch(() => null);
+    if (!f || !f.data) return res.status(404).end(); res.set('Content-Type', f.typ || 'image/jpeg').set('Cache-Control', 'private, max-age=3600').send(Buffer.from(f.data, 'base64')); } catch (e) { next(e); }
 });
 
 module.exports = { adminRouter, serviceRouter, nacti, VYCHOZI };

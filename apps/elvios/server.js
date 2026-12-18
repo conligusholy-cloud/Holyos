@@ -9,12 +9,13 @@ const jwt = require('jsonwebtoken');
 const H = require('./holyos');
 const S = require('./stranky');
 const P = require('./portal');
+const C = require('./cekarna');
 
 const PORT = process.env.PORT || 8080;
 const PUBLIC_URL = String(process.env.PUBLIC_URL || 'https://www.elvios-corp.com').replace(/\/$/, '');
 const KANON_HOST = PUBLIC_URL.replace(/^https?:\/\//, '');
 const SESS_SECRET = process.env.ELVIOS_SESSION_SECRET || H.SECRET;
-const COOKIE = 'elv_akc';
+const COOKIE = 'elv_akc', ZCOOKIE = 'elv_zaj';
 
 const app = express();
 app.set('trust proxy', true);
@@ -35,20 +36,107 @@ function akcionar(req) {
   if (!m || !SESS_SECRET) return null;
   try { return jwt.verify(decodeURIComponent(m[1]), SESS_SECRET, { audience: 'elvios-web' }).sid; } catch (e) { return null; }
 }
-const nastavCookie = (res, val, maxAge) => res.setHeader('Set-Cookie', COOKIE + '=' + encodeURIComponent(val) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge);
+const cookieStr = (n, val, maxAge) => n + '=' + encodeURIComponent(val) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge;
+const nastavCookie = (res, val, maxAge) => res.append('Set-Cookie', cookieStr(COOKIE, val, maxAge));
+// relace registrovaného zájemce (investorská zóna / čekárna)
+function zajemce(req) {
+  const m = /(?:^|;\s*)elv_zaj=([^;]+)/.exec(req.headers.cookie || '');
+  if (!m || !SESS_SECRET) return null;
+  try { return jwt.verify(decodeURIComponent(m[1]), SESS_SECRET, { audience: 'elvios-zona' }).zid; } catch (e) { return null; }
+}
+const nastavZaj = (res, zid) => res.append('Set-Cookie', cookieStr(ZCOOKIE, zid ? jwt.sign({ zid }, SESS_SECRET, { audience: 'elvios-zona', expiresIn: '30d' }) : '', zid ? 30 * 86400 : 0));
+const prihlasen = (req) => !!(akcionar(req) || zajemce(req));
 const posli = (res, html, soukrome) => res.set('Content-Type', 'text/html; charset=utf-8').set('Cache-Control', soukrome ? 'private, no-store' : 'public, max-age=60').send(html);
 const w = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
 
-app.get('/', w(async (req, res) => posli(res, S.domu(await H.obsah(), !!akcionar(req)), true)));
-app.get('/oznameni', w(async (req, res) => posli(res, S.oznameni(await H.obsah(), !!akcionar(req)), true)));
-app.get('/dokumenty', w(async (req, res) => posli(res, S.dokumenty(await H.obsah(), !!akcionar(req)), true)));
-app.get('/kontakt', w(async (req, res) => posli(res, S.kontakt(await H.obsah(), !!akcionar(req)), true)));
-app.get('/zasady', w(async (req, res) => posli(res, S.zasady(await H.obsah(), !!akcionar(req)), true)));
+const STR = { '/': 'domu', '/o-spolecnosti': 'oSpolecnosti', '/vize': 'vize', '/proc-pradelny': 'procPradelny', '/reseni': 'reseni', '/investori': 'investori', '/udrzitelnost': 'udrzitelnost', '/media': 'media', '/zasady': 'zasady' };
+Object.entries(STR).forEach(([cesta, fn]) => app.get(cesta, w(async (req, res) => posli(res, S[fn](await H.obsah(), prihlasen(req)), true))));
+['/oznameni', '/dokumenty'].forEach((c) => app.get(c, (req, res) => res.redirect(301, '/media')));
+app.get('/kontakt', w(async (req, res) => posli(res, S.kontakt(await H.obsah(), prihlasen(req), req.query.ok ? { ok: true, text: 'Děkujeme, nabídku lokality jsme přijali. Ozveme se vám.' } : null), true)));
+app.post('/kontakt/lokalita', express.json({ limit: '12mb' }), w(async (req, res) => {
+  const b = req.body || {};
+  if (b.web) return res.json({ ok: true }); // past na roboty
+  if (b.souhlas !== '1') return res.status(400).json({ error: 'Potvrďte prosím souhlas se zpracováním údajů.' });
+  try { await H.api('POST', '/poptavka/lokalita', Object.assign({}, b, { ip: req.ip })); res.json({ ok: true }); }
+  catch (e) { res.status(e.status && e.status < 500 ? e.status : 502).json({ error: e.status && e.status < 500 ? e.message : 'Odeslání se teď nepodařilo. Zkuste to prosím za chvíli, nebo nám napište e-mail.' }); }
+}));
+
+// ── Registrace a přihlášení do investorské zóny ──
+app.get('/registrace', w(async (req, res) => {
+  if (zajemce(req)) return res.redirect(302, '/zona');
+  const q = req.query || {}, cele = String(q.jmeno || '').trim().split(/\s+/);
+  posli(res, S.registrace(await H.obsah(), prihlasen(req), { data: { jmeno: cele.length > 1 ? cele.slice(0, -1).join(' ') : cele[0] || '', prijmeni: cele.length > 1 ? cele[cele.length - 1] : '', email: q.email, castka: q.castka } }), true);
+}));
+app.post('/registrace', w(async (req, res) => {
+  const o = await H.obsah(), b = req.body || {}, data = { jmeno: b.jmeno, prijmeni: b.prijmeni, email: b.email, castka: b.castka, info: b.info === '1' ? '1' : '0' };
+  const chyba = (text) => posli(res.status(400), S.registrace(o, false, { zprava: { ok: false, text }, data }), true);
+  if (b.web) return posli(res, S.registrace(o, false, { zprava: { ok: true, text: 'Děkujeme. Poslali jsme vám e-mail s odkazem pro dokončení registrace.' } }), true);
+  if (String(b.heslo || '') !== String(b.heslo2 || '')) return chyba('Hesla se neshodují.');
+  if (b.souhlas !== '1') return chyba('Pro registraci je potřeba souhlas se zásadami ochrany osobních údajů.');
+  try { await H.api('POST', '/registrace', { jmeno: b.jmeno, prijmeni: b.prijmeni, email: b.email, heslo: b.heslo, info: b.info === '1', castka: b.castka }); }
+  catch (e) { return chyba(e.status === 400 ? e.message : 'Registrace je teď dočasně nedostupná. Zkuste to prosím za chvíli.'); }
+  posli(res, S.registrace(o, false, { zprava: { ok: true, text: 'Děkujeme! Na váš e-mail jsme poslali odkaz pro potvrzení registrace.' } }), true);
+}));
+app.get('/registrace/overit', w(async (req, res) => {
+  try { const r = await H.api('POST', '/registrace/overit', { t: String(req.query.t || '') }); nastavZaj(res, r.zid); res.redirect(302, '/zona?m=' + encodeURIComponent('ok:E-mail je potvrzený. Vítejte v investorské zóně!')); }
+  catch (e) { posli(res, S.prihlaseniZona(await H.obsah(), { zprava: { ok: false, text: e.message || 'Odkaz je neplatný.' } }), true); }
+}));
+app.get('/investor', w(async (req, res) => {
+  if (zajemce(req)) return res.redirect(302, '/zona');
+  if (akcionar(req)) return res.redirect(302, '/akcionar');
+  posli(res, S.prihlaseniZona(await H.obsah(), { rezim: req.query.zapomenute ? 'zapomenute' : '' }), true);
+}));
+app.post('/investor/prihlaseni', w(async (req, res) => {
+  const email = String(req.body.email || '');
+  try { const r = await H.api('POST', '/zajemce/prihlaseni', { email, heslo: String(req.body.heslo || '') }); nastavZaj(res, r.zid); res.redirect(303, '/zona'); }
+  catch (e) { posli(res.status(e.status === 429 ? 429 : 401), S.prihlaseniZona(await H.obsah(), { email, zprava: { ok: false, text: e.status && e.status < 500 ? e.message : 'Přihlášení je teď dočasně nedostupné.' } }), true); }
+}));
+app.post('/investor/zapomenute', w(async (req, res) => {
+  try { await H.api('POST', '/zajemce/zapomenute', { email: String(req.body.email || '') }); } catch (e) { console.warn('[elvios] zapomenuté heslo:', e.message); }
+  posli(res, S.prihlaseniZona(await H.obsah(), { zprava: { ok: true, text: 'Pokud je e-mail registrovaný, poslali jsme na něj odkaz pro nastavení nového hesla. Platí 1 hodinu.' } }), true);
+}));
+app.get('/investor/nove-heslo', w(async (req, res) => posli(res, S.noveHeslo(await H.obsah(), String(req.query.t || '')), true)));
+app.post('/investor/nove-heslo', w(async (req, res) => {
+  const t = String(req.body.t || '');
+  if (String(req.body.heslo || '') !== String(req.body.heslo2 || '')) return posli(res.status(400), S.noveHeslo(await H.obsah(), t, { ok: false, text: 'Hesla se neshodují.' }), true);
+  try { const r = await H.api('POST', '/zajemce/nove-heslo', { t, heslo: String(req.body.heslo || '') }); nastavZaj(res, r.zid); res.redirect(303, '/zona?m=' + encodeURIComponent('ok:Heslo je nastavené.')); }
+  catch (e) { posli(res.status(400), S.noveHeslo(await H.obsah(), t, { ok: false, text: e.message }), true); }
+}));
+
+// ── Čekárna pro registrované zájemce (/zona) ──
+const zona = (sekce) => w(async (req, res) => {
+  const zid = zajemce(req); if (!zid) return res.redirect(302, '/investor');
+  let d;
+  try { d = await H.api('GET', '/zajemce/' + encodeURIComponent(zid)); }
+  catch (e) { if (e.status === 404) { nastavZaj(res, ''); return res.redirect(302, '/investor'); } throw e; }
+  d.zprava = String(req.query.m || '').slice(0, 300);
+  posli(res, C.SEKCE[sekce](d), true);
+});
+Object.keys(C.SEKCE).forEach((k) => app.get('/zona' + (k ? '/' + k : ''), zona(k)));
+app.get('/zona/odhlasit', (req, res) => { nastavZaj(res, ''); res.redirect(302, '/'); });
+const zonaAkce = (cesta, zpet, ok, telo) => w(async (req, res) => {
+  const zid = zajemce(req); if (!zid) return res.redirect(302, '/investor');
+  let m;
+  try { await H.api('POST', '/zajemce/' + encodeURIComponent(zid) + cesta, telo(req)); m = 'ok:' + ok; }
+  catch (e) { m = 'err:' + (e.status && e.status < 500 ? e.message : 'Nepodařilo se to. Zkuste to prosím znovu.'); }
+  res.redirect(303, zpet + '?m=' + encodeURIComponent(m));
+});
+app.post('/zona/rezervace', zonaAkce('/rezervace', '/zona', 'Rezervace je uložená. Potvrzení jsme vám poslali e-mailem.', (req) => ({ pocet: req.body.pocet, poznamka: req.body.poznamka, souhlas: req.body.souhlas })));
+app.post('/zona/profil', zonaAkce('/profil', '/zona/profil', 'Uloženo.', (req) => ({ info: req.body.info === '1' })));
+app.post('/zona/heslo', w(async (req, res, next) => {
+  if (String(req.body.nove || '') !== String(req.body.nove2 || '')) return res.redirect(303, '/zona/bezpecnost?m=' + encodeURIComponent('err:Nová hesla se neshodují.'));
+  return zonaAkce('/zmena-hesla', '/zona/bezpecnost', 'Heslo je změněné.', (r) => ({ stare: r.body.stare, nove: r.body.nove }))(req, res, next);
+}));
+app.post('/zona/zrusit', w(async (req, res) => {
+  const zid = zajemce(req); if (!zid) return res.redirect(302, '/investor');
+  try { await H.api('POST', '/zajemce/' + encodeURIComponent(zid) + '/zrusit', {}); } catch (e) { return res.redirect(303, '/zona/profil?m=' + encodeURIComponent('err:Účet se nepodařilo zrušit. Napište nám prosím e-mail.')); }
+  nastavZaj(res, ''); posli(res, S.chyba(await H.obsah(), 'Účet je zrušený', 'Vaše údaje jsme odstranili z evidence zájemců. Děkujeme za váš zájem.'), true);
+}));
 
 // Akcionářský účet: /akcionar (přehled) a /akcionar/<sekce>
 const ucet = (sekce) => w(async (req, res) => {
   const o = await H.obsah(), sid = akcionar(req);
-  if (!sid) return sekce ? res.redirect(302, '/akcionar') : posli(res, S.prihlaseni(o), true);
+  if (!sid) return res.redirect(302, '/investor');
   let d;
   try { d = await H.api('GET', '/akcionar/' + encodeURIComponent(sid)); }
   catch (e) {
@@ -106,7 +194,8 @@ app.get('/soubor/:id', w(async (req, res) => {
 
 app.use('/img', express.static(path.join(__dirname, 'public'), { maxAge: '7d' }));
 app.get(['/favicon.ico', '/favicon.svg'], (req, res) => res.redirect(301, '/img/favicon.png'));
-app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /akcionar\nDisallow: /soubor/\nAllow: /\n'));
+app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /akcionar\nDisallow: /zona\nDisallow: /soubor/\nDisallow: /investor/\nAllow: /\nSitemap: ' + PUBLIC_URL + '/sitemap.xml\n'));
+app.get('/sitemap.xml', (req, res) => res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + Object.keys(STR).concat(['/kontakt', '/registrace']).map((c) => '<url><loc>' + PUBLIC_URL + c + '</loc></url>').join('') + '</urlset>'));
 app.get('/api/health', async (req, res) => { try { await H.obsah(); } catch (e) { /* nevadí */ } res.json({ ok: true, holyos: H.stav() }); });
 
 app.use(w(async (req, res) => posli(res.status(404), S.chyba(await H.obsah(), 'Stránka nenalezena', 'Tahle stránka neexistuje.'), true)));
