@@ -122,6 +122,7 @@ const zonaAkce = (cesta, zpet, ok, telo) => w(async (req, res) => {
   res.redirect(303, zpet + '?m=' + encodeURIComponent(m));
 });
 app.post('/zona/rezervace', zonaAkce('/rezervace', '/zona', 'Rezervace je uložená. Potvrzení jsme vám poslali e-mailem.', (req) => ({ pocet: req.body.pocet, poznamka: req.body.poznamka, souhlas: req.body.souhlas })));
+app.post('/zona/overeni', zonaAkce('/overeni', '/zona/overeni', 'Žádost o ověření jsme přijali. Ozveme se vám.', (req) => ({ zpusob: req.body.zpusob, telefon: req.body.telefon, kdy_volat: req.body.kdy_volat })));
 app.post('/zona/profil', zonaAkce('/profil', '/zona/profil', 'Uloženo.', (req) => ({ info: req.body.info === '1' })));
 app.post('/zona/heslo', w(async (req, res, next) => {
   if (String(req.body.nove || '') !== String(req.body.nove2 || '')) return res.redirect(303, '/zona/bezpecnost?m=' + encodeURIComponent('err:Nová hesla se neshodují.'));

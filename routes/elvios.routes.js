@@ -410,7 +410,7 @@ const ulozZaj = (l) => settings.setSetting(KEY_ZAJ, l.slice(-20000), { type: 'js
 const hashHeslo = (h) => { const salt = crypto.randomBytes(16).toString('hex'); return salt + ':' + crypto.scryptSync(String(h), salt, 64).toString('hex'); };
 const overHeslo = (h, ulozene) => { try { const [salt, x] = String(ulozene).split(':'); const a = Buffer.from(x, 'hex'), b = crypto.scryptSync(String(h), salt, 64); return a.length === b.length && crypto.timingSafeEqual(a, b); } catch (e) { return false; } };
 const emailOk = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
-const zajVerejne = (z) => ({ id: z.id, jmeno: z.jmeno, prijmeni: z.prijmeni, email: z.email, stav: z.stav, info: z.info, castka: z.castka, rezervace: z.rezervace || null,
+const zajVerejne = (z) => ({ id: z.id, jmeno: z.jmeno, prijmeni: z.prijmeni, email: z.email, stav: z.stav, info: z.info, castka: z.castka, rezervace: z.rezervace || null, overeni_zadost: z.overeni_zadost || null,
   vytvoreno: z.vytvoreno, posledni_prihlaseni: z.posledni_prihlaseni });
 const pokusy = new Map();
 function omez(klic, max, okno) { const now = Date.now(), a = (pokusy.get(klic) || []).filter((t) => now - t < okno); a.push(now); pokusy.set(klic, a); if (pokusy.size > 5000) pokusy.clear(); return a.length > max; }
@@ -521,6 +521,20 @@ serviceRouter.post('/zajemce/:zid/rezervace', async (req, res, next) => {
     const castka = Math.round(pocet * (em.cena || 0)).toLocaleString('cs-CZ');
     upozorniSpolecnost('Nezávazná rezervace akcií: ' + z.jmeno + ' ' + z.prijmeni + ' (' + pocet + ' ks)', `Zájemce si v investorské zóně nezávazně rezervoval akcie.\n\nJméno: ${z.jmeno} ${z.prijmeni}\nE-mail: ${z.email}\nEmise: ${em.nazev || '—'}\nPočet akcií: ${pocet}\nOrientačně: ${castka} Kč\nPoznámka: ${z.rezervace.poznamka || '—'}\n\nDalší krok: ověření totožnosti (HolyOS → Elvios Corp → Zájemci).`, z.email);
     posliMail(z.email, 'Vaše nezávazná rezervace akcií — Elvios Corp a.s.', `Dobrý den, ${z.jmeno},\n\nevidujeme vaši nezávaznou rezervaci: ${pocet} akcií (${em.nazev || 'připravovaná emise'}), orientačně ${castka} Kč.\n\nRezervace je nezávazný projev zájmu, nejde o úpis akcií. Před otevřením emise vás budeme kontaktovat kvůli ověření totožnosti a potvrzení podmínek.`, PUBLIC_URL() + '/zona', 'Otevřít investorskou zónu');
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+// POST /zajemce/:zid/overeni { zpusob, telefon, kdy_volat } — žádost o ověření totožnosti (doklady se přes web neposílají)
+serviceRouter.post('/zajemce/:zid/overeni', async (req, res, next) => {
+  try {
+    const l = await nactiZaj(), z = l.find((x) => x.id === req.params.zid && x.overeno);
+    if (!z) return res.status(404).json({ error: 'Účet nenalezen' });
+    const b = req.body || {}, zpusob = ['bankid', 'video', 'osobne'].includes(b.zpusob) ? b.zpusob : 'bankid', telefon = s(b.telefon, 40);
+    if (!/\d{6,}/.test(telefon.replace(/\D/g, ''))) return res.status(400).json({ error: 'Zadejte prosím telefon pro domluvu.' });
+    const novy = !z.overeni_zadost;
+    z.overeni_zadost = { zpusob, telefon, kdy_volat: s(b.kdy_volat, 120), kdy: new Date().toISOString() };
+    await ulozZaj(l);
+    upozorniSpolecnost((novy ? 'Žádost o ověření totožnosti: ' : 'Změna žádosti o ověření: ') + z.jmeno + ' ' + z.prijmeni, `Zájemce žádá o ověření totožnosti.\n\nJméno: ${z.jmeno} ${z.prijmeni}\nE-mail: ${z.email}\nTelefon: ${telefon}\nZpůsob: ${({ bankid: 'Bankovní identita (BankID)', video: 'Videohovor', osobne: 'Osobní schůzka' })[zpusob]}\nKdy volat: ${z.overeni_zadost.kdy_volat || '—'}\nRezervace: ${z.rezervace ? z.rezervace.pocet + ' akcií' : '—'}\n\nPo ověření přepněte stav v HolyOS → Elvios Corp → Zájemci na „Ověřená totožnost".`, z.email);
     res.json({ ok: true });
   } catch (e) { next(e); }
 });

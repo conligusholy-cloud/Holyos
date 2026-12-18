@@ -23,6 +23,7 @@ body{background:#f6f2e8}.zl-app{display:grid;grid-template-columns:250px 1fr;min
 .uvod .tx{padding:30px 34px}.uvod h1{font-size:clamp(28px,3vw,42px);font-family:Montserrat,sans-serif;font-weight:700;color:var(--ink)}.uvod h1 em{color:var(--gold)}
 .uvod .f{background:center/cover no-repeat;clip-path:polygon(12% 0,100% 0,100% 100%,0 100%)}
 .krok{display:flex;align-items:stretch;gap:10px;margin-top:6px}.krok>.a{align-self:center;color:var(--gold);flex:0 0 auto}.krok>.a .ico{width:22px;height:22px}
+.krok a.k{text-decoration:none;color:inherit;cursor:pointer;transition:transform .15s,box-shadow .15s}.krok a.k:hover{transform:translateY(-2px);box-shadow:0 10px 24px -12px rgba(11,61,44,.35)}
 .krok .k{flex:1;border:1px solid var(--line);border-radius:14px;padding:16px 12px;text-align:center;background:#fff;display:flex;flex-direction:column;align-items:center}
 .krok .k .n{width:30px;height:30px;border-radius:50%;background:#e9e6df;color:var(--ink2);display:grid;place-items:center;font-weight:700;align-self:flex-start;margin-bottom:-8px}
 .krok .k .ico{width:40px;height:40px;color:var(--ink2);stroke-width:1.3;margin:2px 0 8px}.krok .k b{font-size:17px;line-height:1.2;margin-bottom:6px}.krok .k span{font-size:14px;color:var(--ink2);line-height:1.4;flex:1}
@@ -77,8 +78,12 @@ function prehled(d) {
     ['users', 'Vstupte do spolumajitelské zóny', 'Získejte přístup k vašim akciím, dividendám a dalším funkcím.', 'Aktivní', 'Po potvrzení']];
   const kroky = K.map(([i, b, s, hot, ceka], k) => {
     const stav = k <= st ? 'ok' : k === st + 1 ? 'ted' : '';
-    const stx = stav === 'ok' ? ic('check') + hot : stav === 'ted' ? (k === 1 ? `<a href="/zona/rezervace" style="color:inherit;text-decoration:none">${'Nyní na řadě'}</a>` : 'Nyní na řadě') : ic('lock') + ceka;
-    return `<div class="k ${stav}"><span class="n">${k + 1}</span>${ic(i)}<b>${b}</b><span>${s}</span><div class="st">${stx}</div></div>`;
+    // Aktuální (a hotové) kroky jsou proklikávací — vedou na stránku, kde se krok dělá
+    const kam = ['/zona/profil', '/zona/rezervace', '/zona/overeni', '/zona/potvrzeni', '/akcionar'][k];
+    const zadano = k === 2 && stav === 'ted' && z.overeni_zadost;
+    const stx = stav === 'ok' ? ic('check') + hot : stav === 'ted' ? (zadano ? ic('clock') + 'Žádost odeslána' : 'Nyní na řadě' + ic('arrow')) : ic('lock') + ceka;
+    const tag = stav ? 'a' : 'div';
+    return `<${tag} class="k ${stav}"${stav ? ` href="${kam}"` : ''}><span class="n">${k + 1}</span>${ic(i)}<b>${b}</b><span>${s}</span><div class="st">${stx}</div></${tag}>`;
   }).join(`<span class="a">${ic('arrow')}</span>`);
   const em = emiseCekarny(d);
   const odpocet = c.otevreni ? `<div class="c">${ic('clock')}<div><span>Otevření investorské zóny</span><br><b id="odp" data-cil="${esc(c.otevreni)}">…</b></div></div>
@@ -152,5 +157,28 @@ const bezpecnost = (d) => layout(d, 'bezpecnost', 'Zabezpečení', `<div class="
 <label class="f">Nové heslo znovu</label><input class="in" type="password" name="nove2" required minlength="8" maxlength="200" autocomplete="new-password">
 <button class="btn" type="submit" style="margin-top:18px">${ic('lock')}Změnit heslo</button></form></div>`);
 
-const SEKCE = { '': prehled, rezervace, emise, model, aktuality, faq, profil, bezpecnost };
+function overeni(d) {
+  const z = d.zajemce, o = z.overeni_zadost;
+  const hotovo = ['overen', 'potvrzeno', 'akcionar'].includes(z.stav);
+  return layout(d, '', 'Ověření totožnosti', `<div class="gx" style="--c:1.2fr 1fr;align-items:start"><div class="ka"><div class="nad zl">Krok 3 z 5</div><h2 style="font-family:Montserrat,sans-serif">Ověření totožnosti</h2><div class="cara"></div>
+${hotovo ? `<div class="box2">${ic('check')}<span><b>Vaše totožnost je ověřená.</b> Děkujeme.</span></div>` : !z.rezervace ? `<p>Ověření totožnosti následuje po rezervaci akcií.</p><a class="btn zl" href="/zona/rezervace">Nejdřív rezervovat akcie${ic('arrow')}</a>` : `
+<p>Před potvrzením rezervace musíme podle zákona proti praní peněz ověřit, kdo jste. Vyberte, jak vám to bude nejpohodlnější — ozveme se vám a ověření společně dokončíme.</p>
+${o ? `<div class="box2" style="margin-bottom:16px">${ic('clock')}<span><b>Žádost o ověření jsme přijali</b> (${datum(o.kdy)}, ${esc(ZPUSOBY[o.zpusob] || '')}). Ozveme se vám. Údaje můžete níže změnit.</span></div>` : ''}
+<form method="post" action="/zona/overeni"><label class="f">Způsob ověření *</label><div class="vol" style="flex-direction:column">
+${Object.entries(ZPUSOBY).map(([k, n], i) => `<label><input type="radio" name="zpusob" value="${k}"${(o ? o.zpusob === k : i === 0) ? ' checked' : ''}>${ic(['idcard', 'play', 'users'][i])}<span>${n}<br><small style="font-weight:400;color:var(--ink2)">${ZPUSOBY_P[k]}</small></span></label>`).join('')}</div>
+<label class="f">Telefon pro domluvu *</label><input class="in" name="telefon" required maxlength="40" autocomplete="tel" value="${esc(o ? o.telefon : '')}" placeholder="+420 …">
+<label class="f">Kdy se vám hodí zavolat <small>(nepovinné)</small></label><input class="in" name="kdy_volat" maxlength="120" value="${esc(o ? o.kdy_volat : '')}" placeholder="např. všední dny po 16. hodině">
+<button class="btn zl" type="submit" style="width:100%;margin-top:18px">${ic('idcard')}${o ? 'Uložit změnu' : 'Požádat o ověření'}${ic('arrow')}</button></form>`}</div>
+<div class="ka"><h3>Jak ověření probíhá</h3><ul class="fajf">${['Ozveme se vám na zadaný telefon a domluvíme termín.', 'Ověření trvá jen pár minut.', 'Doklady nám neposíláte e-mailem ani přes web — ověřujeme je bezpečně při hovoru nebo osobně.', 'Po ověření vám zpřístupníme potvrzení rezervace a podmínky emise.'].map((x) => `<li>${ic('check')}${x}</li>`).join('')}</ul></div></div>`);
+}
+const ZPUSOBY = { bankid: 'Bankovní identita (BankID)', video: 'Videohovor', osobne: 'Osobní schůzka' };
+const ZPUSOBY_P = { bankid: 'Nejrychlejší — přihlášením do vaší banky.', video: 'Krátký hovor, při kterém ukážete doklad totožnosti.', osobne: 'Setkání s naším zástupcem.' };
+function potvrzeni(d) {
+  const z = d.zajemce, ok = ['potvrzeno', 'akcionar'].includes(z.stav);
+  return layout(d, '', 'Potvrzení rezervace', `<div class="ka" style="max-width:760px"><div class="nad zl">Krok 4 z 5</div><h2 style="font-family:Montserrat,sans-serif">Potvrzení rezervace</h2><div class="cara"></div>
+${ok ? `<div class="box2">${ic('check')}<span><b>Rezervace je potvrzená.</b> Další kroky vám pošleme e-mailem.</span></div>` : `<p>Jakmile budou zveřejněné podmínky emise, pošleme vám je e-mailem k elektronickému potvrzení. Před potvrzením se s nimi budete moci v klidu seznámit.</p>
+${z.rezervace ? `<p>Vaše rezervace: <b>${ks(z.rezervace.pocet)} akcií</b> (${esc(z.rezervace.emise || '')}).</p>` : ''}<a class="btn o" href="/zona/emise">Informace o emisi${ic('arrow')}</a>`}</div>`);
+}
+
+const SEKCE = { '': prehled, overeni, potvrzeni, rezervace, emise, model, aktuality, faq, profil, bezpecnost };
 module.exports = { SEKCE };
