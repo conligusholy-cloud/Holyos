@@ -89,6 +89,8 @@ Vrať přesně tuto strukturu (všechna pole, chybějící = null):
   "vat_amount": number (celková DPH),
   "total": number (celkem s DPH),
   "rounding": number (zaokrouhlení, obvykle 0),
+  "deposit_deducted": number | null (už uhrazená záloha ODEČTENÁ na této faktuře — kladné číslo, i když je na dokladu se znaménkem minus; null, pokud se žádná záloha neodečítá),
+  "amount_due": number | null (kolik se podle dokladu ještě doopravdy platí — „Celkem k úhradě" / „Zbývá uhradit"; null, pokud doklad žádnou takovou částku neuvádí),
   "variable_symbol": "VS (nejčastěji shodné s external_number)",
   "constant_symbol": "KS",
   "specific_symbol": "SS",
@@ -112,6 +114,10 @@ Pokyny:
 - partner_bank_account = „Číslo účtu" z bloku dodavatele ve tvaru číslo/kód banky (např. 4582802/0800), partner_iban = IBAN téhož dodavatele. Pokud je uveden, VŽDY je vyplň.
 - Pokud vidíš "Dobropis", použij credit_note_*.
 - Pokud vidíš "Zálohová faktura" nebo "Proforma", použij proforma_*.
+- ODEČTENÁ ZÁLOHA: některé faktury pod součtem odečítají už zaplacenou zálohu — „Uhrazená záloha, č. 26VF00005", „Odečtená záloha", „Uhrazeno zálohou", „Záloha ze dne…", „Méně záloha", „Less deposit", „Prepayment". Tu částku vrať v deposit_deducted jako KLADNÉ číslo.
+- total = součet CELÉ faktury s DPH PŘED odečtením zálohy. Zálohu od něj NIKDY neodečítej — jde o částku pro DPH a účetnictví.
+- amount_due = to, co je na dokladu uvedené jako skutečně splatné po odečtení zálohy („Celkem k úhradě", „K úhradě", „Zbývá uhradit", „Amount due"). Může být i 0,00.
+- Když se žádná záloha neodečítá, vrať deposit_deducted = null, i kdyby doklad slovo záloha jinde obsahoval. Nepleť si to se zálohovou fakturou (proforma), kde se teprve bude platit.
 - Čísla vrat jako number, ne jako string. Formát "1 234,56" = 1234.56.
 - Pokud si nejsi jistý některým polem, vrať null a v confidence to zohledni.
 - Vrať POUZE JSON, žádný komentář před ani po.`;

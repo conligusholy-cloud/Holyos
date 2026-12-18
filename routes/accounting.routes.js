@@ -1537,6 +1537,34 @@ async function vyctiZOriginalu(invoiceId, filePath, user) {
     castka('subtotal', 'Základ bez DPH', h.subtotal);
     castka('vat_amount', 'DPH', h.vat_amount);
     castka('total', 'Celkem s DPH', h.total);
+
+    // Odečtená uhrazená záloha z faktury → pole Zaplaceno. `total` zůstává
+    // částkou celé faktury (číslo pro DPH), zbývá k úhradě se pak počítá jako
+    // total − paid_amount, stejně jako všude jinde v HolyOSu. (Požadavek #158)
+    // Doplňuje se jen u dokladu, kde zatím nic zaplaceného není.
+    const celkem = Number(data.total || 0);
+    const zaloha = Math.abs(Number(h.deposit_deducted || 0));
+    const kUhrade = h.amount_due == null ? null : Number(h.amount_due);
+    if (inv.direction === 'ap' && Number(inv.paid_amount || 0) === 0
+        && Number.isFinite(zaloha) && zaloha > 0 && celkem > 0) {
+      const pouzit = Math.min(zaloha, celkem);
+      const sedi = kUhrade == null || !Number.isFinite(kUhrade)
+        || Math.abs((celkem - pouzit) - kUhrade) <= 1;
+      if (sedi) {
+        data.paid_amount = pouzit.toFixed(2);
+        const zbyva = Math.round((celkem - pouzit) * 100) / 100;
+        doplneno.push('Odečtená záloha (zapsána jako zaplaceno): ' + pouzit.toFixed(2));
+        if (zbyva <= 0.004) {
+          data.status = 'paid';
+          doplneno.push('K úhradě nezbývá nic → doklad označen jako zaplacený');
+        } else {
+          data.status = 'partially_paid';
+        }
+      } else {
+        console.warn('[accounting] odečtená záloha nesedí s částkou k úhradě, ignoruji:',
+          { total: celkem, zaloha, k_uhrade: kUhrade });
+      }
+    }
   }
 
   // DUZP se doplní, jen když chybí (na rozdíl od date_issued / date_due, které

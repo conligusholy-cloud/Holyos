@@ -594,6 +594,35 @@ async function createInvoiceFromResult(result, ingest, opts = {}) {
   const paidNow = paidByCard || paidByCash || paidByTaxReceipt;
   const totalNum = Number(h.total || 0);
 
+  // ─── Na faktuře odečtená uhrazená záloha (Požadavek #158) ─────────────────
+  // Dodavatel pod součtem odečte zálohu, kterou jsme mu zaplatili dřív, takže
+  // „Celkem k úhradě" je nižší než součet faktury — klidně i nula. `total`
+  // zůstává částkou celé faktury (to je číslo pro DPH a pro účetní firmu),
+  // odečtená záloha jde do `paid_amount`. Zbývá k úhradě se všude v HolyOSu
+  // počítá jako total − paid_amount, takže na to naváže banka, příkazy i QR.
+  //
+  // Záloha se bere jen u přijatých faktur a jen když dává smysl: po odečtení
+  // musí sedět to, co je na dokladu jako k úhradě, a nesmí přesáhnout součet.
+  const zalohaRaw = Math.abs(Number(h.deposit_deducted || 0));
+  const kUhradeRaw = h.amount_due == null ? null : Number(h.amount_due);
+  let depositPaid = 0;
+  if (direction === 'ap' && !paidNow && isFinite(zalohaRaw) && zalohaRaw > 0 && totalNum > 0) {
+    depositPaid = Math.min(zalohaRaw, totalNum);
+    // Kontrola proti „k úhradě" z dokladu — když si čísla odporují o víc než
+    // korunu, OCR nejspíš přečetlo něco jiného a záloha se radši neuplatní.
+    if (kUhradeRaw != null && isFinite(kUhradeRaw)
+        && Math.abs((totalNum - depositPaid) - kUhradeRaw) > 1) {
+      console.warn('[email-ingest] odečtená záloha nesedí s částkou k úhradě, ignoruji:',
+        { total: totalNum, zaloha: zalohaRaw, k_uhrade: kUhradeRaw });
+      depositPaid = 0;
+    }
+  }
+  const depositRemaining = Math.round((totalNum - depositPaid) * 100) / 100;
+  // Když po odečtení zálohy nezbývá nic, není co platit → rovnou zaplaceno.
+  const paidByDeposit = depositPaid > 0 && depositRemaining <= 0.004;
+  const paidFinal = paidNow || paidByDeposit;
+  const paidAmountFinal = paidNow ? totalNum : depositPaid;
+
   const year = new Date().getFullYear();
   const prefix = direction === 'ap' ? 'FP' : 'FV';
   const prefix2 = h.type === 'tax_receipt_received' ? 'DDP' : (h.type || '').startsWith('credit_note') ? (direction === 'ap' ? 'DP' : 'DV')
@@ -641,25 +670,29 @@ async function createInvoiceFromResult(result, ingest, opts = {}) {
       date_issued: h.date_issued ? new Date(h.date_issued) : new Date(),
       date_taxable: h.date_taxable ? new Date(h.date_taxable) : null,
       date_received: ingest.received_at || new Date(),
+      // Pozor: u zálohy se splatnost nechává tak, jak je na dokladu — kdyby OCR
+      // zálohu přečetlo špatně, ať se neztratí původní termín. (#158)
       date_due: paidNow
         ? new Date(h.date_paid || h.date_issued || Date.now())
         : (h.date_due ? new Date(h.date_due) : new Date(Date.now() + 14 * 86400 * 1000)),
       payment_method: paidByCard ? 'card' : (h.payment_method || 'bank_transfer'),
-      paid_amount: paidNow ? totalNum.toFixed(2) : 0,
+      paid_amount: Number(paidAmountFinal || 0).toFixed(2),
       variable_symbol: h.variable_symbol || null,
       constant_symbol: h.constant_symbol || null,
       specific_symbol: h.specific_symbol || null,
       partner_bank_account: h.partner_bank_account || null,
       partner_iban: h.partner_iban || null,
       partner_bic: h.partner_bic || null,
-      status: paidNow ? 'paid' : 'draft',
+      status: paidFinal ? 'paid' : (depositPaid > 0 ? 'partially_paid' : 'draft'),
       source: 'email',
       email_ingest_id: ingest.id,
       ocr_confidence: result.composite_confidence,
       ocr_passes_done: result.passes_count,
       needs_human_review: needsReview,
       source_file_path: result.attachment?.file_path || null,
-      note: [paidByCard ? 'Zaplaceno kartou (rozpoznáno z dokladu / účtenky) — automaticky označeno jako zaplacené.' : (paidByCash ? 'Zaplaceno hotově — automaticky označeno jako zaplacené.' : (paidByTaxReceipt ? 'Daňový doklad k přijaté platbě — záloha už byla zaplacena, doklad se neplatí.' : null)), needsReview ? 'OCR vyhodnotilo středí důvěru — zkontrolovat údaje.' : null].filter(Boolean).join(' ') || null,
+      note: [paidByCard ? 'Zaplaceno kartou (rozpoznáno z dokladu / účtenky) — automaticky označeno jako zaplacené.' : (paidByCash ? 'Zaplaceno hotově — automaticky označeno jako zaplacené.' : (paidByTaxReceipt ? 'Daňový doklad k přijaté platbě — záloha už byla zaplacena, doklad se neplatí.' : null)),
+        depositPaid > 0 ? ('Na faktuře je odečtená uhrazená záloha ' + depositPaid.toFixed(2) + ' ' + (h.currency || 'CZK') + ' — zapsána jako zaplaceno, k úhradě zbývá ' + depositRemaining.toFixed(2) + '. Celková částka faktury zůstává ' + totalNum.toFixed(2) + '.') : null,
+        needsReview ? 'OCR vyhodnotilo středí důvěru — zkontrolovat údaje.' : null].filter(Boolean).join(' ') || null,
       items: { create: items },
     },
   });
