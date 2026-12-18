@@ -63,21 +63,27 @@ const VYCHOZI = {
     ],
     vyplatni_politika: '70 %', vyplatni_popis: 'ročního zisku', vynos: '8–12 % p.a.', vynos_popis: 'Orientační dividendový výnos',
     ipo: [
-      { rok: '2026', nazev: 'Budování sítě a růst tržeb', hotovo: true },
-      { rok: '2027', nazev: 'Rozšíření do zahraničí', hotovo: true },
-      { rok: '2028', nazev: 'Příprava na IPO', hotovo: false },
-      { rok: '2029', nazev: 'Schválení prospektu', hotovo: false },
-      { rok: '2030', nazev: 'Vstup na burzu (IPO)', hotovo: false },
+      { rok: '2027', nazev: 'Budování sítě a růst tržeb', hotovo: false },
+      { rok: '2028', nazev: 'Rozšíření do zahraničí', hotovo: false },
+      { rok: '2029', nazev: 'Příprava na IPO', hotovo: false },
+      { rok: '2030', nazev: 'Schválení prospektu', hotovo: false },
+      { rok: '2031', nazev: 'Vstup na burzu (IPO)', hotovo: false },
     ],
     statistiky: [
       { hodnota: '70', popis: 'prádelen v ČR' }, { hodnota: '10+', popis: 'zemí Evropy' }, { hodnota: '> 5 mld. Kč', popis: 'cílová hodnota sítě' },
-      { hodnota: '500+', popis: 'prádelen do roku 2030' }, { hodnota: 'Cíl na burze', popis: '(IPO) v roce 2030' },
+      { hodnota: '500+', popis: 'prádelen do roku 2030' }, { hodnota: 'Cíl na burze', popis: '(IPO) v roce 2031' },
     ],
   },
 };
 
 // Původní plán emisí (1 000 ks v 1. emisi, celkem 9 750 ks) → nový plán (2 000 ks v každé emisi, celkem 10 000 ks / 120 mil. Kč).
 // Přepíše se jen počet kusů a jen tam, kde plán zůstal beze změny od výchozího — vlastní úpravy v HolyOS se nemění.
+// Původní cesta na burzu 2026–2030 → plán od roku 2027 (jen když zůstala beze změny od výchozí)
+function stareIpo(l) {
+  const stary = ['2026', '2027', '2028', '2029', '2030'];
+  if (!Array.isArray(l) || l.length !== 5 || !l.every((x, i) => x && String(x.rok) === stary[i])) return l;
+  return VYCHOZI.investice.ipo;
+}
 function stareEmise(l) {
   const stary = { em1: [1000, 10000], em2: [2000, 11000], em3: [2000, 12000], em4: [2500, 13000], em5: [2250, 14000] };
   if (!Array.isArray(l) || l.length !== 5 || !l.every((x) => x && stary[x.id] && +x.pocet === stary[x.id][0] && +x.cena === stary[x.id][1])) return l;
@@ -116,8 +122,8 @@ function ocisti(v) {
         divize: pole(i.divize).slice(0, 6).map((x) => ({ nazev: s(x.nazev, 80), popis: s(x.popis, 160), odkaz: /^https?:\/\//.test(s(x.odkaz, 300)) ? s(x.odkaz, 300) : '' })).filter((x) => x.nazev),
         vyplatni_politika: s('vyplatni_politika' in i ? i.vyplatni_politika : V.vyplatni_politika, 40), vyplatni_popis: s(i.vyplatni_popis, 80),
         vynos: s(i.vynos, 40), vynos_popis: s(i.vynos_popis, 80),
-        ipo: pole(i.ipo).slice(0, 10).map((x) => ({ rok: s(x.rok, 12), nazev: s(x.nazev, 80), hotovo: x.hotovo === true || x.hotovo === 'true' })).filter((x) => x.rok || x.nazev),
-        statistiky: pole(i.statistiky).slice(0, 8).map((x) => ({ hodnota: s(x.hodnota, 30), popis: s(x.popis, 80) })).filter((x) => x.hodnota) };
+        ipo: pole(stareIpo(i.ipo)).slice(0, 10).map((x) => ({ rok: s(x.rok, 12), nazev: s(x.nazev, 80), hotovo: x.hotovo === true || x.hotovo === 'true' })).filter((x) => x.rok || x.nazev),
+        statistiky: pole(i.statistiky).map((x) => (x && x.hodnota === 'Cíl na burze' && x.popis === '(IPO) v roce 2030' ? Object.assign({}, x, { popis: '(IPO) v roce 2031' }) : x)).slice(0, 8).map((x) => ({ hodnota: s(x.hodnota, 30), popis: s(x.popis, 80) })).filter((x) => x.hodnota) };
     })(),
   };
 }
