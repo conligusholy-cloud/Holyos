@@ -7164,7 +7164,10 @@ model PhoneCredit {
   phone_tail         String   @unique @db.VarChar(16) // posledních 9 číslic — klíč pro párování
   amount             Decimal  @db.Decimal(12, 2)      // výše kreditu (volí operátor)
   currency           String   @default("CZK") @db.VarChar(8)
-  note               String?  @db.Text                 // volitelná poznámka (za co kredit je)
+  note               String?  @db.Text                 // volitelná poznámka / důvod (za co kredit je)
+  // Odkud kredit vznikl: 'call' = z historie hovorů Infolinky, 'manual' = ručně
+  // zadaný na číslo, které v historii není (Reklamace praní). (Požadavek #161)
+  source             String   @default("call") @db.VarChar(16)
   created_by_user_id Int?
   updated_by_user_id Int?
   created_at         DateTime @default(now())

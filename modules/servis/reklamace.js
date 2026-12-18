@@ -27,6 +27,8 @@
       + '<button class="btn btn-sm btn-secondary" id="rp-copy">📋 Kopírovat</button><a class="btn btn-sm btn-secondary" href="https://pradlomaty.info/podpora" target="_blank" rel="noopener">↗ Otevřít</a>'
       // Ruční přiřazení kreditu na číslo, které v historii volání vůbec není. (Požadavek #164)
       + '<button class="btn btn-sm btn-secondary" id="rp-credit" title="Zadáš telefonní číslo a kredit — propíše se rovnou do Infolinky, v tabulce níže se nic neobjeví">💰 Přiřadit kredit na číslo</button>'
+      // Zpětná kontrola: kdo komu kredit přiřadil, za co a kdy. (Požadavek #161)
+      + '<button class="btn btn-sm btn-secondary" id="rp-credits-list" title="Přehled všech čísel s kreditem — kdo ho zadal, za co a kdy; jde odtud i upravit a smazat">📋 Přehled kreditů</button>'
       + '<button class="btn btn-sm btn-secondary" id="rp-set">⚙️ Nastavení</button></div>'
       + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">'
       + '<button class="btn" data-rpk="refund">💸 Žádosti o vrácení platby <span id="rp-n-refund"></span></button>'
@@ -46,8 +48,13 @@
       window.infoNewCredit({
         subtitle: 'Reklamace praní — kredit se propíše rovnou do Infolinky. V tabulce žádostí se neobjeví.',
         note: 'Reklamace praní',
+        source: 'manual',
         onSaved: function () { b.textContent = '✅ Kredit přiřazen'; setTimeout(function () { b.textContent = '💰 Přiřadit kredit na číslo'; }, 2500); },
       });
+    };
+    $('rp-credits-list').onclick = function () {
+      if (typeof window.infoCreditList !== 'function') { alert('Přehled kreditů se nenačetl. Zkus stránku načíst znovu.'); return; }
+      window.infoCreditList();
     };
     box.querySelectorAll('[data-rpk]').forEach(function (b) { b.onclick = function () { KIND = b.getAttribute('data-rpk'); render(); }; });
   }

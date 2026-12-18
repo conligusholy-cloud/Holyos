@@ -1328,17 +1328,32 @@ router.post('/calls/backfill-locations', requireAuth, async (req, res, next) => 
 // v tomtéž seznamu volajících čísel.
 
 // GET /api/voice/phone-credits — všechny přiřazené kredity (pro správu).
+// Vrací i to, odkud kredit vznikl a kdo ho zadal — kvůli zpětné kontrole
+// ručně přidaných kreditů v Reklamacích praní. (Požadavek #161)
 router.get('/phone-credits', requireAuth, async (req, res, next) => {
   try {
     if (!prisma.phoneCredit) return res.json([]);
     const rows = await prisma.phoneCredit.findMany({ orderBy: { updated_at: 'desc' }, take: 500 });
+    // Jména lidí jedním dotazem — model PhoneCredit nemá relaci na User, takže
+    // se ID posbírají a dotáhnou najednou (žádné N+1).
+    const userIds = [...new Set(
+      rows.flatMap((r) => [r.created_by_user_id, r.updated_by_user_id]).filter((x) => x != null)
+    )];
+    const users = userIds.length
+      ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, display_name: true, username: true } })
+      : [];
+    const jmeno = new Map(users.map((u) => [u.id, u.display_name || u.username]));
     res.json(rows.map((r) => ({
       phone: r.phone,
       phone_tail: r.phone_tail,
       amount: Number(r.amount),
       currency: r.currency,
       note: r.note || null,
+      source: r.source || 'call',
+      created_at: r.created_at,
       updated_at: r.updated_at,
+      created_by: jmeno.get(r.created_by_user_id) || null,
+      updated_by: jmeno.get(r.updated_by_user_id) || null,
     })));
   } catch (err) { next(err); }
 });
@@ -1358,12 +1373,14 @@ router.put('/phone-credits', requireAuth, express.json(), async (req, res, next)
       amount: amountIn,
       currency: z.string().trim().min(1).max(8).optional(),
       note: z.string().max(2000).optional().nullable(),
+      // Odkud kredit vznikl — ručně zadaný v Reklamacích, nebo z hovoru. (#161)
+      source: z.enum(['call', 'manual']).optional(),
     });
     const parsed = schema.safeParse(req.body || {});
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues.map((i) => i.message).join(' ') });
     }
-    const { phone, amount, currency, note } = parsed.data;
+    const { phone, amount, currency, note, source } = parsed.data;
     const tail = phoneTail(phone);
     if (!tail) return res.status(400).json({ error: 'Telefonní číslo není platné.' });
     const userId = (req.user && req.user.id) || null;
@@ -1374,10 +1391,13 @@ router.put('/phone-credits', requireAuth, express.json(), async (req, res, next)
       note: note ? String(note).trim() : null,
       updated_by_user_id: userId,
     };
+    // Zdroj se přepisuje jen tehdy, když ho volající pošle. Jinak by úprava
+    // kreditu z tabulky hovorů přeznačila ručně zadaný kredit na 'call'. (#161)
+    if (source) data.source = source;
     const row = await prisma.phoneCredit.upsert({
       where: { phone_tail: tail },
       update: data,
-      create: Object.assign({ phone_tail: tail, created_by_user_id: userId }, data),
+      create: Object.assign({ phone_tail: tail, source: source || 'call', created_by_user_id: userId }, data),
     });
     res.json({
       ok: true,
@@ -1387,6 +1407,8 @@ router.put('/phone-credits', requireAuth, express.json(), async (req, res, next)
         amount: Number(row.amount),
         currency: row.currency,
         note: row.note || null,
+        source: row.source || 'call',
+        created_at: row.created_at,
         updated_at: row.updated_at,
       },
     });
