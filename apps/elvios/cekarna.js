@@ -110,11 +110,11 @@ ${souhrnRez(d)}${schodyEmisi(d)}
 const kdyRel = (d) => { const m = Math.round((Date.now() - new Date(d)) / 6e4); return m < 1 ? 'právě teď' : m < 60 ? 'před ' + m + ' min' : m < 1440 ? 'před ' + Math.round(m / 60) + ' h' : datum(d); };
 function souhrnRez(d) {
   const r = d.rezervace_souhrn; if (!r) return '';
-  const pr = r.pocet_emise ? Math.min(100, Math.round(r.pocet_akcii / r.pocet_emise * 100)) : 0;
+  const pr = r.pocet_emise ? Math.round(r.pocet_akcii / r.pocet_emise * 100) : 0;
   return `<div class="souh"><div class="ka"><h3 style="font-family:Montserrat,sans-serif;display:flex;gap:10px;align-items:center">${ic('pie')}Aktuálně rezervováno${r.emise ? ' — ' + esc(r.emise) : ''}</h3>
 <div class="velke"><div><b>${ks(r.pocet_akcii)}</b><span>akcií${r.pocet_emise ? ' z ' + ks(r.pocet_emise) : ''}</span></div><div><b>${kc(r.castka)}</b><span>orientační objem</span></div><div><b>${ks(r.zajemcu)}</b><span>zájemců s rezervací</span></div></div>
-${r.pocet_emise ? `<div class="bar"><i style="width:${pr}%"></i></div><p style="display:flex;justify-content:space-between;margin:8px 0 0;font-size:14px;color:var(--ink2)"><span>${pr} % emise rezervováno</span><span>zbývá ${ks(Math.max(0, r.pocet_emise - r.pocet_akcii))} akcií</span></p>` : ''}
-<p class="pozn">Nezávazné rezervace registrovaných zájemců. Nejde o upsané akcie.</p></div>
+${r.pocet_emise ? `<div class="bar"><i style="width:${Math.min(100, pr)}%"></i></div><p style="display:flex;justify-content:space-between;gap:10px;margin:8px 0 0;font-size:14px;color:var(--ink2)"><span>${r.pocet_akcii > r.pocet_emise ? `<b style="color:var(--g)">Zájem převyšuje emisi ${(r.pocet_akcii / r.pocet_emise).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })}×</b>` : `zájem o ${pr} % emise`}</span><span>emise: ${ks(r.pocet_emise)} akcií</span></p>` : ''}
+<div class="box2" style="margin-top:14px;background:#fdf6e4">${ic('info')}<span style="font-size:14.5px">Rezervace jsou nezávazné a <b>bez limitu</b>. Akcie se po spuštění plateb přidělují podle pořadí plateb — <b>kdo dříve zaplatí, ten je získá</b> za podmínek dané emise. Když se emise vyprodá, další akcie lze koupit v následující emisi za její (vyšší) cenu.</span></div></div>
 <div class="ka"><h3 style="font-family:Montserrat,sans-serif;display:flex;gap:10px;align-items:center">${ic('clock')}Historie rezervací</h3>
 ${r.posledni.length ? `<ul class="hist">${r.posledni.map((x) => `<li${x.ja ? ' class="ja"' : ''}><span class="av2">${esc((x.jmeno.match(/\p{L}/gu) || []).slice(0, 2).join('').toUpperCase() || '•')}</span><div><b>${esc(x.jmeno)}${x.ja ? ' (vy)' : ''}</b> rezervoval(a) ${ks(x.pocet)} akcií<small>${kdyRel(x.kdy)}</small></div><span class="c">${kc(x.castka)}</span></li>`).join('')}</ul>` : '<p style="color:var(--ink2)">Zatím žádné rezervace. Buďte první.</p>'}</div></div>`;
 }
@@ -125,7 +125,7 @@ function schodyEmisi(d) {
   const akt = (d.cekarna || {}).emise_id;
   const narust = min && max > min ? Math.round((max / min - 1) * 100) : 0;
   return `<div class="ka" style="margin-top:20px"><h3 style="font-family:Montserrat,sans-serif;display:flex;gap:10px;align-items:center">${ic('chartup')}Plán emisí — cena akcie postupně roste</h3>
-<p style="margin:4px 0 0">Každá další emise je plánovaná za vyšší cenu za akcii${narust ? ` — od první k poslední emisi o ${narust} %` : ''}. Kdo vstoupí dřív, získá akcie za nižší cenu než investoři v pozdějších emisích.</p>
+<p style="margin:4px 0 0">Každá další emise je plánovaná za vyšší cenu za akcii${narust ? ` — od první k poslední emisi o ${narust} %` : ''}. Akcie se v každé emisi přidělují podle pořadí plateb; jakmile se emise vyprodá, další nákup je možný až v následující emisi za vyšší cenu. Kdo vstoupí dřív, získá akcie za nižší cenu.</p>
 <div class="schody">${l.map((x) => `<div class="${x.id === akt ? 'akt' : x.stav === 'ukoncena' ? 'done' : ''}" style="height:${Math.max(18, Math.round((x.cena || 0) / max * 100))}%"><i>${kc(x.cena)}</i>${x.id === akt ? 'teď' : ''}</div>`).join('')}</div>
 <div class="schody-osa">${l.map((x) => `<span><b style="color:var(--ink)">${esc(x.nazev)}</b><br>${ks(x.pocet)} akcií<br>${esc(STAV_EM[x.stav] || '')}</span>`).join('')}</div>
 <p class="pozn">Plánované ceny jednotlivých emisí. Rozhoduje o nich představenstvo a mohou se změnit; nejde o příslib zhodnocení.</p></div>`;
@@ -136,12 +136,12 @@ function rezervace(d) {
   return layout(d, '', 'Rezervace akcií', `<div class="g2 gx" style="--c:1.2fr 1fr;align-items:start"><div class="ka"><h2 style="font-family:Montserrat,sans-serif">Nezávazná rezervace akcií</h2><div class="cara"></div>
 ${!c.rezervace_zapnuta ? '<p>Rezervace teď nejsou otevřené. Dáme vám vědět e-mailem.</p>' : `<form method="post" action="/zona/rezervace">
 <p>Emise: <b>${esc(em ? em.nazev : '—')}</b>${em && em.cena ? ` · cena 1 akcie <b>${kc(em.cena)}</b>` : ''}</p>
-<label class="f">Počet akcií *</label><input class="in" type="number" name="pocet" id="poc" min="${c.min_akcii}" max="${c.max_akcii}" step="1" required value="${esc(r.pocet || '')}">
+<label class="f">Počet akcií *</label><input class="in" type="number" name="pocet" id="poc" min="${c.min_akcii}" ${c.max_akcii ? `max="${c.max_akcii}"` : ''} step="1" required value="${esc(r.pocet || '')}">
 ${em && em.cena ? `<p style="margin:8px 0 0">Orientační výše investice: <b id="cas">${r.pocet ? kc(r.pocet * em.cena) : '—'}</b></p><script>(function(){var p=document.getElementById('poc'),o=document.getElementById('cas');p.oninput=function(){var n=parseInt(p.value,10)||0;o.textContent=n?(n*${Number(em.cena)}).toLocaleString('cs-CZ')+' Kč':'—'}})();</script>` : ''}
 <label class="f">Poznámka <small>(nepovinné)</small></label><textarea class="in" name="poznamka" rows="3" maxlength="500">${esc(r.poznamka || '')}</textarea>
-<label class="chk"><input type="checkbox" name="souhlas" value="1" required><span>Beru na vědomí, že rezervace je <b>nezávazný projev zájmu</b>, nejde o úpis akcií, a že investice do akcií je spojena s rizikem včetně možné ztráty.</span></label>
+<label class="chk"><input type="checkbox" name="souhlas" value="1" required><span>Beru na vědomí, že rezervace je <b>nezávazný projev zájmu</b>, nejde o úpis akcií a <b>nezaručuje přidělení akcií</b> — po spuštění plateb je získá ten, kdo dříve zaplatí. Investice do akcií je spojena s rizikem včetně možné ztráty.</span></label>
 <button class="btn zl" type="submit" style="width:100%">${ic('layers')}${z.rezervace ? 'Uložit změnu rezervace' : 'Odeslat rezervaci'}${ic('arrow')}</button></form>`}</div>
-<div class="ka"><h3>Co bude následovat</h3><ul class="fajf">${['Rezervaci evidujeme a pošleme vám potvrzení e-mailem.', 'Před otevřením emise vás kontaktujeme kvůli ověření totožnosti.', 'Podmínky emise obdržíte před tím, než se rozhodnete akcie upsat.', 'Rezervaci můžete kdykoli změnit, případně zrušit e-mailem na podporu.'].map((x) => `<li>${ic('check')}${x}</li>`).join('')}</ul></div></div>`);
+<div class="ka"><h3>Co bude následovat</h3><ul class="fajf">${['Rezervaci evidujeme a pošleme vám potvrzení e-mailem.', 'Před spuštěním plateb vás kontaktujeme kvůli ověření totožnosti.', 'Podmínky emise obdržíte před tím, než se rozhodnete akcie upsat.', 'Rezervovat můžete libovolný počet akcií. Akcie se přidělují podle pořadí plateb — kdo dříve zaplatí, získá je za podmínek dané emise. Když se emise vyprodá, můžete pokračovat v další emisi za její (vyšší) cenu.', 'Rezervaci můžete kdykoli změnit, případně zrušit e-mailem na podporu.'].map((x) => `<li>${ic('check')}${x}</li>`).join('')}</ul></div></div>`);
 }
 
 function emise(d) {
@@ -171,6 +171,7 @@ function aktuality(d) {
 
 const FAQ = [['Je registrace zavazující?', 'Ne. Registrace i rezervace jsou zdarma a nezávazné. Nevzniká z nich povinnost akcie upsat ani zaplatit.'],
   ['Kdy se otevře emise?', 'Termín otevření emise oznámíme e-mailem všem registrovaným zájemcům a zobrazíme ho zde v čekárně.'],
+  ['Zaručuje rezervace, že akcie dostanu?', 'Ne. Rezervovat může kdokoli libovolný počet akcií. Jakmile spustíme platby, akcie se přidělují podle pořadí plateb — kdo dříve zaplatí, získá akcie za podmínek dané emise, dokud se emise nevyprodá. Potom je možné koupit akcie v následující emisi — za její cenu, která je podle plánu emisí vyšší.'],
   ['Proč musím ověřit totožnost?', 'Ověření totožnosti vyžadují předpisy proti praní peněz. Provedeme ho po vaší rezervaci, ještě před potvrzením podmínek emise.'],
   ['Jaká jsou rizika investice?', 'Hodnota akcií může klesat i stoupat. Výše dividend závisí na hospodářském výsledku společnosti a rozhodnutí valné hromady. Plány společnosti nejsou zárukou budoucích výsledků. Investujte jen prostředky, jejichž ztrátu si můžete dovolit.'],
   ['Jak zruším účet?', 'V sekci Můj profil můžete účet kdykoli zrušit. Vaše údaje tím odstraníme z evidence zájemců.']];

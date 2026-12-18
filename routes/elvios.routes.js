@@ -52,7 +52,7 @@ const VYCHOZI = {
   ],
   podpora: { email: 'info@elvios-corp.com', telefon: '' },
   // Čekárna pro registrované zájemce (investorská zóna): odpočet do otevření emise, nezávazné rezervace
-  cekarna: { otevreni: '', emise_id: 'em1', rezervace_zapnuta: true, min_akcii: 1, max_akcii: 2000,
+  cekarna: { otevreni: '', emise_id: 'em1', rezervace_zapnuta: true, min_akcii: 1, max_akcii: 0, // 0 = bez limitu (akcie se přidělí podle pořadí plateb)
     upozorneni: 'Informace v investorské zóně nejsou nabídkou ani výzvou k úpisu cenných papírů. Rezervace je nezávazný projev zájmu. Investice do akcií je spojena s rizikem — hodnota akcií může klesat i stoupat a minulé ani plánované výsledky nezaručují budoucí výnosy.' },
   // Stránka „Investiční příležitost" v účtu akcionáře (vidí jen přihlášení akcionáři)
   investice: {
@@ -120,7 +120,7 @@ function ocisti(v) {
     podpora: { email: s(b.podpora && b.podpora.email, 160) || VYCHOZI.podpora.email, telefon: s(b.podpora && b.podpora.telefon, 60) },
     cekarna: (() => { const c = b.cekarna && typeof b.cekarna === 'object' ? b.cekarna : VYCHOZI.cekarna, V = VYCHOZI.cekarna;
       return { otevreni: /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(s(c.otevreni, 16)) ? s(c.otevreni, 16) : '', emise_id: s(c.emise_id, 40) || V.emise_id,
-        rezervace_zapnuta: c.rezervace_zapnuta !== false && c.rezervace_zapnuta !== 'false', min_akcii: cislo(c.min_akcii) || 1, max_akcii: cislo(c.max_akcii) || V.max_akcii,
+        rezervace_zapnuta: c.rezervace_zapnuta !== false && c.rezervace_zapnuta !== 'false', min_akcii: cislo(c.min_akcii) || 1, max_akcii: cislo(c.max_akcii) === 2000 ? 0 : cislo(c.max_akcii), // dřívější výchozí limit 2 000 → bez limitu
         upozorneni: s('upozorneni' in c ? c.upozorneni : V.upozorneni, 2000) || V.upozorneni }; })(),
     investice: (() => {
       const i = b.investice && typeof b.investice === 'object' ? b.investice : VYCHOZI.investice, V = VYCHOZI.investice, pr = i.projekt || {};
@@ -520,7 +520,8 @@ serviceRouter.post('/zajemce/:zid/rezervace', async (req, res, next) => {
     const l = await nactiZaj(), z = l.find((x) => x.id === req.params.zid && x.overeno);
     if (!z) return res.status(404).json({ error: 'Účet nenalezen' });
     const pocet = cislo(req.body && req.body.pocet);
-    if (pocet < c.min_akcii || pocet > c.max_akcii) return res.status(400).json({ error: `Zadejte počet akcií od ${c.min_akcii} do ${c.max_akcii}.` });
+    const max = c.max_akcii || 1000000;
+    if (pocet < c.min_akcii || pocet > max) return res.status(400).json({ error: c.max_akcii ? `Zadejte počet akcií od ${c.min_akcii} do ${c.max_akcii}.` : `Zadejte počet akcií (alespoň ${c.min_akcii}).` });
     if (!(req.body && (req.body.souhlas === true || req.body.souhlas === '1'))) return res.status(400).json({ error: 'Potvrďte prosím, že rezervace je nezávazná a že jste se seznámili s riziky.' });
     const em = o.emise.find((x) => x.id === c.emise_id) || o.emise[0] || {};
     z.rezervace = { pocet, cena: em.cena || 0, emise: em.nazev || '', poznamka: s(req.body.poznamka, 500), kdy: new Date().toISOString() };
@@ -528,7 +529,7 @@ serviceRouter.post('/zajemce/:zid/rezervace', async (req, res, next) => {
     await ulozZaj(l);
     const castka = Math.round(pocet * (em.cena || 0)).toLocaleString('cs-CZ');
     upozorniSpolecnost('Nezávazná rezervace akcií: ' + z.jmeno + ' ' + z.prijmeni + ' (' + pocet + ' ks)', `Zájemce si v investorské zóně nezávazně rezervoval akcie.\n\nJméno: ${z.jmeno} ${z.prijmeni}\nE-mail: ${z.email}\nEmise: ${em.nazev || '—'}\nPočet akcií: ${pocet}\nOrientačně: ${castka} Kč\nPoznámka: ${z.rezervace.poznamka || '—'}\n\nDalší krok: ověření totožnosti (HolyOS → Elvios Corp → Zájemci).`, z.email);
-    posliMail(z.email, 'Vaše nezávazná rezervace akcií — Elvios Corp a.s.', `Dobrý den, ${z.jmeno},\n\nevidujeme vaši nezávaznou rezervaci: ${pocet} akcií (${em.nazev || 'připravovaná emise'}), orientačně ${castka} Kč.\n\nRezervace je nezávazný projev zájmu, nejde o úpis akcií. Před otevřením emise vás budeme kontaktovat kvůli ověření totožnosti a potvrzení podmínek.`, PUBLIC_URL() + '/zona', 'Otevřít investorskou zónu');
+    posliMail(z.email, 'Vaše nezávazná rezervace akcií — Elvios Corp a.s.', `Dobrý den, ${z.jmeno},\n\nevidujeme vaši nezávaznou rezervaci: ${pocet} akcií (${em.nazev || 'připravovaná emise'}), orientačně ${castka} Kč.\n\nRezervace je nezávazný projev zájmu, nejde o úpis akcií, a nezaručuje přidělení akcií. Po spuštění plateb získá akcie ten, kdo dříve zaplatí — do vyčerpání emise; poté je možný nákup v následující emisi za její (vyšší) cenu. Před spuštěním plateb vás budeme kontaktovat kvůli ověření totožnosti a potvrzení podmínek.`, PUBLIC_URL() + '/zona', 'Otevřít investorskou zónu');
     res.json({ ok: true });
   } catch (e) { next(e); }
 });
