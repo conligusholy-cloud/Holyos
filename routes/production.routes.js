@@ -200,6 +200,123 @@ router.get('/products', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// ─── Pracovní postup zboží z Nákupu a skladu (Požadavek #157) ───────────────
+// Karta zboží má záložku Pracovní postup. Zboží (Material) a výrobek (Product)
+// jsou dva různé záznamy — spojuje je Product.material_id. U starších dat vazba
+// chybí, tak se zkouší ještě shoda kódu; pak se dá propojit natvrdo níž.
+//
+// Vrací jen přehled operací, ne celý strom přes polotovary — na to je detail
+// postupu. Rekurzivní dotahování BOM by kartu zboží zbytečně zdržovalo.
+//
+// Konkrétní cesta musí být nad dynamickou /products/:id, jinak ji :id spolkne.
+router.get('/products/by-material/:materialId', async (req, res, next) => {
+  try {
+    const materialId = parseInt(req.params.materialId, 10);
+    if (!Number.isInteger(materialId)) return res.status(400).json({ error: 'Neplatné ID zboží.' });
+
+    const material = await prisma.material.findUnique({
+      where: { id: materialId }, select: { id: true, code: true, name: true },
+    });
+    if (!material) return res.status(404).json({ error: 'Zboží nenalezeno.' });
+
+    const vyber = {
+      id: true, code: true, name: true, type: true, active: true, material_id: true, takt_time: true,
+      operations: {
+        where: { variant_of_id: null, is_staging: false },
+        orderBy: { step_number: 'asc' },
+        select: {
+          id: true, step_number: true, name: true, phase: true,
+          duration: true, duration_unit: true, preparation_time: true,
+          workers_count: true, is_parallel: true,
+          workstation: { select: { name: true } },
+          workstation_group: { select: { name: true, color: true } },
+          allowed_people: {
+            orderBy: { priority: 'asc' },
+            select: { person: { select: { first_name: true, last_name: true } } },
+          },
+          _count: { select: { materials: true, variants: true } },
+        },
+      },
+    };
+
+    // 1) Pořádná vazba, 2) nouzově shoda kódu (staší data bez material_id).
+    let product = await prisma.product.findFirst({ where: { material_id: materialId }, select: vyber });
+    let napojeno = product ? 'vazba' : null;
+    if (!product && material.code) {
+      product = await prisma.product.findFirst({
+        where: { code: material.code, material_id: null }, select: vyber,
+      });
+      if (product) napojeno = 'kod';
+    }
+
+    if (!product) return res.json({ material, product: null, napojeno: null, operace: [] });
+
+    const operace = (product.operations || []).map((o) => ({
+      id: o.id,
+      krok: o.step_number,
+      nazev: o.name,
+      faze: o.phase || null,
+      pracoviste: (o.workstation && o.workstation.name) || (o.workstation_group && o.workstation_group.name) || null,
+      pracoviste_skupina: !!(!o.workstation && o.workstation_group),
+      barva: (o.workstation_group && o.workstation_group.color) || null,
+      trvani: o.duration == null ? null : Number(o.duration),
+      trvani_jednotka: o.duration_unit || 'MINUTE',
+      priprava: Number(o.preparation_time || 0),
+      pracovniku: Number(o.workers_count || 1),
+      soubezna: !!o.is_parallel,
+      lide: (o.allowed_people || [])
+        .map((a) => a.person ? ((a.person.first_name || '') + ' ' + (a.person.last_name || '')).trim() : null)
+        .filter(Boolean),
+      materialu: (o._count && o._count.materials) || 0,
+      variant: (o._count && o._count.variants) || 0,
+    }));
+
+    res.json({
+      material,
+      product: {
+        id: product.id, code: product.code, name: product.name,
+        type: product.type, active: product.active, takt_time: product.takt_time,
+      },
+      napojeno,
+      operace,
+    });
+  } catch (err) { next(err); }
+});
+
+// PUT /api/production/products/:id/material — sváže výrobek se zbožím ze skladu.
+// Používá se ze záložky Pracovní postup v kartě zboží, když vazba chybí. (#157)
+router.put('/products/:id/material', express.json(), async (req, res, next) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Neplatné ID výrobku.' });
+    const parsed = z.object({ material_id: z.number().int().positive().nullable() }).safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ error: 'Chybí ID zboží.' });
+    const materialId = parsed.data.material_id;
+
+    const product = await prisma.product.findUnique({ where: { id }, select: { id: true, material_id: true } });
+    if (!product) return res.status(404).json({ error: 'Výrobek nenalezen.' });
+
+    if (materialId != null) {
+      const material = await prisma.material.findUnique({ where: { id: materialId }, select: { id: true } });
+      if (!material) return res.status(404).json({ error: 'Zboží nenalezeno.' });
+      // Jedno zboží = jeden výrobek. Jinak by karta zboží nevěděla, který postup ukázat.
+      const obsazeno = await prisma.product.findFirst({
+        where: { material_id: materialId, id: { not: id } },
+        select: { id: true, code: true, name: true },
+      });
+      if (obsazeno) {
+        return res.status(409).json({ error: `Tohle zboží už je svázané s výrobkem ${obsazeno.code} — ${obsazeno.name}.` });
+      }
+    }
+
+    const updated = await prisma.product.update({
+      where: { id }, data: { material_id: materialId },
+      select: { id: true, code: true, name: true, material_id: true },
+    });
+    res.json(updated);
+  } catch (err) { next(err); }
+});
+
 // GET /api/production/products/:id
 router.get('/products/:id', async (req, res, next) => {
   try {

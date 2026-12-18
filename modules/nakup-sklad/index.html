@@ -2113,6 +2113,8 @@
           '<div class="sub-tab mat-tab" data-tab="properties" onclick="switchMatTab(\'properties\')">Vlastnosti</div>' +
           (showSnTab ? '<div class="sub-tab mat-tab" data-tab="serials" onclick="switchMatTab(\'serials\');loadSerialPanel(' + id + ')">🔖 Sériová čísla</div>' : '') +
           (showLotTab ? '<div class="sub-tab mat-tab" data-tab="lots" onclick="switchMatTab(\'lots\');loadLotPanel(' + id + ')">📦 Šarže</div>' : '') +
+          // Zkratka na pracovní postup výrobku z Nastavení výroby. (Požadavek #157)
+          (id ? '<div class="sub-tab mat-tab" data-tab="workflow" onclick="switchMatTab(\'workflow\');loadWorkflowPanel(' + id + ')">🏭 Pracovní postup</div>' : '') +
           '<div class="sub-tab mat-tab" data-tab="notes" onclick="switchMatTab(\'notes\')">Poznámky</div>' +
         '</div>' +
         '<form onsubmit="saveMaterial(event,' + (id||'null') + ')" style="max-height:76vh;overflow-y:auto;padding-right:8px">' +
@@ -2275,6 +2277,8 @@
           // === TAB: Poznámky ===
           // === TAB: Dodavatelé a ceny (jen u uložené karty; obsah dotahuje pricelist.js) ===
           (id ? '<div class="form-grid mat-grid mat-tab-content" data-tab="pricing" style="display:none"><div class="form-group full" id="mat-pricing-panel"></div></div>' : '') +
+          // === TAB: Pracovní postup (jen u uložené karty; obsah dotahuje loadWorkflowPanel) ===
+          (id ? '<div class="form-grid mat-grid mat-tab-content" data-tab="workflow" style="display:none"><div class="form-group full" id="mat-workflow-panel">Načítám…</div></div>' : '') +
           '<div class="form-grid mat-grid mat-tab-content" data-tab="notes" style="display:none">' +
             '<div class="form-group full"><label>Poznámka</label><textarea name="description" rows="4">' + v('description') + '</textarea></div>' +
             '<div class="form-group full"><label>Poznámka pro výrobu</label><textarea name="production_note" rows="4">' + v('production_note') + '</textarea></div>' +
@@ -3249,6 +3253,159 @@
         emptyText: 'Žádné šarže.',
         limit: 1000,
       });
+    }
+
+    // ─── Záložka Pracovní postup v kartě zboží (Požadavek #157) ──────────────
+    // Zkratka na postup výrobku vedený v Nastavení výroby. Ukazuje přehled
+    // operací (krok, pracoviště, časy, lidi, počet materiálů) a prokliká do
+    // celého postupu. Zboží a výrobek jsou dva záznamy spojené vazbou; když
+    // vazba chybí, dá se tady rovnou dohledat a svázat.
+    function wfEsc(x) {
+      return String(x == null ? '' : x)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    // Časy jsou v databázi v různých jednotkách — do přehledu se sjednotí na minuty.
+    function wfMin(trvani, jednotka) {
+      if (trvani == null) return null;
+      const n = Number(trvani);
+      if (!isFinite(n)) return null;
+      const j = String(jednotka || 'MINUTE').toUpperCase();
+      if (j === 'SECOND') return Math.round((n / 60) * 10) / 10;
+      if (j === 'HOUR') return Math.round(n * 60 * 10) / 10;
+      return Math.round(n * 10) / 10;
+    }
+    function wfCas(min) {
+      if (min == null) return '—';
+      if (min < 60) return String(min).replace('.', ',') + ' min';
+      const h = Math.floor(min / 60), m = Math.round(min - h * 60);
+      return h + ' h' + (m ? ' ' + m + ' min' : '');
+    }
+
+    async function loadWorkflowPanel(materialId) {
+      const box = document.getElementById('mat-workflow-panel');
+      if (!box) return;
+      box.innerHTML = '<div style="color:var(--text2);font-size:13px;padding:20px;text-align:center">Načítám…</div>';
+      try {
+        const r = await fetch('/api/production/products/by-material/' + materialId + '?_=' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const d = await r.json();
+
+        if (!d.product) { box.innerHTML = wfBezPostupu(d.material || {}); wfBindHledani(materialId); return; }
+
+        const p = d.product;
+        const ops = Array.isArray(d.operace) ? d.operace : [];
+        const celkem = ops.reduce((a, o) => a + (wfMin(o.trvani, o.trvani_jednotka) || 0) + Number(o.priprava || 0), 0);
+        const odkaz = 'modules/pracovni-postup/detail.html?id=' + p.id;
+
+        let h = '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:10px">'
+          + '<div style="font-size:22px">🏭</div>'
+          + '<div style="flex:1;min-width:220px">'
+            + '<div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px">Pracovní postup z Nastavení výroby</div>'
+            + '<div style="font-size:14px;font-weight:600">' + wfEsc(p.code) + ' — ' + wfEsc(p.name) + (p.active ? '' : ' <span style="color:#f59e0b;font-weight:400">(neaktivní)</span>') + '</div>'
+            + '<div style="font-size:11px;color:var(--text2);margin-top:3px">' + ops.length + ' ' + (ops.length === 1 ? 'operace' : (ops.length < 5 ? 'operace' : 'operací'))
+              + (celkem > 0 ? ' · dohromady ' + wfCas(Math.round(celkem * 10) / 10) : '')
+              + (d.napojeno === 'kod' ? ' · <span style="color:#f59e0b">spárováno jen podle kódu — ulož kartu, vazba se doplní</span>' : '')
+            + '</div>'
+          + '</div>'
+          + '<a href="' + odkaz + '" target="_blank" rel="noopener" class="btn btn-primary btn-sm">↗ Otevřít celý postup</a>'
+          + '</div>';
+
+        if (!ops.length) {
+          h += '<div style="color:var(--text2);font-size:13px;padding:16px;text-align:center;font-style:italic">Výrobek zatím nemá žádné operace — zadávají se v Nastavení výroby.</div>';
+          box.innerHTML = h;
+          return;
+        }
+
+        h += '<div style="overflow-x:auto"><table class="data-table" style="width:100%;font-size:12.5px"><thead><tr>'
+          + '<th style="width:48px">Krok</th><th>Operace</th><th>Pracoviště</th>'
+          + '<th style="text-align:right">Čas</th><th style="text-align:right">Příprava</th>'
+          + '<th style="text-align:center">Lidí</th><th>Kdo</th><th style="text-align:center">Materiálů</th>'
+          + '</tr></thead><tbody>';
+        ops.forEach(function (o) {
+          const min = wfMin(o.trvani, o.trvani_jednotka);
+          const lide = (o.lide || []);
+          h += '<tr style="cursor:default">'
+            + '<td style="font-weight:700;color:var(--text2)">' + wfEsc(o.krok) + (o.soubezna ? ' <span title="Souběžná operace — neleží na hlavní lince">⇉</span>' : '') + '</td>'
+            + '<td style="font-weight:600">' + wfEsc(o.nazev) + (o.faze ? '<div style="font-size:11px;color:var(--text2)">' + wfEsc(o.faze) + '</div>' : '')
+              + (o.variant ? '<div style="font-size:11px;color:var(--text2)">' + o.variant + '× varianta</div>' : '') + '</td>'
+            + '<td>' + (o.pracoviste
+                ? ('<span' + (o.barva ? ' style="color:' + wfEsc(o.barva) + '"' : '') + '>' + wfEsc(o.pracoviste) + '</span>'
+                   + (o.pracoviste_skupina ? '<div style="font-size:11px;color:var(--text2)">skupina — vybere plánovač</div>' : ''))
+                : '<span style="color:#f59e0b">nepřiřazeno</span>') + '</td>'
+            + '<td style="text-align:right">' + wfCas(min) + '</td>'
+            + '<td style="text-align:right">' + (Number(o.priprava) ? wfCas(Number(o.priprava)) : '—') + '</td>'
+            + '<td style="text-align:center">' + wfEsc(o.pracovniku) + '</td>'
+            + '<td>' + (lide.length ? wfEsc(lide.slice(0, 3).join(', ')) + (lide.length > 3 ? ' +' + (lide.length - 3) : '')
+                : '<span style="color:var(--text2)">kdokoliv</span>') + '</td>'
+            + '<td style="text-align:center">' + (o.materialu || '—') + '</td>'
+            + '</tr>';
+        });
+        box.innerHTML = h + '</tbody></table></div>';
+      } catch (e) {
+        box.innerHTML = '<div style="color:#ef4444;font-size:13px;padding:16px">Pracovní postup se nepodařilo načíst: ' + wfEsc(e.message) + '</div>';
+      }
+    }
+
+    // Zboží nemá navázaný výrobek — nabídneme dohledání mezi výrobky.
+    function wfBezPostupu(material) {
+      return '<div style="padding:18px;text-align:center;color:var(--text2)">'
+        + '<div style="font-size:30px;margin-bottom:6px">🏭</div>'
+        + '<div style="font-size:14px;color:var(--text);font-weight:600;margin-bottom:4px">Tohle zboží nemá pracovní postup</div>'
+        + '<div style="font-size:12.5px;margin-bottom:14px">Buď se nevyrábí, nebo postup existuje, jen není s kartou svázaný. Zkus ho najít podle kódu nebo názvu.</div>'
+        + '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;max-width:520px;margin:0 auto">'
+          + '<input type="text" id="wf-hledat" placeholder="kód nebo název výrobku" value="' + wfEsc(material.code || '') + '" style="flex:1;min-width:200px">'
+          + '<button type="button" class="btn btn-secondary btn-sm" id="wf-hledat-btn">🔍 Hledat</button>'
+        + '</div>'
+        + '<div id="wf-vysledky" style="margin-top:12px;text-align:left;max-width:520px;margin-left:auto;margin-right:auto"></div>'
+        + '</div>';
+    }
+
+    function wfBindHledani(materialId) {
+      const btn = document.getElementById('wf-hledat-btn');
+      const inp = document.getElementById('wf-hledat');
+      if (!btn || !inp) return;
+      async function hledat() {
+        const q = String(inp.value || '').trim();
+        const out = document.getElementById('wf-vysledky');
+        if (!out) return;
+        if (q.length < 2) { out.innerHTML = '<div style="color:var(--text2);font-size:12.5px">Zadej aspoň dva znaky.</div>'; return; }
+        out.innerHTML = '<div style="color:var(--text2);font-size:12.5px">Hledám…</div>';
+        try {
+          const r = await fetch('/api/production/products?search=' + encodeURIComponent(q));
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const list = await r.json();
+          if (!Array.isArray(list) || !list.length) {
+            out.innerHTML = '<div style="color:var(--text2);font-size:12.5px">Nic takového mezi výrobky není. Postup se zakládá v Nastavení výroby.</div>';
+            return;
+          }
+          out.innerHTML = list.slice(0, 12).map(function (p) {
+            const poc = (p.operations || []).length;
+            return '<div style="display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px">'
+              + '<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13px">' + wfEsc(p.code) + ' — ' + wfEsc(p.name) + '</div>'
+              + '<div style="font-size:11px;color:var(--text2)">' + poc + ' ' + (poc === 1 ? 'operace' : (poc < 5 ? 'operace' : 'operací')) + '</div></div>'
+              + '<button type="button" class="btn btn-secondary btn-sm" data-wf-link="' + p.id + '">Svázat</button></div>';
+          }).join('');
+          out.querySelectorAll('[data-wf-link]').forEach(function (b) {
+            b.onclick = async function () {
+              b.disabled = true;
+              try {
+                const r2 = await fetch('/api/production/products/' + b.getAttribute('data-wf-link') + '/material', {
+                  method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ material_id: materialId }),
+                });
+                const j = await r2.json().catch(function () { return {}; });
+                if (!r2.ok) { b.disabled = false; alert(j.error || ('Svázání se nepovedlo (HTTP ' + r2.status + ').')); return; }
+                loadWorkflowPanel(materialId);
+              } catch (e) { b.disabled = false; alert('Svázání se nepovedlo: ' + e.message); }
+            };
+          });
+        } catch (e) {
+          out.innerHTML = '<div style="color:#ef4444;font-size:12.5px">Hledání se nepovedlo: ' + wfEsc(e.message) + '</div>';
+        }
+      }
+      btn.onclick = hledat;
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); hledat(); } });
     }
 
     async function loadLotPanel(materialId) {
