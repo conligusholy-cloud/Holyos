@@ -444,7 +444,7 @@ serviceRouter.post('/registrace', async (req, res, next) => {
     Object.assign(z, { jmeno, prijmeni, heslo: hashHeslo(heslo), info: b.info === true || b.info === '1', castka: s(b.castka, 60), overeno: false });
     await ulozZaj(l);
     const odkaz = PUBLIC_URL() + '/registrace/overit?t=' + encodeURIComponent(tokenZaj(z.id, 'overeni', '24h'));
-    await posliMail(email, 'Potvrďte svůj e-mail — investorská zóna Elvios Corp a.s.', `Dobrý den, ${jmeno},\n\nděkujeme za registraci do investorské zóny ELVIOS CORP. Pro dokončení registrace potvrďte svůj e-mail tlačítkem níže. Odkaz platí 24 hodin.\n\nRegistrace je zdarma a k ničemu vás nezavazuje.`, odkaz, 'Potvrdit e-mail', 'Dokončete registraci do investorské zóny.');
+    await posliMail(email, 'Potvrďte svůj e-mail — investorská zóna Elvios Corp a.s.', `Dobrý den, ${jmeno},\n\nděkujeme za registraci do investorské zóny ELVIOS CORP. Pro dokončení registrace potvrďte svůj e-mail tlačítkem níže. Odkaz platí 24 hodin.\n\nRegistrace je zdarma a k ničemu vás nezavazuje.\n\nPokud jste se neregistrovali, e-mail ignorujte — účet bez potvrzení nebude aktivní.`, odkaz, 'Potvrdit e-mail', 'Dokončete registraci do investorské zóny.');
     res.json({ ok: true });
   } catch (e) { next(e); }
 });

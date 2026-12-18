@@ -60,7 +60,7 @@ async function getGateway(force) { if (!force && _gw.cfg !== null && Date.now() 
 function gatewayTransport(cfg) { const nodemailer = require('nodemailer'); const port = parseInt(cfg.port, 10) || 587; return nodemailer.createTransport({ host: String(cfg.host).trim(), port, secure: !!cfg.secure || port === 465, auth: cfg.user ? { user: String(cfg.user).trim(), pass: String(cfg.pass || '') } : undefined, tls: { rejectUnauthorized: false }, connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 30000 }); }
 async function sendViaGateway(cfg, { to, cc, subject, body, link, linkLabel, preheader, noLink, attachments, brand, replyTo, trackingPixel, flyerUrl, rawHtml, buttons, fromName }) {
   try { const tx = gatewayTransport(cfg); const fa = parseAddrLite(cfg.from); const name = fromName || fa.name || cfg.from_name || ''; const fromHeader = name ? '"' + name.replace(/"/g, '') + '" <' + fa.address + '>' : fa.address;
-    const info = await tx.sendMail({ from: fromHeader, to, cc: cc || undefined, replyTo: replyTo || undefined, subject: subject || 'Zpráva', text: body ? body + (link ? `\n\n${link}` : '') : '', html: renderEmailHtml({ title: subject, body, link, linkLabel, preheader, noLink, brand, trackingPixel, flyerUrl, rawHtml, buttons }), attachments: Array.isArray(attachments) && attachments.length ? attachments : undefined });
+    const info = await tx.sendMail({ from: fromHeader, to, cc: cc || undefined, replyTo: replyTo || undefined, subject: subject || 'Zpráva', text: body ? body + (link ? `\n\n${link}` : '') : '', html: renderEmailHtml({ title: subject, body, link, linkLabel, preheader, noLink, brand, trackingPixel, flyerUrl, rawHtml, buttons, stitek, poznamka }), attachments: Array.isArray(attachments) && attachments.length ? attachments : undefined });
     console.log(`[Email] odesláno přes SMTP bránu (${cfg.host}) → ${to} (from ${fa.address})`); return { sent: true, via: 'smtp-gateway', from: fa.address, messageId: info.messageId };
   } catch (e) { return { sent: false, error: e.message }; }
 }
@@ -98,7 +98,7 @@ function laundroLang({ lang, from, link, body, subject }) {
   return 'en';
 }
 
-function renderEmailHtml({ title, body, link, linkLabel = 'Otevřít v HolyOS', preheader, noLink, brand, trackingPixel, flyerUrl, rawHtml, buttons }) {
+function renderEmailHtml({ title, body, link, linkLabel = 'Otevřít v HolyOS', preheader, noLink, brand, trackingPixel, flyerUrl, rawHtml, buttons, stitek, poznamka }) {
   // Odkaz je v HTML e-mailu jen pod tlačítkem (jednou, malým písmem) – z textu zprávy se vyjme (i s dvojtečkou před ním)
   if (link && body && !rawHtml) {
     const esc = String(link).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -128,39 +128,60 @@ function renderEmailHtml({ title, body, link, linkLabel = 'Otevřít v HolyOS', 
   if (brand === 'elvios') {
     const site = process.env.ELVIOS_PUBLIC_URL || 'https://www.elvios-corp.com';
     const eLink = link && link.startsWith('http') ? link : (link ? site + link : '');
-    const bodyHtml = rawHtml ? String(rawHtml) : (body ? escapeHtml(body).replace(/\n/g, '<br>') : '');
     const sans = "Montserrat,'Segoe UI',Helvetica,Arial,sans-serif", text = "Lato,'Segoe UI',Helvetica,Arial,sans-serif", serif = "Merriweather,Georgia,'Times New Roman',serif";
-    const G = '#003D29', G3 = '#002a1c', AU = '#B49A50', IV = '#FAF6ED';
+    const G = '#003D29', G3 = '#002a1c', AU = '#B49A50', IV = '#FAF6ED', INK = '#1d2b25', MUT = '#6f7a74', LINE = '#ebe5d6';
     const pevne = (c) => `background-color:${c};background-image:linear-gradient(${c},${c});`;
-    const nadpis = title ? String(title).replace(/\s*[—–-]\s*Elvios Corp a\.s\.\s*$/, '') : '';
+    const nadpis = title ? String(title).replace(/\s*[—–-]\s*(investorská zóna\s+)?Elvios Corp a\.s\.\s*$/i, '') : '';
+    // Štítek nad nadpisem — z parametru, jinak podle předmětu
+    const sub = String(title || '').toLowerCase();
+    const stit = stitek || (/investorsk|registrac|heslo/.test(sub) ? 'Investorská zóna' : /rezervac/.test(sub) ? 'Rezervace akcií' : /akcionář|akcionar/.test(sub) ? 'Pro akcionáře' : /lokalit/.test(sub) ? 'Nabídka lokality' : 'Elvios Corp a.s.');
+    // Tělo: odstavce; poslední odstavec „Pokud jste … nežádali…" přesuneme do bezpečnostní poznámky
+    let par = rawHtml ? [] : String(body || '').split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
+    let bezp = poznamka || '';
+    if (!bezp && par.length > 1 && /^(Pokud jste|Pokud jste se|Pokud jste o)/.test(par[par.length - 1])) bezp = par.pop();
+    const pozdrav = par.length && /^Dobrý den/.test(par[0]) ? par.shift() : '';
+    const P = (t, extra) => `<p class="t-ink" style="margin:0 0 16px;font-family:${text};font-size:16px;line-height:1.65;color:${INK};${extra || ''}">${escapeHtml(t).replace(/\n/g, '<br>')}</p>`;
+    const bodyHtml = rawHtml ? String(rawHtml) : (pozdrav ? P(pozdrav, 'font-weight:700;') : '') + par.map((t) => P(t)).join('');
+    const tlacitko = !eLink || noLink ? '' : (linkLabel === 'Přihlásit se'
+      ? `<a href="${escapeHtml(eLink)}" style="text-decoration:none;"><img src="cid:img1" width="220" height="56" alt="Přihlásit se" style="display:block;width:220px;height:56px;border:0;"></a>`
+      : `<table cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td bgcolor="${G}" class="e-g" style="${pevne(G)}border-radius:8px;mso-padding-alt:16px 36px;">
+<a href="${escapeHtml(eLink)}" class="t-iv" style="display:inline-block;padding:16px 36px;font-family:${sans};font-weight:700;font-size:15px;letter-spacing:.02em;color:#ffffff;text-decoration:none;border-radius:8px;">${escapeHtml(linkLabel || 'Otevřít')}&nbsp;&nbsp;&rarr;</a></td></tr></table>`);
     return `<!DOCTYPE html>
-<html lang="cs"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="cs"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">
 <meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only">
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Lato:wght@400;700&family=Merriweather:ital@1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Lato:wght@400;700&family=Merriweather:ital@1&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light only;supported-color-schemes:light only}
-[data-ogsb] .e-g{background-color:${G}!important}[data-ogsb] .e-g3{background-color:${G3}!important}[data-ogsb] .e-au{background-color:${AU}!important}[data-ogsb] .e-w{background-color:#ffffff!important}[data-ogsb] .e-iv{background-color:${IV}!important}
-[data-ogsc] .t-iv{color:${IV}!important}[data-ogsc] .t-au{color:${AU}!important}[data-ogsc] .t-g{color:${G}!important}[data-ogsc] .t-ink{color:#10241c!important}[data-ogsc] .t-mut{color:#7a857f!important}
-@media (prefers-color-scheme:dark){.e-g{background-color:${G}!important}.e-g3{background-color:${G3}!important}.e-au{background-color:${AU}!important}.t-iv{color:${IV}!important}.t-au{color:${AU}!important}}
+[data-ogsb] .e-g{background-color:${G}!important}[data-ogsb] .e-g3{background-color:${G3}!important}[data-ogsb] .e-w{background-color:#ffffff!important}[data-ogsb] .e-iv{background-color:${IV}!important}
+[data-ogsc] .t-iv{color:#ffffff!important}[data-ogsc] .t-au{color:${AU}!important}[data-ogsc] .t-g{color:${G}!important}[data-ogsc] .t-ink{color:${INK}!important}[data-ogsc] .t-mut{color:${MUT}!important}
+@media (prefers-color-scheme:dark){.e-g{background-color:${G}!important}.e-g3{background-color:${G3}!important}.t-iv{color:#ffffff!important}.t-au{color:${AU}!important}}
+@media only screen and (max-width:620px){.e-pad{padding-left:24px!important;padding-right:24px!important}.e-h1{font-size:22px!important}}
 </style></head>
-<body class="e-iv" style="margin:0;padding:0;${pevne(IV)}font-family:${text};color:#10241c;">
+<body class="e-iv" style="margin:0;padding:0;${pevne(IV)}font-family:${text};color:${INK};-webkit-text-size-adjust:100%;">
   ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}${'&zwnj;&nbsp;'.repeat(70)}</div>` : ''}
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${IV}" class="e-iv" style="${pevne(IV)}padding:28px 12px;"><tr><td align="center">
-    <table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" class="e-w" style="max-width:600px;background-color:#ffffff;border:1px solid #e7e1d2;">
-      <tr><td bgcolor="${G}" class="e-g" style="${pevne(G)}padding:0;line-height:0;font-size:0;"><img src="cid:img0" width="600" alt="Elvios Corp" style="display:block;width:100%;max-width:600px;height:auto;border:0;"></td></tr>
-      <tr><td class="e-w" bgcolor="#ffffff" style="background-color:#ffffff;padding:38px 40px 14px;">
-        ${nadpis ? `<div class="t-g" style="font-family:${sans};font-weight:800;font-size:21px;line-height:1.3;color:${G};margin:0 0 20px;">${escapeHtml(nadpis)}</div>` : ''}
-        <div class="t-ink" style="font-family:${text};font-size:16px;line-height:1.7;color:#10241c;">${bodyHtml}</div>
-        ${eLink && !noLink ? (linkLabel === 'Přihlásit se'
-          ? `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="margin:30px 0 8px;"><tr><td><a href="${escapeHtml(eLink)}" style="text-decoration:none;"><img src="cid:img1" width="220" height="56" alt="Přihlásit se" style="display:block;width:220px;height:56px;border:0;"></a></td></tr></table>`
-          : `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="margin:30px 0 8px;"><tr><td bgcolor="${AU}" class="e-au" style="${pevne(AU)}border-radius:6px;padding:15px 34px;">
-          <a href="${escapeHtml(eLink)}" class="t-g" style="font-family:${sans};font-weight:800;font-size:15px;color:${G};text-decoration:none;">${escapeHtml(linkLabel || 'Otevřít')}</a></td></tr></table>`) + `
-        <div class="t-mut" style="font-size:12px;color:#7a857f;line-height:1.5;margin-top:14px;word-break:break-all;">Pokud tlačítko nefunguje, zkopírujte do prohlížeče:<br><a href="${escapeHtml(eLink)}" class="t-g" style="color:${G};">${escapeHtml(eLink)}</a></div>` : ''}
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${IV}" class="e-iv" role="presentation" style="${pevne(IV)}"><tr><td align="center" style="padding:28px 10px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="max-width:600px;">
+      <tr><td bgcolor="${G}" class="e-g" style="${pevne(G)}padding:0;line-height:0;font-size:0;border-radius:10px 10px 0 0;overflow:hidden;"><img src="cid:img0" width="600" alt="ELVIOS CORP" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:10px 10px 0 0;"></td></tr>
+      <tr><td bgcolor="#ffffff" class="e-w e-pad" style="background-color:#ffffff;padding:40px 48px 8px;border-left:1px solid ${LINE};border-right:1px solid ${LINE};">
+        <div class="t-au" style="font-family:${sans};font-weight:700;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:${AU};margin:0 0 12px;">${escapeHtml(stit)}</div>
+        ${nadpis ? `<h1 class="t-g e-h1" style="font-family:${sans};font-weight:700;font-size:25px;line-height:1.25;color:${G};margin:0 0 18px;">${escapeHtml(nadpis)}</h1>` : ''}
+        <table cellpadding="0" cellspacing="0" border="0" role="presentation" style="margin:0 0 26px;"><tr><td bgcolor="${AU}" style="background-color:${AU};width:48px;height:2px;line-height:2px;font-size:0;">&nbsp;</td></tr></table>
+        ${bodyHtml}
+        ${tlacitko ? `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="margin:14px 0 30px;"><tr><td>${tlacitko}</td></tr></table>` : ''}
+        ${eLink && !noLink ? `<p class="t-mut" style="margin:0 0 6px;font-family:${text};font-size:12.5px;line-height:1.6;color:${MUT};">Tlačítko nefunguje? <a href="${escapeHtml(eLink)}" class="t-g" style="color:${G};font-weight:700;text-decoration:underline;">Otevřete tento odkaz</a>.</p>` : ''}
       </td></tr>
-      <tr><td class="e-w" bgcolor="#ffffff" style="background-color:#ffffff;padding:22px 40px 34px;"><div class="t-au" style="border-top:1px solid #e7e1d2;padding-top:20px;font-family:${serif};font-style:italic;font-size:15px;color:${AU};">Building the future. Creating lasting value.</div></td></tr>
-      <tr><td align="center" class="e-w" bgcolor="#ffffff" style="background-color:#ffffff;padding:4px 24px 26px;font-family:${text};font-size:12px;line-height:1.7;color:#5b6b63;">
-        <b class="t-g" style="color:${G};font-family:${sans};">Elvios Corp a.s.</b> · IČO 29791391<br><a href="${escapeHtml(site)}" class="t-au" style="color:${AU};text-decoration:none;">${escapeHtml(site.replace(/^https?:\/\//, ''))}</a>
+      ${bezp ? `<tr><td bgcolor="#ffffff" class="e-w e-pad" style="background-color:#ffffff;padding:12px 48px 8px;border-left:1px solid ${LINE};border-right:1px solid ${LINE};">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td bgcolor="${IV}" class="e-iv" style="${pevne(IV)}border-left:3px solid ${AU};padding:14px 18px;font-family:${text};font-size:13.5px;line-height:1.6;color:${MUT};" class="t-mut">${escapeHtml(bezp).replace(/\n/g, '<br>')}</td></tr></table></td></tr>` : ''}
+      <tr><td bgcolor="#ffffff" class="e-w e-pad" style="background-color:#ffffff;padding:26px 48px 34px;border-left:1px solid ${LINE};border-right:1px solid ${LINE};">
+        <p class="t-ink" style="margin:0;font-family:${text};font-size:15px;line-height:1.6;color:${INK};">S pozdravem<br><b class="t-g" style="font-family:${sans};color:${G};">tým ELVIOS CORP</b></p>
+        <p class="t-au" style="margin:18px 0 0;padding-top:18px;border-top:1px solid ${LINE};font-family:${serif};font-style:italic;font-size:14px;color:${AU};">Building the future. Creating lasting value.</p>
       </td></tr>
+      <tr><td bgcolor="${G}" class="e-g e-pad" style="${pevne(G)}padding:24px 48px;border-radius:0 0 10px 10px;">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr>
+          <td class="t-iv" style="font-family:${text};font-size:12px;line-height:1.7;color:#dfe8e3;"><b class="t-iv" style="font-family:${sans};color:#ffffff;letter-spacing:.06em;">ELVIOS CORP a.s.</b><br>IČO 29791391 · <a href="mailto:info@elvios-corp.com" class="t-iv" style="color:#dfe8e3;text-decoration:none;">info@elvios-corp.com</a><br><a href="${escapeHtml(site)}" class="t-au" style="color:${AU};text-decoration:none;">${escapeHtml(site.replace(/^https?:\/\//, ''))}</a></td>
+        </tr></table>
+      </td></tr>
+      <tr><td align="center" style="padding:16px 20px 0;font-family:${text};font-size:11px;line-height:1.6;color:#9aa39e;" class="t-mut">Tento e-mail byl odeslán automaticky z webu elvios-corp.com. Informace v něm nejsou nabídkou cenných papírů.</td></tr>
     </table>
   </td></tr></table>${pixelImg}
 </body></html>`;
@@ -470,7 +491,7 @@ async function isCustomerMailPaused() {
   try { const { getSetting } = require('./settings'); return (await getSetting(CUSTOMER_MAIL_PAUSE_KEY, { type: 'boolean', defaultValue: false })) === true; } catch (e) { return false; }
 }
 
-async function sendMail({ to, cc, subject, body, from, fromName, link, linkLabel, preheader, noLink, attachments, brand, replyTo, trackingPixel, flyerUrl, rawHtml, buttons, deliveryReceipt, audience, leadId, campaignId, unsubscribe, lang, onlySes, manual }) {
+async function sendMail({ to, cc, subject, body, from, fromName, link, linkLabel, preheader, noLink, attachments, brand, replyTo, trackingPixel, flyerUrl, rawHtml, buttons, stitek, poznamka, deliveryReceipt, audience, leadId, campaignId, unsubscribe, lang, onlySes, manual }) {
   if (!to) return { sent: false, skipped: 'no-recipient' };
   // Hra: anglický hráč dostane anglickou hlavičku e-mailu
   if (brand === 'game' && String(lang || '').toLowerCase().slice(0, 2) === 'en') brand = 'game:en';
@@ -490,10 +511,10 @@ async function sendMail({ to, cc, subject, body, from, fromName, link, linkLabel
       const EL = require('./ses/email-log');
       // unsubscribe: false = bez patičky, string s https = vlastní odhlašovací odkaz (rozesílky BS2 mají svůj seznam vyřazených)
       const unsubUrl = unsubscribe === false ? null : (typeof unsubscribe === 'string' && /^https:\/\//.test(unsubscribe) ? unsubscribe : EL.unsubscribeUrl(to));
-      let html = renderEmailHtml({ title: subject, body, link, linkLabel, preheader, noLink, brand, trackingPixel, flyerUrl, rawHtml, buttons });
+      let html = renderEmailHtml({ title: subject, body, link, linkLabel, preheader, noLink, brand, trackingPixel, flyerUrl, rawHtml, buttons, stitek, poznamka });
       if (unsubUrl) html = html.replace(/<\/body>/i, '<div style="text-align:center;font-size:11px;color:#6b7d99;padding:10px 0 18px"><a href="' + unsubUrl + '" style="color:#6b7d99;text-decoration:underline">' + escapeHtml(unsubLabel) + '</a></div></body>');
       const fa = parseAddrLite(sf); const fromHeader = fromName ? '"' + String(fromName).replace(/"/g, '') + '" <' + fa.address + '>' : sf;
-      const r = await M.sendEmail({ to, subject, html, from: fromHeader, replyTo, inlineImages: brand === 'elvios' ? [{ path: require('path').join(__dirname, 'email-assets', 'elvios-hlavicka.png'), filename: 'elvios-corp.png' }, { path: require('path').join(__dirname, 'email-assets', 'elvios-tlacitko-prihlasit.png'), filename: 'prihlasit.png' }] : [], attachments }); await EL.logMessage(r, { to, subject, campaignId: campaignId || (brand ? 'brand:' + brand : null), leadId });
+      const r = await M.sendEmail({ to, subject, html, from: fromHeader, replyTo, inlineImages: brand === 'elvios' ? [{ path: require('path').join(__dirname, 'email-assets', 'elvios-hlavicka.png'), filename: 'elvios-corp.png' }].concat(/cid:img1/.test(html) ? [{ path: require('path').join(__dirname, 'email-assets', 'elvios-tlacitko-prihlasit.png'), filename: 'prihlasit.png' }] : []) : [], attachments }); await EL.logMessage(r, { to, subject, campaignId: campaignId || (brand ? 'brand:' + brand : null), leadId });
       if (r.ok) { console.log('[Email] odesláno přes Amazon SES → ' + to + (r.simulated ? ' (simulace)' : '')); return { sent: true, via: 'ses', from: fa.address, messageId: r.messageId, sesMessageId: r.sesMessageId, simulated: !!r.simulated }; }
       console.error('[Email] SES odeslání selhalo:', r.error);
       // onlySes = hromadná rozesílka: nesmí se tiše přelít do M365 ani SMTP zálohy (jiná cesta = jiný
@@ -514,7 +535,7 @@ async function sendMail({ to, cc, subject, body, from, fromName, link, linkLabel
       const msGraph = require('./ms-graph-client');
       if (msGraph.isConfigured && msGraph.isConfigured()) {
         graphConfigured = true;
-        const html = renderEmailHtml({ title: subject, body, link, linkLabel, preheader, noLink, brand, trackingPixel, flyerUrl, rawHtml, buttons });
+        const html = renderEmailHtml({ title: subject, body, link, linkLabel, preheader, noLink, brand, trackingPixel, flyerUrl, rawHtml, buttons, stitek, poznamka });
         await msGraph.sendMailAs(from, {
           to,
           cc: cc || undefined,
@@ -560,7 +581,7 @@ async function sendMail({ to, cc, subject, body, from, fromName, link, linkLabel
       replyTo: replyTo || undefined,
       subject: subject || 'HolyOS — notifikace',
       text: body ? body + (link ? `\n\n${link}` : '') : '',
-      html: renderEmailHtml({ title: subject, body, link, linkLabel, preheader, noLink, brand, trackingPixel, flyerUrl, rawHtml, buttons }),
+      html: renderEmailHtml({ title: subject, body, link, linkLabel, preheader, noLink, brand, trackingPixel, flyerUrl, rawHtml, buttons, stitek, poznamka }),
     };
     if (Array.isArray(attachments) && attachments.length > 0) {
       mailOpts.attachments = attachments;
