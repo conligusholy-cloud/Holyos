@@ -76,6 +76,7 @@ const I = {
   odhl: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   dolu: '<path d="M6 9l6 6 6-6"/>',
+  trh: '<path d="M7 7h11l-3-3M17 17H6l3 3"/>',
   trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
   check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5 5.5-5.5"/>',
   mapa: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
@@ -146,6 +147,10 @@ table.t .r{text-align:right}table.t tr.sum td{background:#fbf6e7;color:#8a6d22;f
 .prazdne{color:var(--ink2);padding:10px 0}
 .ozn{border-left:3px solid var(--gold);padding:2px 0 2px 16px;margin-bottom:22px}.ozn .d{color:var(--ink2);font-size:13px}.ozn h3{font-size:17px;margin:4px 0 6px}
 .pozn{font-size:12.5px;color:var(--ink2);margin-top:22px;line-height:1.6}
+.trh-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.trh-form label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--ink2)}.trh-form .cel{grid-column:1/-1}
+.trh-form input,.trh-form select,.trh-form textarea,.zaj textarea{font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);width:100%}
+.trh-form button{width:100%}.zaj summary{list-style:none;cursor:pointer}.zaj summary::-webkit-details-marker{display:none}.zaj[open] form{margin-top:8px;min-width:240px}
+table.trh tr.pozn-r td{padding-top:0;color:var(--ink2);font-size:13.5px;font-style:italic}
 .pole{display:grid;grid-template-columns:200px 1fr;gap:10px 20px;font-size:15px}.pole dt{color:var(--ink2)}.pole dd{margin:0;font-weight:600}
 
 .inv-hero{display:grid;grid-template-columns:1.6fr 1fr;gap:20px;margin:-24px -30px 22px;padding:0;background:linear-gradient(120deg,var(--g3) 0%,var(--g) 40%,rgba(0,61,41,.55) 70%),url(/img/hero.jpg) right center/cover;border-bottom:1px solid var(--line)}
@@ -187,7 +192,7 @@ table.pl .tec{width:14px;height:14px;border-radius:50%;border:2px solid #b9bdb9;
 @media(max-width:420px){.karty{grid-template-columns:1fr}}
 `;
 
-const MENU = [['', 'home', 'Přehled'], ['investice', 'trend', 'Investiční příležitost'], ['akcie', 'akcie', 'Moje akcie'], ['dividendy', 'div', 'Dividendy'], ['emise', 'emise', 'Emise akcií'], ['valne-hromady', 'vh', 'Valné hromady'], ['dokumenty', 'dok', 'Dokumenty']];
+const MENU = [['', 'home', 'Přehled'], ['investice', 'trend', 'Investiční příležitost'], ['akcie', 'akcie', 'Moje akcie'], ['dividendy', 'div', 'Dividendy'], ['emise', 'emise', 'Emise akcií'], ['valne-hromady', 'vh', 'Valné hromady'], ['dokumenty', 'dok', 'Dokumenty'], ['trh', 'trh', 'Sekundární trh']];
 const MENU2 = [['profil', 'prof', 'Můj profil'], ['bezpecnost', 'bezp', 'Bezpečnost']];
 
 function layout(d, sekce, titulek, telo) {
@@ -380,5 +385,31 @@ ${(iv.statistiky || []).length ? `<div class="stat">${iv.statistiky.map((x, i) =
   return layout(d, 'investice', 'Investiční příležitost', telo);
 }
 
-const SEKCE = { '': prehled, investice, akcie, dividendy, emise, 'valne-hromady': valneHromady, dokumenty, oznameni, profil, bezpecnost };
+function trh(d) {
+  const t = d.trh || { nabidky: [], moje: [] }, c = spocti(d), pod = d.podpora || {};
+  const m = String(d.zprava || ''), msg = m ? `<div class="box" style="margin-bottom:16px;border-color:${m.startsWith('ok:') ? '#9fd3b5' : '#e8b4a8'};background:${m.startsWith('ok:') ? '#eef8f2' : '#fdf0ec'}">${esc(m.replace(/^(ok|err):/, ''))}</div>` : '';
+  const typ = (x) => x.typ === 'prodej' ? '<span class="stit">Prodám</span>' : '<span class="stit z">Koupím</span>';
+  const stavy = { aktivni: ['Zveřejněná', ''], stazena: ['Stažená', 's'], vyprsela: ['Vypršela', 's'], uzavrena: ['Uzavřená', 's'], skryta: ['Skrytá', 's'] };
+  const radek = (x) => `<tr><td>${typ(x)}</td><td>Akcie ${esc(x.druh)}</td><td class="r">${ks(x.pocet)}</td><td class="r"><b>${kcPresne(x.cena)}</b></td><td class="r">${kc(x.pocet * x.cena)}</td><td>${esc(x.autor)}</td><td>${datum(x.plati_do)}</td>
+<td>${x.mam_zajem ? '<span class="stit s">Kontakt odeslán</span>' : `<details class="zaj"><summary class="btn" style="margin:0;padding:7px 12px;display:inline-flex">Mám zájem</summary><form method="post" action="/akcionar/trh/${encodeURIComponent(x.id)}/zajem"><textarea name="zprava" maxlength="1000" rows="3" placeholder="Zpráva pro autora (nepovinné)"></textarea><button class="btn p" type="submit" style="margin-top:8px">Poslat můj kontakt</button></form></details>`}</td></tr>
+${x.poznamka ? `<tr class="pozn-r"><td colspan="8">${esc(x.poznamka)}</td></tr>` : ''}`;
+  const telo = `${msg}<div class="box" style="margin-bottom:18px">${hlavaBox('trh', 'Sekundární trh')}
+<p style="margin:0 0 6px">Nástěnka, kde si akcionáři mezi sebou nabízejí akcie k prodeji nebo hledají akcie ke koupi. Když vás nabídka zaujme, klikněte na <b>Mám zájem</b> — autorovi pošleme e-mailem váš kontakt a dál se domluvíte přímo spolu.</p>
+<p class="pozn" style="margin-top:8px">Společnost Elvios Corp a.s. nabídky jen zveřejňuje: nevstupuje do obchodu, nedoporučuje cenu, neprovádí platby ani neručí za plnění. Převod akcií se řídí stanovami společnosti. Po dohodě nám pošlete smlouvu o převodu akcií na ${pod.email ? `<a href="mailto:${esc(pod.email)}">${esc(pod.email)}</a>` : 'e-mail podpory'}, abychom upravili seznam akcionářů. Nabídka platí ${t.platnost_dni || 60} dní.</p></div>
+<div class="box" style="margin-bottom:18px">${hlavaBox('trh', 'Aktuální nabídky')}${t.nabidky.length ? `<div style="overflow-x:auto"><table class="t trh"><thead><tr><th>Typ</th><th>Akcie</th><th class="r">Počet</th><th class="r">Cena / ks</th><th class="r">Celkem</th><th>Akcionář</th><th>Platí do</th><th></th></tr></thead><tbody>${t.nabidky.map(radek).join('')}</tbody></table></div>` : '<p class="prazdne">Zatím tu není žádná nabídka. Můžete vložit první.</p>'}</div>
+<div class="mriz2">
+<div class="box">${hlavaBox('kufr', 'Nová nabídka')}<form method="post" action="/akcionar/trh" class="trh-form">
+<label>Chci<select name="typ"><option value="prodej">prodat akcie</option><option value="nakup">koupit akcie</option></select></label>
+<label>Druh akcií<select name="druh"><option value="B">Akcie B (investorské)</option><option value="A"${c.A && !c.B ? ' selected' : ''}>Akcie A (zakladatelské)</option></select></label>
+<label>Počet akcií<input name="pocet" type="number" min="1" step="1" required></label>
+<label>Cena za 1 akcii (Kč)<input name="cena" type="number" min="1" step="0.01" required></label>
+<label class="cel">Poznámka (nepovinné)<textarea name="poznamka" maxlength="500" rows="2" placeholder="např. lze i po částech, preferuji převod do konce měsíce…"></textarea></label>
+<p class="pozn cel" style="margin:0">Prodávat můžete jen akcie, které máte v evidenci: A ${ks(c.A)}, B ${ks(c.B)}. Aktuální indikativní cena akcie B: ${kcPresne(c.ak.cena_b)}.</p>
+<button class="btn p cel" type="submit" style="margin-top:4px">Zveřejnit nabídku</button></form></div>
+<div class="box">${hlavaBox('prof', 'Moje nabídky')}${t.moje.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th>Typ</th><th>Akcie</th><th class="r">Počet</th><th class="r">Cena / ks</th><th>Stav</th><th class="r">Zájemci</th><th></th></tr></thead><tbody>${t.moje.map((x) => `<tr><td>${typ(x)}</td><td>${esc(x.druh)}</td><td class="r">${ks(x.pocet)}</td><td class="r">${kcPresne(x.cena)}</td><td><span class="stit ${(stavy[x.stav] || stavy.aktivni)[1]}">${(stavy[x.stav] || stavy.aktivni)[0]}</span>${x.stav === 'aktivni' ? `<div style="font-size:12px;color:var(--ink2)">do ${datum(x.plati_do)}</div>` : ''}</td><td class="r">${x.zajem || 0}</td><td>${x.stav === 'aktivni' ? `<form method="post" action="/akcionar/trh/${encodeURIComponent(x.id)}/stahnout" onsubmit="return confirm('Stáhnout nabídku?')"><button class="btn" type="submit" style="margin:0;padding:6px 10px">Stáhnout</button></form>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="prazdne">Zatím nemáte žádnou nabídku.</p>'}</div>
+</div>`;
+  return layout(d, 'trh', 'Sekundární trh', telo);
+}
+
+const SEKCE = { '': prehled, investice, trh, akcie, dividendy, emise, 'valne-hromady': valneHromady, dokumenty, oznameni, profil, bezpecnost };
 module.exports = { SEKCE, spocti };

@@ -160,6 +160,20 @@ adminRouter.put('/obsah', async (req, res, next) => {
     res.json({ ok: true, obsah: await nacti() });
   } catch (e) { next(e); }
 });
+adminRouter.get('/trh', async (req, res, next) => {
+  try {
+    const akc = await nactiAkc(), jm = new Map(akc.map((x) => [x.id, x.jmeno]));
+    res.set('Cache-Control', 'no-store').json({ trh: (await nactiTrh()).slice().reverse().map((x) => Object.assign({}, x, { autor: jm.get(x.sid) || '?', aktivni: trhAktivni(x),
+      zajemci: (x.zajem || []).map((z) => ({ jmeno: jm.get(z.sid) || '?', kdy: z.kdy })) })) });
+  } catch (e) { next(e); }
+});
+adminRouter.put('/trh/:id', async (req, res, next) => {
+  try {
+    const l = await nactiTrh(); const x = l.find((n) => n.id === req.params.id); if (!x) return res.status(404).json({ error: 'Nabídka nenalezena' });
+    const st = String((req.body || {}).stav || ''); if (!['aktivni', 'skryta', 'uzavrena', 'stazena'].includes(st)) return res.status(400).json({ error: 'Neplatný stav' });
+    x.stav = st; await ulozTrh(l); res.json({ ok: true });
+  } catch (e) { next(e); }
+});
 adminRouter.get('/akcionari', async (req, res, next) => { try { const log = await settings.getSetting(KEY_LOG, { type: 'json', defaultValue: [] }).catch(() => []); res.set('Cache-Control', 'no-store').json({ akcionari: await nactiAkc(), log: Array.isArray(log) ? log : [] }); } catch (e) { next(e); } });
 adminRouter.put('/akcionari', async (req, res, next) => {
   try {
@@ -271,7 +285,82 @@ serviceRouter.get('/akcionar/:sid', async (req, res, next) => {
     res.json({ akcionar: { jmeno: a.jmeno, email: a.email, telefon: a.telefon, akcie_a: a.akcie_a, akcie_b: a.akcie_b,
         vstup_datum: a.vstup_datum, vstup_hodnota: a.vstup_hodnota, posledni_prihlaseni: a.posledni_prihlaseni },
       oznameni: o.oznameni, dokumenty: o.dokumenty, spolecnost: o.spolecnost, akcie: o.akcie, vyvoj_ceny: o.vyvoj_ceny,
-      dividendy: o.dividendy, valne_hromady: o.valne_hromady, emise: o.emise, podpora: o.podpora, investice: o.investice });
+      dividendy: o.dividendy, valne_hromady: o.valne_hromady, emise: o.emise, podpora: o.podpora, investice: o.investice,
+      trh: trhProAkcionare(await nactiTrh(), a, await nactiAkc()) });
+  } catch (e) { next(e); }
+});
+
+// ── Sekundární trh: nástěnka nabídek mezi akcionáři ──────────────────────────
+// Společnost jen zprostředkuje kontakt (e-mail autorovi nabídky). Neprovádí obchody, nevypořádává platby,
+// neručí za cenu. Převod akcií se řídí stanovami a zápisem do seznamu akcionářů.
+const KEY_TRH = 'elvios_trh';
+const TRH_PLATNOST_DNI = 60, TRH_MAX_AKTIVNICH = 5;
+async function nactiTrh() { const v = await settings.getSetting(KEY_TRH, { type: 'json', defaultValue: [] }).catch(() => []); return Array.isArray(v) ? v : []; }
+const ulozTrh = (l) => settings.setSetting(KEY_TRH, l.slice(-2000), { type: 'json', scope: 'elvios', description: 'Elvios Corp a.s. — sekundární trh (nabídky mezi akcionáři)' });
+const trhAktivni = (x) => x.stav === 'aktivni' && (!x.plati_do || x.plati_do >= new Date().toISOString().slice(0, 10));
+const zkratJmeno = (j) => { const c = String(j || '').trim().split(/\s+/); return c.length > 1 ? c[0] + ' ' + c[c.length - 1].charAt(0) + '.' : (c[0] || 'Akcionář'); };
+function trhProAkcionare(l, a, akc) {
+  const jm = new Map(akc.map((x) => [x.id, x.jmeno]));
+  const ven = (x, moje) => ({ id: x.id, typ: x.typ, druh: x.druh, pocet: x.pocet, cena: x.cena, poznamka: x.poznamka, vytvoreno: x.vytvoreno, plati_do: x.plati_do,
+    stav: trhAktivni(x) ? 'aktivni' : (x.stav === 'aktivni' ? 'vyprsela' : x.stav), autor: moje ? 'Vy' : zkratJmeno(jm.get(x.sid)), moje,
+    zajem: moje ? (x.zajem || []).length : undefined, mam_zajem: !moje && (x.zajem || []).some((z) => z.sid === a.id) });
+  return { nabidky: l.filter((x) => trhAktivni(x) && x.sid !== a.id).map((x) => ven(x, false)).sort((p, q) => String(q.vytvoreno).localeCompare(String(p.vytvoreno))),
+    moje: l.filter((x) => x.sid === a.id && x.stav !== 'skryta').map((x) => ven(x, true)).sort((p, q) => String(q.vytvoreno).localeCompare(String(p.vytvoreno))),
+    platnost_dni: TRH_PLATNOST_DNI };
+}
+const aktivniAkc = async (sid) => (await nactiAkc()).find((x) => x.id === sid && x.aktivni);
+serviceRouter.post('/trh/:sid', async (req, res, next) => {
+  try {
+    const a = await aktivniAkc(req.params.sid); if (!a) return res.status(404).json({ error: 'Akcionář nenalezen' });
+    const b = req.body || {};
+    const typ = b.typ === 'nakup' ? 'nakup' : 'prodej', druh = b.druh === 'A' ? 'A' : 'B';
+    const pocet = cislo(b.pocet), cena = des(b.cena), poznamka = s(b.poznamka, 500);
+    if (!pocet) return res.status(400).json({ error: 'Zadejte počet akcií.' });
+    if (!cena) return res.status(400).json({ error: 'Zadejte cenu za akcii.' });
+    const l = await nactiTrh();
+    if (typ === 'prodej') {
+      const ma = druh === 'A' ? a.akcie_a : a.akcie_b;
+      const uzNabizi = l.filter((x) => x.sid === a.id && x.typ === 'prodej' && x.druh === druh && trhAktivni(x)).reduce((t, x) => t + x.pocet, 0);
+      if (pocet + uzNabizi > ma) return res.status(400).json({ error: 'Nabízíte víc akcií ' + druh + ', než máte v evidenci (' + ma + ' ks' + (uzNabizi ? ', z toho ' + uzNabizi + ' ks už v jiné nabídce' : '') + ').' });
+    }
+    if (l.filter((x) => x.sid === a.id && trhAktivni(x)).length >= TRH_MAX_AKTIVNICH) return res.status(400).json({ error: 'Můžete mít nejvýše ' + TRH_MAX_AKTIVNICH + ' aktivních nabídek.' });
+    const plati = new Date(Date.now() + TRH_PLATNOST_DNI * 864e5).toISOString().slice(0, 10);
+    l.push({ id: nid('t'), sid: a.id, typ, druh, pocet, cena, poznamka, vytvoreno: new Date().toISOString(), plati_do: plati, stav: 'aktivni', zajem: [] });
+    await ulozTrh(l);
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+serviceRouter.post('/trh/:sid/:id/stahnout', async (req, res, next) => {
+  try {
+    const l = await nactiTrh(); const x = l.find((n) => n.id === req.params.id && n.sid === req.params.sid);
+    if (!x) return res.status(404).json({ error: 'Nabídka nenalezena' });
+    x.stav = 'stazena'; x.stazeno = new Date().toISOString(); await ulozTrh(l); res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+const trhZajemLimit = new Map();
+serviceRouter.post('/trh/:sid/:id/zajem', async (req, res, next) => {
+  try {
+    const a = await aktivniAkc(req.params.sid); if (!a) return res.status(404).json({ error: 'Akcionář nenalezen' });
+    const l = await nactiTrh(); const x = l.find((n) => n.id === req.params.id);
+    if (!x || !trhAktivni(x)) return res.status(404).json({ error: 'Nabídka už není aktivní.' });
+    if (x.sid === a.id) return res.status(400).json({ error: 'Na vlastní nabídku nelze reagovat.' });
+    if ((x.zajem || []).some((z) => z.sid === a.id)) return res.status(400).json({ error: 'Zájem o tuto nabídku jste už projevili — autor má váš kontakt.' });
+    const k = a.id + ':' + x.id; if (trhZajemLimit.get(a.id) > Date.now() - 30e3) return res.status(429).json({ error: 'Zkuste to prosím za chvíli.' });
+    trhZajemLimit.set(a.id, Date.now());
+    const autor = (await nactiAkc()).find((n) => n.id === x.sid);
+    if (!autor || !autor.email) return res.status(400).json({ error: 'Autora nabídky se nepodařilo kontaktovat.' });
+    const zprava = s(req.body && req.body.zprava, 1000);
+    const co = (x.typ === 'prodej' ? 'prodej' : 'nákup') + ' ' + x.pocet + ' ks akcií ' + x.druh + ' za ' + Number(x.cena).toLocaleString('cs-CZ') + ' Kč/ks';
+    const body = 'Dobrý den,\n\no vaši nabídku na sekundárním trhu (' + co + ') projevil zájem jiný akcionář společnosti Elvios Corp a.s.:\n\n'
+      + 'Jméno: ' + a.jmeno + '\nE-mail: ' + a.email + (a.telefon ? '\nTelefon: ' + a.telefon : '') + (zprava ? '\n\nZpráva:\n' + zprava : '')
+      + '\n\nDomluvte se prosím přímo spolu. Společnost do obchodu nevstupuje. Převod akcií se řídí stanovami — po dohodě nám prosím pošlete smlouvu o převodu, abychom mohli upravit seznam akcionářů.';
+    let r;
+    try { r = await require('../services/email').sendMail({ to: autor.email, replyTo: a.email, subject: 'Zájem o vaši nabídku akcií — Elvios Corp a.s.', body, link: PUBLIC_URL() + '/akcionar/trh', linkLabel: 'Otevřít sekundární trh', fromName: 'Elvios Corp a.s.', manual: true, from: odesilatel(), brand: 'elvios', unsubscribe: false }); }
+    catch (e) { r = { sent: false, error: e.message }; }
+    if (!r || r.sent === false) return res.status(502).json({ error: 'E-mail autorovi se nepodařilo odeslat. Zkuste to prosím později.' });
+    (x.zajem = x.zajem || []).push({ sid: a.id, kdy: new Date().toISOString() });
+    await ulozTrh(l);
+    res.json({ ok: true });
   } catch (e) { next(e); }
 });
 // Soubor dokumentu: veřejný komukoli, „pro akcionáře" jen s platným sid

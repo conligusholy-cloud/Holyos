@@ -55,6 +55,7 @@ const ucet = (sekce) => w(async (req, res) => {
     if (e.status === 404 || e.status === 401 || e.status === 403) { nastavCookie(res, '', 0); return posli(res, S.prihlaseni(o, { ok: false, text: 'Přihlášení vypršelo nebo účet není aktivní. Přihlaste se prosím znovu.' }), true); }
     throw e;
   }
+  d.zprava = String(req.query.m || '').slice(0, 300);
   posli(res, P.SEKCE[sekce](d), true);
 });
 app.get('/akcionar', ucet(''));
@@ -78,6 +79,17 @@ app.get('/akcionar/vstup', w(async (req, res) => {
 }));
 app.get('/akcionar/odhlasit', (req, res) => { nastavCookie(res, '', 0); res.redirect(302, '/'); });
 Object.keys(P.SEKCE).filter(Boolean).forEach((k) => app.get('/akcionar/' + k, ucet(k)));
+// Sekundární trh: vložení / stažení nabídky a projev zájmu (formuláře → HolyOS → zpět na stránku se zprávou)
+const trhAkce = (cesta) => w(async (req, res) => {
+  const sid = akcionar(req); if (!sid) return res.redirect(302, '/akcionar');
+  let msg;
+  try { await H.api('POST', cesta(sid, req), req.body || {}); msg = 'ok:' + ({ nova: 'Nabídka je zveřejněná.', stahnout: 'Nabídka je stažená.', zajem: 'Autorovi nabídky jsme poslali váš kontakt. Ozve se vám.' }[req.trhTyp]); }
+  catch (e) { msg = 'err:' + (e.message || 'Nepodařilo se to.'); }
+  res.redirect(303, '/akcionar/trh?m=' + encodeURIComponent(msg));
+});
+app.post('/akcionar/trh', (req, res, next) => { req.trhTyp = 'nova'; next(); }, trhAkce((sid) => '/trh/' + encodeURIComponent(sid)));
+app.post('/akcionar/trh/:id/stahnout', (req, res, next) => { req.trhTyp = 'stahnout'; next(); }, trhAkce((sid, req) => '/trh/' + encodeURIComponent(sid) + '/' + encodeURIComponent(req.params.id) + '/stahnout'));
+app.post('/akcionar/trh/:id/zajem', (req, res, next) => { req.trhTyp = 'zajem'; next(); }, trhAkce((sid, req) => '/trh/' + encodeURIComponent(sid) + '/' + encodeURIComponent(req.params.id) + '/zajem'));
 
 // Soubory dokumentů (veřejné všem, „pro akcionáře" jen přihlášeným)
 app.get('/soubor/:id', w(async (req, res) => {

@@ -152,6 +152,7 @@
       <p class="muted" style="margin-top:-4px">Akcionář se na webu přihlásí odkazem poslaným na zde uvedený e-mail (bez hesla). Neaktivní akcionář se nepřihlásí. Evidence slouží jen pro přístup na web — oficiální seznam akcionářů vede společnost / CDCP.</p>
       <div style="overflow-x:auto"><table class="t"><thead><tr><th>Jméno / firma</th><th>E-mail pro přihlášení</th><th>Telefon</th><th>Akcie A</th><th>Akcie B</th><th>Vstup (datum)</th><th>Investováno (Kč)</th><th>Aktivní</th><th>Poznámka</th><th>Poslední přihlášení</th><th></th></tr></thead><tbody id="akcionari"></tbody></table></div>
       <div id="akc-log" style="margin-top:22px"></div>
+      <div id="akc-trh" style="margin-top:26px"></div>
     </div>
   </div>
 
@@ -262,6 +263,20 @@
         return '<tr style="border-top:1px solid #e5e7eb"><td style="padding:6px 8px;white-space:nowrap" class="muted">' + new Date(x.kdy).toLocaleString('cs-CZ') + '</td><td style="padding:6px 8px">' + esc(x.email) + '</td><td style="padding:6px 8px;color:' + (ok ? '#15803d' : '#b45309') + '">' + esc(x.vysledek) + '</td></tr>';
       }).join('') + '</table>' : '<p class="muted" style="margin:0">Zatím žádné.</p>');
     }
+    // Sekundární trh — přehled nabídek mezi akcionáři, moderace (skrýt / znovu zveřejnit / uzavřít)
+    async function nactiTrh() {
+      var l = []; try { l = (await api('GET', '/trh')).trh || []; } catch (e) { $('akc-trh').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; return; }
+      var st = { aktivni: 'Zveřejněná', stazena: 'Stažená autorem', skryta: 'Skrytá (moderace)', uzavrena: 'Uzavřená' };
+      $('akc-trh').innerHTML = '<h3 style="margin:0 0 8px;font-size:15px">Sekundární trh — nabídky mezi akcionáři</h3>' + (l.length ? '<div style="overflow-x:auto"><table class="t"><thead><tr><th>Vloženo</th><th>Autor</th><th>Typ</th><th>Akcie</th><th>Počet</th><th>Cena / ks</th><th>Stav</th><th>Zájemci</th><th></th></tr></thead><tbody>' + l.map(function (x) {
+        var stav = x.stav === 'aktivni' && !x.aktivni ? 'Vypršela' : (st[x.stav] || x.stav);
+        return '<tr><td class="muted">' + new Date(x.vytvoreno).toLocaleDateString('cs-CZ') + '</td><td>' + esc(x.autor) + '</td><td>' + (x.typ === 'prodej' ? 'Prodám' : 'Koupím') + '</td><td>' + esc(x.druh) + '</td><td>' + x.pocet + '</td><td>' + Number(x.cena).toLocaleString('cs-CZ') + ' Kč</td><td>' + esc(stav) + '</td><td class="muted">' + (x.zajemci || []).map(function (z) { return esc(z.jmeno); }).join(', ') + '</td>'
+          + '<td style="white-space:nowrap">' + (x.stav === 'aktivni' ? '<button class="g" type="button" data-trh="' + esc(x.id) + '" data-st="skryta">Skrýt</button> <button class="g" type="button" data-trh="' + esc(x.id) + '" data-st="uzavrena">Uzavřít</button>' : (x.stav === 'skryta' ? '<button class="g" type="button" data-trh="' + esc(x.id) + '" data-st="aktivni">Zveřejnit</button>' : '')) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '<p class="muted" style="margin:0">Zatím žádné nabídky.</p>');
+    }
+    $('akc-trh').addEventListener('click', async function (e) {
+      var b = e.target.closest('[data-trh]'); if (!b) return;
+      try { await api('PUT', '/trh/' + encodeURIComponent(b.dataset.trh), { stav: b.dataset.st }); nactiTrh(); } catch (err) { alert(err.message); }
+    });
     // Akcionáři (ukládají se zvlášť)
     function kresliAkc() {
       $('akcionari').innerHTML = A.map(function (a, i) {
@@ -291,7 +306,7 @@
     }); });
     window.addEventListener('beforeunload', function (e) { if (SPINAVE) { e.preventDefault(); e.returnValue = ''; } });
     (async function () {
-      try { O = (await api('GET', '/obsah')).obsah; var ra = await api('GET', '/akcionari'); A = ra.akcionari; kresliVse(); kresliAkc(); kresliLog(ra.log || []); stav('Načteno'); }
+      try { O = (await api('GET', '/obsah')).obsah; var ra = await api('GET', '/akcionari'); A = ra.akcionari; kresliVse(); kresliAkc(); kresliLog(ra.log || []); nactiTrh(); stav('Načteno'); }
       catch (e) { stav(e.message, 'err'); }
     })();
   })();
