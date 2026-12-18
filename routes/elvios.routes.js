@@ -500,7 +500,15 @@ serviceRouter.get('/zajemce/:zid', async (req, res, next) => {
     const z = (await nactiZaj()).find((x) => x.id === req.params.zid && x.overeno);
     if (!z) return res.status(404).json({ error: 'Účet nenalezen' });
     const o = await nacti();
-    res.json({ zajemce: zajVerejne(z), cekarna: o.cekarna, emise: o.emise, akcie: o.akcie, investice: o.investice, spolecnost: o.spolecnost, podpora: o.podpora,
+    // Souhrn rezervací do aktuální emise + posledních 10 (jen křestní jméno a iniciála příjmení)
+    const vsichni = await nactiZaj(), em = o.emise.find((x) => x.id === o.cekarna.emise_id) || o.emise[0] || {};
+    const rez = vsichni.filter((x) => x.overeno && x.rezervace && x.rezervace.pocet > 0);
+    const castka = (r) => Math.round((r.pocet || 0) * (r.cena || em.cena || 0));
+    const souhrn = { emise: em.nazev || '', cena: em.cena || 0, pocet_emise: em.pocet || 0,
+      pocet_akcii: rez.reduce((a, x) => a + x.rezervace.pocet, 0), castka: rez.reduce((a, x) => a + castka(x.rezervace), 0), zajemcu: rez.length,
+      posledni: rez.slice().sort((a, b) => String(b.rezervace.kdy).localeCompare(String(a.rezervace.kdy))).slice(0, 10)
+        .map((x) => ({ jmeno: (x.jmeno || '').trim().split(/\s+/)[0] + ' ' + ((x.prijmeni || '').trim().charAt(0) ? (x.prijmeni || '').trim().charAt(0) + '.' : ''), pocet: x.rezervace.pocet, castka: castka(x.rezervace), kdy: x.rezervace.kdy, ja: x.id === z.id })) };
+    res.json({ zajemce: zajVerejne(z), cekarna: o.cekarna, rezervace_souhrn: souhrn, emise: o.emise, akcie: o.akcie, investice: o.investice, spolecnost: o.spolecnost, podpora: o.podpora,
       oznameni: o.oznameni.filter((x) => x.pro === 'verejne'), dokumenty: o.dokumenty.filter((x) => x.pro === 'verejne') });
   } catch (e) { next(e); }
 });

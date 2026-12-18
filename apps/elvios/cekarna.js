@@ -31,8 +31,16 @@ body{background:#f6f2e8}.zl-app{display:grid;grid-template-columns:250px 1fr;min
 .krok .k.ok{background:#eef6f0;border-color:#cfe3d5}.krok .k.ok .n{background:var(--g);color:#fff}.krok .k.ok .ico{color:var(--g)}.krok .k.ok .st{background:transparent;color:var(--g);font-weight:700}
 .krok .k.ted{background:#fdf6e4;border:1.5px solid var(--gold2);box-shadow:0 6px 18px -10px rgba(184,150,62,.6)}.krok .k.ted .n{background:var(--gold);color:#fff}.krok .k.ted .ico{color:var(--gold)}.krok .k.ted .st{background:linear-gradient(180deg,#f3d48a,#d9b25c);font-weight:700;color:#132}
 .rez{display:grid;grid-template-columns:1fr 330px;gap:20px;margin-top:20px}
-.rez .b{background:var(--g);color:#fff;border-radius:var(--r);display:flex;align-items:center;gap:18px;padding:20px 24px}.rez .b .ico{width:46px;height:46px;color:var(--gold2);stroke-width:1.3}.rez .b h2{color:#fff;font-family:Montserrat,sans-serif;font-size:23px;margin:0}.rez .b p{margin:2px 0 0;color:rgba(255,255,255,.85)}
+.rez .b{background:var(--g);color:#fff;border-radius:var(--r);display:flex;align-items:center;gap:18px;padding:20px 24px}.rez .b>.ico{width:46px;height:46px;color:var(--gold2);stroke-width:1.3}.rez .b .btn .ico{width:20px;height:20px;color:#132}.rez .b h2{color:#fff;font-family:Montserrat,sans-serif;font-size:23px;margin:0}.rez .b p{margin:2px 0 0;color:rgba(255,255,255,.85)}
 .rez .c{background:#fff;border-radius:var(--r);box-shadow:var(--sh);display:flex;gap:14px;align-items:center;padding:18px 20px}.rez .c .ico{width:40px;height:40px;color:var(--gold)}.rez .c b{font-size:18px;color:var(--g)}
+.rez .b .btn{flex:0 0 auto}
+.souh{display:grid;grid-template-columns:1fr 1.15fr;gap:20px;margin-top:20px}
+.velke{display:flex;gap:0;margin:6px 0 14px}.velke>div{flex:1;padding:0 14px;border-left:1px solid var(--line)}.velke>div:first-child{border-left:0;padding-left:0}.velke b{display:block;font-size:26px;color:var(--g);line-height:1.15}.velke span{font-size:13.5px;color:var(--ink2)}
+.hist{list-style:none;margin:0;padding:0}.hist li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}.hist li:last-child{border-bottom:0}
+.hist .av2{width:36px;height:36px;border-radius:50%;background:#eef6f0;color:var(--g);display:grid;place-items:center;font-weight:700;font-size:13px;flex:0 0 auto}.hist .ja .av2{background:var(--gold);color:#fff}.hist small{color:var(--ink2);display:block;font-size:12.5px}.hist .c{margin-left:auto;font-weight:700;color:var(--g);white-space:nowrap}
+.schody{display:flex;align-items:flex-end;gap:10px;height:190px;margin:26px 0 8px}.schody>div{flex:1;border-radius:8px 8px 0 0;background:#e4ddcb;position:relative;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;color:var(--ink);font-weight:700;font-size:13px}
+.schody>div.akt{background:linear-gradient(180deg,#f3d48a,#d9b25c)}.schody>div.done{background:var(--g);color:#fff}.schody>div i{position:absolute;top:-24px;left:0;right:0;text-align:center;font-style:normal;font-size:13.5px;color:var(--ink);font-weight:700;white-space:nowrap}
+.schody-osa{display:flex;gap:10px}.schody-osa span{flex:1;text-align:center;font-size:13px;color:var(--ink2);line-height:1.3}
 .prin{display:flex;align-items:stretch;background:#fff;border-radius:var(--r);box-shadow:var(--sh);margin-top:20px;padding:18px 10px}.prin>div{flex:1;text-align:center;padding:4px 12px;border-left:1px solid var(--line);font-size:15px}.prin>div:first-child{flex:1.3;border-left:0;text-align:left;display:flex;gap:14px;align-items:center}
 .prin .ico{width:34px;height:34px;color:var(--gold);stroke-width:1.4;margin:0 auto 6px}.prin>div:first-child .ico{width:44px;height:44px;margin:0}.prin h3{font-family:Montserrat,sans-serif;font-size:20px;margin:0;color:var(--ink)}
 .upoz{font-size:13px;color:var(--ink2);margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
@@ -42,7 +50,7 @@ body{background:#f6f2e8}.zl-app{display:grid;grid-template-columns:250px 1fr;min
 details.faq{border-bottom:1px solid var(--line);padding:14px 0}details.faq summary{font-weight:700;cursor:pointer;font-size:16.5px}details.faq p{margin:10px 0 0;color:var(--ink)}
 .mob{display:none}
 @media(max-width:1100px){.krok{flex-wrap:wrap}.krok>.a{display:none}.krok .k{flex:1 1 30%}.prin{flex-wrap:wrap}.prin>div{flex:1 1 30%;border-left:0;padding:10px}.prin>div:first-child{flex-basis:100%}}
-@media(max-width:900px){.zl-app{display:block}.side{position:static;height:auto;padding:12px 14px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px}.side .logo{flex-direction:row;margin:0}.side .mk{font-size:30px}
+@media(max-width:900px){.rez .b{flex-wrap:wrap}.rez .b .btn{width:100%}.souh{grid-template-columns:1fr}.velke{flex-wrap:wrap;row-gap:12px}.velke>div{flex:1 1 45%}.velke>div:nth-child(3){border-left:0;padding-left:0}.zl-app{display:block}.side{position:static;height:auto;padding:12px 14px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px}.side .logo{flex-direction:row;margin:0}.side .mk{font-size:30px}
  .side nav{display:none;flex-basis:100%}.side nav.open{display:block}.side hr,.side .pod{display:none}.mob{display:grid;place-items:center;margin-left:auto;width:42px;height:42px;border:1px solid rgba(255,255,255,.3);border-radius:10px;background:none;color:#fff}
  .top{position:static;padding:12px 16px;flex-wrap:wrap}.obsah{padding:16px 14px 40px}.uvod{grid-template-columns:1fr}.uvod .f{min-height:170px;clip-path:none;order:-1}.uvod .tx{padding:22px}.rez{grid-template-columns:1fr}.krok .k{flex:1 1 45%}}
 @media(max-width:520px){.krok .k{flex-basis:100%}.prin>div{flex-basis:45%}.top .t small{display:none}}
@@ -94,7 +102,32 @@ function prehled(d) {
 <div class="ka" style="margin-top:20px"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:16px">${ic('rocket').replace('class="ico"', 'class="ico" style="width:40px;height:40px;color:var(--gold)"')}<h2 style="margin:0;font-family:Montserrat,sans-serif">Váš onboarding</h2><span style="flex:1;height:1.5px;background:var(--gold2);min-width:40px"></span><span style="color:var(--ink2)">Postup k rezervaci akcií a vstupu do spolumajitelské zóny</span></div>
 <div class="krok">${kroky}</div></div>
 <div class="rez"><div class="b">${ic('layers')}<div style="flex:1"><h2>${z.rezervace ? 'Vaše rezervace: ' + ks(z.rezervace.pocet) + ' akcií' : 'Rezervujte si akcie ještě dnes'}</h2><p>${z.rezervace ? 'Rezervaci můžete kdykoli upravit.' : 'Zajistěte si přednostní zájem o akcie v ' + esc(em ? em.nazev : '1. emisi') + '.'}</p></div>${c.rezervace_zapnuta ? `<a class="btn zl" href="/zona/rezervace">${ic('clock')}${z.rezervace ? 'Upravit rezervaci' : 'Rezervovat akcie'}${ic('arrow')}</a>` : ''}</div>${odpocet}</div>
+${souhrnRez(d)}${schodyEmisi(d)}
 <div class="prin"><div>${ic('target')}<h3>Co vám přinese spolumajitelská zóna?</h3></div>${[['sign', 'Přehled vašich akcií'], ['coins', 'Výplata dividend<br><small>(podle dividendové politiky)</small>'], ['chartup', 'Vývoj hodnoty investice'], ['users', 'Účast na valných hromadách'], ['doc', 'Exkluzivní dokumenty a materiály']].map(([i, t]) => `<div>${ic(i)}${t}</div>`).join('')}</div>`);
+}
+
+const kdyRel = (d) => { const m = Math.round((Date.now() - new Date(d)) / 6e4); return m < 1 ? 'právě teď' : m < 60 ? 'před ' + m + ' min' : m < 1440 ? 'před ' + Math.round(m / 60) + ' h' : datum(d); };
+function souhrnRez(d) {
+  const r = d.rezervace_souhrn; if (!r) return '';
+  const pr = r.pocet_emise ? Math.min(100, Math.round(r.pocet_akcii / r.pocet_emise * 100)) : 0;
+  return `<div class="souh"><div class="ka"><h3 style="font-family:Montserrat,sans-serif;display:flex;gap:10px;align-items:center">${ic('pie')}Aktuálně rezervováno${r.emise ? ' — ' + esc(r.emise) : ''}</h3>
+<div class="velke"><div><b>${ks(r.pocet_akcii)}</b><span>akcií${r.pocet_emise ? ' z ' + ks(r.pocet_emise) : ''}</span></div><div><b>${kc(r.castka)}</b><span>orientační objem</span></div><div><b>${ks(r.zajemcu)}</b><span>zájemců s rezervací</span></div></div>
+${r.pocet_emise ? `<div class="bar"><i style="width:${pr}%"></i></div><p style="display:flex;justify-content:space-between;margin:8px 0 0;font-size:14px;color:var(--ink2)"><span>${pr} % emise rezervováno</span><span>zbývá ${ks(Math.max(0, r.pocet_emise - r.pocet_akcii))} akcií</span></p>` : ''}
+<p class="pozn">Nezávazné rezervace registrovaných zájemců. Nejde o upsané akcie.</p></div>
+<div class="ka"><h3 style="font-family:Montserrat,sans-serif;display:flex;gap:10px;align-items:center">${ic('clock')}Historie rezervací</h3>
+${r.posledni.length ? `<ul class="hist">${r.posledni.map((x) => `<li${x.ja ? ' class="ja"' : ''}><span class="av2">${esc((x.jmeno.match(/\p{L}/gu) || []).slice(0, 2).join('').toUpperCase() || '•')}</span><div><b>${esc(x.jmeno)}${x.ja ? ' (vy)' : ''}</b> rezervoval(a) ${ks(x.pocet)} akcií<small>${kdyRel(x.kdy)}</small></div><span class="c">${kc(x.castka)}</span></li>`).join('')}</ul>` : '<p style="color:var(--ink2)">Zatím žádné rezervace. Buďte první.</p>'}</div></div>`;
+}
+const STAV_EM = { pripravovana: 'Připravuje se', probiha: 'Probíhá', ukoncena: 'Ukončena' };
+function schodyEmisi(d) {
+  const l = d.emise || []; if (!l.length) return '';
+  const max = Math.max(...l.map((x) => x.cena || 0)) || 1, min = Math.min(...l.map((x) => x.cena || 0));
+  const akt = (d.cekarna || {}).emise_id;
+  const narust = min && max > min ? Math.round((max / min - 1) * 100) : 0;
+  return `<div class="ka" style="margin-top:20px"><h3 style="font-family:Montserrat,sans-serif;display:flex;gap:10px;align-items:center">${ic('chartup')}Plán emisí — cena akcie postupně roste</h3>
+<p style="margin:4px 0 0">Každá další emise je plánovaná za vyšší cenu za akcii${narust ? ` — od první k poslední emisi o ${narust} %` : ''}. Kdo vstoupí dřív, získá akcie za nižší cenu než investoři v pozdějších emisích.</p>
+<div class="schody">${l.map((x) => `<div class="${x.id === akt ? 'akt' : x.stav === 'ukoncena' ? 'done' : ''}" style="height:${Math.max(18, Math.round((x.cena || 0) / max * 100))}%"><i>${kc(x.cena)}</i>${x.id === akt ? 'teď' : ''}</div>`).join('')}</div>
+<div class="schody-osa">${l.map((x) => `<span><b style="color:var(--ink)">${esc(x.nazev)}</b><br>${ks(x.pocet)} akcií<br>${esc(STAV_EM[x.stav] || '')}</span>`).join('')}</div>
+<p class="pozn">Plánované ceny jednotlivých emisí. Rozhoduje o nich představenstvo a mohou se změnit; nejde o příslib zhodnocení.</p></div>`;
 }
 
 function rezervace(d) {
