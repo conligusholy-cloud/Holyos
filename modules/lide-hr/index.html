@@ -250,6 +250,23 @@
     .att-subtab { display: none; }
     .att-subtab.active { display: block; }
 
+    /* Body přítomnosti v organizační struktuře (Požadavek #155) */
+    .doch-dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+      margin-right: 6px; flex: 0 0 auto; vertical-align: middle;
+      box-shadow: 0 0 0 2px var(--surface);
+    }
+    .doch-dot.in     { background: #22c55e; }
+    .doch-dot.left   { background: #9ca3af; }
+    .doch-dot.leave  { background: #eab308; }
+    .doch-dot.absent { background: #ef4444; }
+    .doch-dot.unknown{ background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+    .doch-legenda {
+      display: flex; gap: 14px; flex-wrap: wrap; align-items: center;
+      font-size: 12px; color: var(--text2); margin: 0 0 12px;
+    }
+    .doch-legenda span { display: inline-flex; align-items: center; }
+
     /* Lidé v práci — kartičky seskupené po odděleních */
     .presence-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
     .presence-dept { margin-bottom: 22px; }
@@ -823,7 +840,9 @@
       document.querySelectorAll('.tab-content').forEach(t => t.classList.toggle('active', t.id === 'tab-' + tab));
       // Docházka se otevírá na podkartě „Lidé v práci" — spustit i obnovování.
       if (tab === 'attendance') { loadPresence(); presenceAutoStart(); } else { presenceAutoStop(); }
-      if (tab === 'org') loadDepartments();
+      // Organizační struktura ukazuje barevné body docházky — ty se samy obnovují. (#155)
+      // Stavy až po načtení lidí, jinak by se strom překreslil dvakrát a blikl.
+      if (tab === 'org') { loadDepartments().then(() => loadDochStavy()); dochAutoStart(); } else { dochAutoStop(); }
       if (tab === 'roles') loadRoles();
       if (tab === 'documents') { loadDocuments(); populateDocPersonFilter(); }
       if (tab === 'applicants') { loadApplicantStats(); loadApplicants(); }
@@ -2702,6 +2721,79 @@
         .replace(/'/g, '&#39;');
     }
 
+    // ── Body přítomnosti v organizační struktuře (Požadavek #155) ──────────
+    // Žlutá přebíjí všechno: kdo má na dnešek schválené volno, je žlutý, i kdyby
+    // se omylem odpíchl. Pak zelená (je v práci), šedá (byl a odešel) a červená
+    // (dnes nepřišel). Stavy počítá server v /api/hr/attendance-status.
+    var DOCH_STAVY = {};        // { person_id: { stav, prichod, odchod, ... } }
+    var DOCH_TIMER = null;
+    var DOCH_INTERVAL = 30000;
+
+    var DOCH_POPIS = {
+      in: 'V práci', left: 'Dnes byl v práci, už odešel',
+      leave: 'Schválené volno', absent: 'Dnes nepřišel',
+    };
+    // Typy volna zapisuje HR volným textem, tak se jen zkulturní první písmeno.
+    function dochTypVolna(t) {
+      const s = String(t || '').trim();
+      if (!s) return '';
+      return s.charAt(0).toUpperCase() + s.slice(1);
+    }
+    function dochDot(personId) {
+      const d = DOCH_STAVY[personId];
+      if (!d) return '<span class="doch-dot unknown" title="Stav docházky se zatím nenačetl"></span>';
+      let popis = DOCH_POPIS[d.stav] || '';
+      if (d.stav === 'leave') {
+        const typ = dochTypVolna(d.typ_volna);
+        if (typ) popis += ' — ' + typ;
+        if (d.cas_od && d.cas_do) popis += ' (' + d.cas_od + '–' + d.cas_do + ')';
+      } else if (d.stav === 'in' && d.prichod) {
+        popis += ' od ' + d.prichod;
+      } else if (d.stav === 'left') {
+        if (d.prichod) popis += ' (' + d.prichod + (d.odchod ? '–' + d.odchod : '') + ')';
+      }
+      return '<span class="doch-dot ' + d.stav + '" title="' + escHtml(popis) + '"></span>';
+    }
+    function dochLegenda() {
+      return '<div class="doch-legenda">'
+        + '<span><span class="doch-dot in"></span>v práci</span>'
+        + '<span><span class="doch-dot left"></span>už odešel</span>'
+        + '<span><span class="doch-dot leave"></span>schválené volno</span>'
+        + '<span><span class="doch-dot absent"></span>dnes nepřišel</span>'
+        + '<span style="margin-left:auto;font-size:11px;">obnovuje se samo</span>'
+        + '</div>';
+    }
+
+    // Stavy se načtou a strom se překreslí. Při chybě se body jen nezobrazí —
+    // struktura samotná se kvůli docházce rozpadnout nesmí.
+    async function loadDochStavy(prekreslit) {
+      try {
+        const r = await fetch('/api/hr/attendance-status');
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const d = await r.json();
+        DOCH_STAVY = (d && d.stavy) || {};
+      } catch (e) {
+        console.error('Stav docházky se nepodařilo načíst:', e);
+        return;
+      }
+      if (prekreslit !== false && document.getElementById('org-tree')) renderDepartments();
+    }
+
+    // Obnovovat jen když je struktura opravdu vidět — jinak by to zbytečně
+    // tlouklo na server. Stejný vzor jako u karty Lidé v práci.
+    function dochAutoStart() {
+      dochAutoStop();
+      DOCH_TIMER = setInterval(() => {
+        if (document.hidden) return;
+        const karta = document.getElementById('tab-org');
+        if (!karta || !karta.classList.contains('active')) return;
+        loadDochStavy();
+      }, DOCH_INTERVAL);
+    }
+    function dochAutoStop() {
+      if (DOCH_TIMER) { clearInterval(DOCH_TIMER); DOCH_TIMER = null; }
+    }
+
     window._activeOrgCompany = window._activeOrgCompany === undefined ? 'all' : window._activeOrgCompany;
 
     function setActiveOrgCompany(id) {
@@ -2809,7 +2901,7 @@
             html += `<div class="org-card-person" onclick="openPersonModal(${p.id})">
               <div class="org-card-avatar">${avatar}</div>
               <div class="org-card-info">
-                <div class="org-card-name">${p.last_name} ${p.first_name}</div>
+                <div class="org-card-name">${dochDot(p.id)}${p.last_name} ${p.first_name}</div>
                 ${p.email ? '<div class="org-card-email">' + p.email + '</div>' : ''}
                 ${p.phone ? '<div class="org-card-phone">' + p.phone + '</div>' : ''}
               </div>
@@ -2837,7 +2929,8 @@
       }
 
       // Render tree
-      let html = '<div class="org-tree-wrapper"><div class="org-tree-inner">';
+      let html = dochLegenda();
+      html += '<div class="org-tree-wrapper"><div class="org-tree-inner">';
       if (rootRoles.length === 1) {
         html += renderTreeNode(rootRoles[0]);
       } else {
@@ -2864,7 +2957,7 @@
           html += `<div class="org-card-person" onclick="openPersonModal(${p.id})">
             <div class="org-card-avatar">${avatar}</div>
             <div class="org-card-info">
-              <div class="org-card-name">${p.last_name} ${p.first_name}</div>
+              <div class="org-card-name">${dochDot(p.id)}${p.last_name} ${p.first_name}</div>
               ${p.email ? '<div class="org-card-email">' + p.email + '</div>' : ''}
             </div>
           </div>`;

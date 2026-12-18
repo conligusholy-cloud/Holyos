@@ -10,6 +10,9 @@ const { requireHrWrite, stripSensitive, canSeeSensitive, requireLeaveEdit, canEd
 const { logAudit: _logAuditHr } = require('../services/audit');
 const { logAudit, diffObjects, makeSnapshot } = require('../services/audit');
 const { z } = require('zod');
+// Sdílený filtr „kdo u nás ještě pracuje" — stejný, jaký používá plánovač,
+// ať HR a výroba počítají se stejnými lidmi. (Požadavky #103, #173)
+const { zamestnanWhere } = require('../services/planning/absence');
 const { workingDaysInMonth, workingDaysInYear } = require('../services/cz-svatky');
 
 // ─── Časové zóny ────────────────────────────────────────────────────────
@@ -1734,6 +1737,75 @@ router.delete('/attendance/:id', async (req, res, next) => {
 // otevřená přestávka je samostatný řádek docházky a neznamená další osobu.
 // Vrací PLOCHÝ tvar připravený k vykreslení: dřív to byly syrové záznamy
 // s vnořeným person a karta četla p.first_name, takže nezobrazovala nic.
+// GET /api/hr/attendance-status — dnešní stav docházky všech zaměstnanců.
+// Pro barevné body v organizační struktuře. (Požadavek #155)
+//
+// Priorita stavů (pořadí určil Tomáš):
+//   leave    — žlutá  — má na dnešek SCHVÁLENOU žádost o volno (přebíjí všechno
+//                       ostatní, i kdyby se omylem odpíchl)
+//   in       — zelená — je právě v práci (příchod bez odchodu)
+//   left     — šedá   — dnes byl, ale už odešel
+//   absent   — červená— dnes nemá záznam o příchodu vůbec
+//
+// Všechno třemi dotazy, bez N+1: lidi, dnešní docházka, schválené žádosti.
+router.get('/attendance-status', async (req, res, next) => {
+  try {
+    const { today } = nowInPrague();
+
+    const [lide, dochazka, volna] = await Promise.all([
+      prisma.person.findMany({
+        where: Object.assign(zamestnanWhere(), { type: { not: 'former' } }),
+        select: { id: true },
+      }),
+      prisma.attendance.findMany({
+        where: { date: today, type: 'work', clock_in: { not: null } },
+        select: { person_id: true, clock_in: true, clock_out: true },
+        orderBy: { clock_in: 'asc' },
+      }),
+      prisma.leaveRequest.findMany({
+        where: { status: 'approved', date_from: { lte: today }, date_to: { gte: today } },
+        select: { person_id: true, type: true, time_from: true, time_to: true },
+      }),
+    ]);
+
+    // Volno má přednost, takže se mapuje první.
+    const volnoDle = new Map();
+    for (const v of volna) if (!volnoDle.has(v.person_id)) volnoDle.set(v.person_id, v);
+
+    // Docházka: jeden člověk může mít víc záznamů (přestávka, dvojí píchnutí).
+    // Nejstarší příchod a informace, jestli je aspoň jeden ještě otevřený.
+    const dochazkaDle = new Map();
+    for (const d of dochazka) {
+      const stav = dochazkaDle.get(d.person_id) || { prichod: null, odchod: null, otevreny: false };
+      if (!stav.prichod) stav.prichod = d.clock_in;
+      if (!d.clock_out) stav.otevreny = true;
+      else if (!stav.odchod || d.clock_out > stav.odchod) stav.odchod = d.clock_out;
+      dochazkaDle.set(d.person_id, stav);
+    }
+
+    const stavy = {};
+    for (const p of lide) {
+      const volno = volnoDle.get(p.id);
+      const d = dochazkaDle.get(p.id);
+      if (volno) {
+        stavy[p.id] = {
+          stav: 'leave', typ_volna: volno.type || null,
+          cas_od: volno.time_from || null, cas_do: volno.time_to || null,
+          prichod: (d && d.prichod) || null,
+        };
+      } else if (d && d.otevreny) {
+        stavy[p.id] = { stav: 'in', prichod: d.prichod };
+      } else if (d) {
+        stavy[p.id] = { stav: 'left', prichod: d.prichod, odchod: d.odchod };
+      } else {
+        stavy[p.id] = { stav: 'absent' };
+      }
+    }
+
+    res.json({ den: today.toISOString().slice(0, 10), stavy });
+  } catch (err) { next(err); }
+});
+
 router.get('/presence', async (req, res, next) => {
   try {
     // Pražský kalendářní den, ne lokální půlnoc procesu — viz /stats. (Požadavek #134)
@@ -1745,7 +1817,9 @@ router.get('/presence', async (req, res, next) => {
         type: 'work',
         clock_in: { not: null },
         clock_out: null,
-        person: { active: true },
+        // Komu pracovní poměr skončil, ten v práci není, i kdyby mu v docházce
+        // zůstal otevřený záznam. Stejný filtr jako v plánovači. (Požadavky #103, #173)
+        person: zamestnanWhere(),
       },
       include: {
         person: {
