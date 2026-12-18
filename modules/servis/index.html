@@ -1461,6 +1461,8 @@
           get:function(c){ return c.full_transcript||''; } },
         { key:'nahravka', label:'Nahrávka', type:'text', ph:'Nahrávka…', enum:true, get:function(c){ return c.audio_url?'Ano':'Ne'; } },
         { key:'delka', label:'Délka', type:'num', ph:'s', get:function(c){ return c.duration_sec==null?null:Number(c.duration_sec); } },
+        // Akční sloupec — jen tlačítko „Přiřadit kredit", nefiltruje se ani neřadí. (Požadavek #167)
+        { key:'akce', label:'', sort:false, filter:false, sum:false },
       ];
       var _infoCallsTable = null;
 
@@ -1483,7 +1485,9 @@
           +'<td style="text-align:center;">'+twilioCell(c)+'</td>'
           +'<td style="text-align:center;"><button class="btn btn-secondary" onclick="event.stopPropagation();infoOpenTranscript(\''+c.id+'\')" title="Kompletní přepis přes OpenAI Whisper (vytvoří se na kliknutí)" style="padding:4px 10px;font-size:14px;">📄</button></td>'
           +'<td onclick="event.stopPropagation()">'+rec+'</td>'
-          +'<td>'+fmtDur(c.duration_sec)+'</td></tr>'
+          +'<td>'+fmtDur(c.duration_sec)+'</td>'
+          // Tlačítko na konci řádku: otevře prázdný formulář na přiřazení kreditu. (Požadavek #167)
+          +'<td onclick="event.stopPropagation()" style="text-align:center;white-space:nowrap;"><button class="btn btn-secondary" onclick="infoNewCredit()" title="Přiřadit kredit telefonnímu číslu — formulář se otevře prázdný" style="padding:4px 10px;font-size:11px;font-weight:700;letter-spacing:0.3px;">💰 PŘIŘADIT KREDIT</button></td></tr>'
           +'<tr id="info-call-'+c.id+'" style="display:none;"><td colspan="'+INFO_CALL_COLS.length+'" style="background:var(--surface2);padding:14px;border-left:3px solid #ec4899;">'+callDetail(c)+'</td></tr>';
       }
 
@@ -1492,7 +1496,7 @@
         var body=el('info-calls-body'); if(!body) return;
         var head='';
         INFO_CALL_COLS.forEach(function(col){
-          head+='<th'+(col.title?(' title="'+esc(col.title)+'"'):'')+'>'+esc(col.label)+'</th>';
+          head+='<th'+(col.title?(' title="'+esc(col.title)+'"'):'')+'>'+esc(col.label||'')+'</th>';
         });
         body.innerHTML='<div style="background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:auto; padding:8px 0 0;">'
           +'<table class="data-table" id="info-calls-table"><thead><tr>'+head+'</tr></thead>'
@@ -1584,6 +1588,49 @@
           api('/phone-credits/'+encodeURIComponent(tail),{ method:'DELETE' })
             .then(function(){ close(); window.infoLoadCalls(); })
             .catch(function(e){ err.textContent='Smazání se nepovedlo: '+e.message; });
+        };
+      };
+      // ── Přiřazení kreditu z tabulky hovorů (Požadavek #167) ────────────────
+      // Na rozdíl od 💰 u konkrétního hovoru se tenhle formulář otevírá PRÁZDNÝ —
+      // číslo si operátor zadá sám, takže může přiřadit kredit i číslu, které
+      // zatím nevolalo. Všechna tři pole jsou povinná. Uložené číslo s kreditem
+      // a poznámkou se hned propíše do mobilní Infolinky (čte stejnou tabulku).
+      window.infoNewCredit = function(){
+        var ov=document.createElement('div'); ov.className='modal-overlay';
+        ov.innerHTML='<div class="modal" style="width:440px;max-width:96vw;">'
+          +'<h2 style="margin-bottom:4px;">💰 Přiřadit kredit</h2>'
+          +'<div style="color:var(--text2);font-size:13px;margin-bottom:14px;">Kredit uvidí operátor v mobilní Infolince, jakmile z toho čísla někdo zavolá.</div>'
+          +'<div class="form-row"><label>Telefonní číslo *</label><input id="nc-phone" type="tel" placeholder="např. +420601285055" autocomplete="off"></div>'
+          +'<div class="form-row"><label>Výše kreditu (Kč) *</label><input id="nc-amount" type="number" step="0.01" placeholder="např. 200"></div>'
+          +'<div class="form-row"><label>Poznámka *</label><input id="nc-note" type="text" placeholder="za co kredit je"></div>'
+          +'<div id="nc-err" style="color:#ef4444;font-size:12px;min-height:16px;"></div>'
+          +'<div class="modal-actions">'
+            +'<button class="btn btn-secondary" id="nc-cancel">Zrušit</button>'
+            +'<button class="btn btn-primary" id="nc-save">Uložit</button>'
+          +'</div></div>';
+        document.getElementById('modal-root').appendChild(ov);
+        function close(){ ov.remove(); }
+        ov.addEventListener('click',function(e){ if(e.target===ov) close(); });
+        var err=ov.querySelector('#nc-err');
+        ov.querySelector('#nc-cancel').onclick=close;
+        setTimeout(function(){ try{ ov.querySelector('#nc-phone').focus(); }catch(_){ } },30);
+        ov.querySelector('#nc-save').onclick=function(){
+          var phone=String(ov.querySelector('#nc-phone').value||'').trim();
+          var amountRaw=String(ov.querySelector('#nc-amount').value||'').trim();
+          var note=String(ov.querySelector('#nc-note').value||'').trim();
+          var tail=phone.replace(/\D/g,'').slice(-9);
+          if(tail.length<9){ err.textContent='Zadej platné telefonní číslo (aspoň 9 číslic).'; return; }
+          var amount=Number(amountRaw.replace(',','.'));
+          if(amountRaw===''||!isFinite(amount)){ err.textContent='Zadej výši kreditu.'; return; }
+          if(!note){ err.textContent='Vyplň poznámku — je povinná.'; return; }
+          // Číslo může kredit už mít (z dřívějška nebo z mobilu) — uložením se přepíše.
+          var cur=creditOf(tail);
+          if(cur && !confirm('Číslo '+phone+' už kredit má ('+infoMoney(cur.amount,cur.currency)+').\nUložením se přepíše na '+infoMoney(amount,'CZK')+'. Pokračovat?')) return;
+          err.textContent='Ukládám…';
+          api('/phone-credits',{ method:'PUT', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({ phone: phone, amount: amount, note: note }) })
+            .then(function(){ close(); window.infoLoadCalls(); })
+            .catch(function(e){ err.textContent='Uložení se nepovedlo: '+e.message; });
         };
       };
       function trStatusLabel(s){ s=(s||'').toLowerCase(); if(s==='completed'||s==='answered') return ['zvednuto','#22c55e']; if(s==='no-answer'||s==='noanswer') return ['nikdo nezvedl','#f59e0b']; if(s==='busy') return ['obsazeno','#f59e0b']; if(s==='failed') return ['chyba','#ef4444']; if(s==='canceled') return ['zrušeno','#94a3b8']; return [s||'—','#94a3b8']; }
