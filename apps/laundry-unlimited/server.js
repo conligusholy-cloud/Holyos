@@ -276,6 +276,8 @@ section{padding:130px 0;position:relative}
 .brands figure:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 50%,rgba(5,10,24,.75)),linear-gradient(120deg,rgba(47,123,255,.18),transparent 50%);pointer-events:none}
 .brands img{display:block;width:100%;height:100%;min-height:420px;object-fit:cover;transition:transform 1.4s var(--ease)}.brands figure:hover img{transform:scale(1.07)}
 .brands figure:nth-child(2){margin-top:44px;margin-bottom:-44px}
+.galerie{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-top:70px}.galerie figure{margin:0;border-radius:18px;overflow:hidden;border:1px solid var(--line);aspect-ratio:4/3}.galerie img{width:100%;height:100%;object-fit:cover;display:block;transition:transform 1s var(--ease)}.galerie figure:hover img{transform:scale(1.06)}
+ul.ck.key li span{font-weight:600;font-size:1.06em;color:#fff}ul.ck.key{margin-bottom:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .mgrid{display:grid;grid-template-columns:5fr 6fr;gap:22px;align-items:stretch}
 .flow{display:flex;flex-direction:column}
 .node{padding:30px 32px}.node small{display:block;font:200 14px/1 var(--sys);letter-spacing:.3em;color:var(--cy);margin-bottom:16px}.node p{margin:0;color:var(--mut);font-size:16.5px}
@@ -417,6 +419,9 @@ function landing(lang) {
   const t = T[lang]; const base = lang === 'en' ? '' : '/' + lang;
   const nn = (i) => String(i + 1).padStart(2, '0');
   const li = (a) => a.map((x) => `<li>${ico('check')}<span>${esc(x)}</span></li>`).join('');
+  // Další fotky instalací: stačí nahrát do public/img/instalace (jpg/png/webp), zobrazí se menší v mřížce
+  const galerie = () => { let f = []; try { f = fs.readdirSync(path.join(__dirname, 'public', 'img', 'instalace')).filter((x) => /\.(jpe?g|png|webp)$/i.test(x)).sort(); } catch (e) { /* složka nemusí existovat */ }
+    return f.length ? `<div class="galerie rv">${f.map((x) => `<figure><img src="/img/instalace/${encodeURIComponent(x)}" alt="" loading="lazy" decoding="async"></figure>`).join('')}</div>` : ''; };
   let sd = 21; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
   let bub = '';
   for (let i = 0; i < 18; i++) {
@@ -440,10 +445,10 @@ function landing(lang) {
 ${t.perf && t.perf.length ? `<div class="gl rv" style="padding:34px 38px;margin-top:16px"><h3>${esc(t.perf_h)}</h3><ul class="ck">${li(t.perf)}</ul></div>` : ''}</div></section>
 <section id="machines"><div class="wrap"><div class="sec-h rv"><div><span class="lbl">${esc(t.mach_lbl)}</span><h2>${esc(t.mach_h)}</h2></div><p>${esc(t.mach_p)}</p></div>
 <div class="facts" style="margin-top:0">${t.machines.map((m, i) => `<div class="gl tilt rv mach" style="--i:${i}"><div class="mimg"><img src="/img/stroj/${['mini', 'midi', 'max'][i]}" alt="${esc(m[0])}" loading="lazy" decoding="async" onerror="this.parentNode.remove()"></div><h3 style="font-size:38px;margin:0 0 4px">${esc(m[0])}</h3><small>${esc(m[1])}</small><p>${esc(m[2])}</p></div>`).join('')}</div>
-<div class="duo" style="margin-top:16px"><div class="gl pan rv"><h3 class="col">${esc(t.feat_h)}</h3><ul class="ck">${li(t.feat)}</ul></div>
-<div class="gl pan rv" style="--i:1"><h3 class="col">${esc(t.ben_h)}</h3><ul class="ck">${li(t.ben)}</ul><p>${esc(t.mach_cmp)}</p></div></div>
+<div class="duo" style="margin-top:16px"><div class="gl pan rv node hot"><h3 class="col">${esc(t.ben_h)}</h3>${t.ben_key && t.ben_key.length ? `<ul class="ck key">${li(t.ben_key)}</ul>` : ''}<ul class="ck">${li(t.ben)}</ul>${t.mach_cmp ? `<p>${esc(t.mach_cmp)}</p>` : ''}</div>
+<div class="gl pan rv" style="--i:1"><h3 class="col">${esc(t.feat_h)}</h3><ul class="ck">${li(t.feat)}</ul></div></div>
 <div class="sec-h rv" style="margin-top:70px"><div><h2 style="font-size:clamp(26px,3vw,40px)">${esc(t.inst_h)}</h2></div><p>${esc(t.inst_p)}</p></div>
-<div class="brands rv"><figure class="tilt"><img src="/img/ireland.webp" alt="" loading="lazy" width="1200" height="900"></figure><figure class="tilt"><img src="/img/blue.webp" alt="" loading="lazy" width="900" height="1200"></figure><figure class="tilt"><img src="/img/orlen.webp" alt="" loading="lazy" width="1200" height="900"></figure></div></div></section>
+<div class="brands rv"><figure class="tilt"><img src="/img/ireland.webp" alt="" loading="lazy" width="1200" height="900"></figure><figure class="tilt"><img src="/img/blue.webp" alt="" loading="lazy" width="900" height="1200"></figure><figure class="tilt"><img src="/img/orlen.webp" alt="" loading="lazy" width="1200" height="900"></figure></div>${galerie()}</div></section>
 <section id="model"><div class="wrap"><div class="sec-h rv"><div><span class="lbl">${esc(t.nav_model)}</span><h2>${esc(t.model_h)}</h2></div><p>${esc(t.model_p)}</p></div>
 <div class="facts" style="margin-top:0">${t.fr_cols.map((c, i) => `<div class="gl rv${i === 1 ? ' node hot' : ''}" style="--i:${i};padding:34px 30px"><h3>${esc(c[0])}</h3><p>${esc(c[1])}</p><ul class="ck">${li(c[2])}</ul></div>`).join('')}</div>
 <div class="duo" style="margin-top:16px"><div class="gl node hot rv"><small>${esc(t.market_h)}</small><h3>${esc(t.market_h)}</h3><p>${esc(t.market_p)}</p></div>

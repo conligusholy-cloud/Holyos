@@ -232,6 +232,47 @@ Object.assign(T.cs, {
   rev: ['Prodej míst s prádlomaty podle ekonomiky', 'Provoz vlastní sítě prádlomatů', 'Franšízové poplatky (smluvní oblast)', 'Servis', 'Příjmy po prodeji (prací prostředky…)'],
   market_h: 'Marketplace', market_p: 'Propojuje kupující z celého světa s připravenými i již fungujícími místy. Kupujícím může být jednotlivec, firma i řetězec.',
 });
+// ── Úpravy podle dokumentu „Franchise web – výstřižky" (prosinec 2026) ──
+Object.assign(T.en, {
+  about_facts: [['2', 'family-owned business run by two brothers'], ['70', 'own laundromats in Czechia, first franchise partners in the UK and Ireland'], ['+2', 'extra markets opening in 2026'], ['100%', 'own production facility including R&D and in-house software development']],
+  about_prod: '4,500 m² production facility',
+  about_prod_p: 'Our laundromats are developed and assembled in our own production facility. Once they are in operation, they are maintained, serviced, controlled and cleaned by the same people who built them!',
+  feat: ['Top in its class, developed with the manufacturer', 'Large washing capacity and strong spin', 'Extended lifetime', 'Water heating that works even at -30 °C', 'Payment gate: cash-less and cash', 'Online — remote monitoring and management', 'AI support', 'Speaks any local language', 'All features included as standard'],
+  ben_h: 'What are your benefits?',
+  ben_key: ['Open 24/7 = no limits', 'Flexible opening hours', 'No staff needed at the location', 'Remote management and control', 'A fraction of the operating costs vs. the standard approach'],
+  ben: ['Drier laundry', 'Longer machine life', 'Higher capacity'],
+  mach_cmp: '',
+  model_p: 'Three roles, one system. We deliver the proven system, you build your region, franchisees operate their laundromats under your management.',
+  fr_cols: [
+    ['We — Laundry Unlimited', 'Franchisor functions', ['Proven business system', 'Technology and machines', 'Support platform', 'Marketplace access', 'Flexible scope of support']],
+    ['You — master franchise operator', 'Regional operator functions', ['Set up the organization, buy laundromat(s), arrange location and installation', 'Start operating while the first franchisee(s) are being found', 'Sell franchise contract(s): laundromat + location based on delivered potential and economics', 'Develop your own retail locations', 'Leverage marketplace access globally']],
+    ['You / they — franchisee', 'Local operator functions', ['Laundromat operations', 'Marketplace access']]
+  ],
+  nav_who: 'What we do and what you do', who_h: 'What we do and what you do', who_do: 'What we do', who_exp: 'What you do',
+  who: [['Business system', 'We provide the model, standards, processes and know-how to sell, install and run laundromats.'], ['Platform and marketplace', 'We connect your locations with buyers and investors worldwide.'], ['Machines and technology', 'We deliver reliable laundromats with remote management and support.'], ['Support and training', 'We train your team and support you while you execute your launch, marketing and sales activities.']],
+  exp: [['Active sales', 'You build the market within your territory and ensure a steady flow of new locations.'], ['Local presence', 'You have, or actively develop, a network of contacts and knowledge of your region, and you can demonstrate the ability to work with property owners.'], ['Standards and quality', 'You respect the brand standards, aim to keep the highest service quality and always follow the rules of honest communication with customers.'], ['Long-term commitment', 'You have the ambition to grow within your territory and beyond, while taking responsibility for results at all times.']],
+  cta_h: 'Ready to join us?',
+});
+Object.assign(T.cs, {
+  about_facts: [['2', 'rodinná firma, kterou vedou dva bratři'], ['70', 'vlastních prádlomatů v Česku, první franšízoví partneři v Británii a Irsku'], ['+2', 'další trhy otevíráme v roce 2026'], ['100%', 'vlastní výroba včetně vývoje a vlastního softwaru']],
+  about_prod: 'Výrobní závod 4 500 m²',
+  about_prod_p: 'Naše prádlomaty vyvíjíme a sestavujeme ve vlastním výrobním závodě. Když jsou v provozu, udržují, servisují, kontrolují a čistí je stejní lidé, kteří je postavili!',
+  feat: ['Špička ve své třídě, vyvíjeno s výrobcem', 'Velká prací kapacita a silné odstředění', 'Prodloužená životnost', 'Ohřev vody funguje i při -30 °C', 'Platební brána: bezhotovostně i hotově', 'Online — vzdálený dohled a správa', 'AI podpora', 'Mluví v jakémkoli místním jazyce', 'Všechny funkce jako standard'],
+  ben_h: 'Jaké máte výhody?',
+  ben_key: ['Otevřeno 24/7 = bez omezení', 'Flexibilní otevírací doba', 'Na místě není potřeba obsluha', 'Správa a ovládání na dálku', 'Zlomek provozních nákladů oproti klasickému řešení'],
+  ben: ['Sušší prádlo', 'Delší životnost stroje', 'Vyšší kapacita'],
+  mach_cmp: '',
+  model_p: 'Tři role, jeden systém. My dodáme prověřený systém, ty vybuduješ svůj region, franšízanti provozují své prádlomaty pod tvým vedením.',
+  fr_cols: [
+    ['My — Laundry Unlimited', 'Funkce franšízora', ['Prověřený obchodní systém', 'Technologie a stroje', 'Podpůrná platforma', 'Přístup na Marketplace', 'Flexibilní rozsah podpory']],
+    ['Ty — master franšízový operátor', 'Funkce regionálního operátora', ['Založení organizace, nákup prádlomatu(ů), zajištění místa a instalace', 'Zahájení provozu, než se najdou první franšízanti', 'Prodej franšízových smluv: prádlomat + místo podle potenciálu a dodané ekonomiky', 'Rozvoj vlastních provozoven', 'Využití globálního Marketplace']],
+    ['Ty / oni — franšízant', 'Funkce místního operátora', ['Provoz prádlomatu', 'Přístup na Marketplace']]
+  ],
+  nav_who: 'Co děláme my a co vy', who_h: 'Co děláme my a co děláte vy', who_do: 'Co děláme my', who_exp: 'Co děláte vy',
+  who: [['Obchodní systém', 'Dodáváme model, standardy, procesy a know-how pro prodej, instalaci a provoz prádlomatů.'], ['Platforma a marketplace', 'Propojujeme vaše lokality s kupujícími a investory z celého světa.'], ['Stroje a technologie', 'Dodáváme spolehlivé prádlomaty se vzdálenou správou a podporou.'], ['Podpora a školení', 'Proškolíme váš tým a podporujeme vás při spuštění, marketingu i prodeji.']],
+  exp: [['Aktivní prodej', 'Budujete trh na svém území a zajišťujete stálý přísun nových lokalit.'], ['Místní zakotvení', 'Máte nebo aktivně budujete síť kontaktů a znalost svého regionu a umíte jednat s majiteli nemovitostí.'], ['Standardy a kvalita', 'Dodržujete standardy značky, usilujete o nejvyšší kvalitu služeb a vždy komunikujete se zákazníky poctivě.'], ['Dlouhodobý závazek', 'Máte ambici růst na svém území i mimo něj a za výsledky neustále přebíráte odpovědnost.']],
+  cta_h: 'Chcete se k nám přidat?',
+});
 for (const l of ['pl', 'de']) T[l] = Object.assign({}, T.en, T[l], { hero_h: T.en.hero_h, hero_sub: T.en.hero_sub, hero_p: T.en.hero_p });
 
 // ── Dotazník (podle tabulky intro questionnaire.xlsx) ──
