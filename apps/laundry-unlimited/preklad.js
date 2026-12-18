@@ -30,6 +30,9 @@ function nactiZdroj(soubory) {
   ZDROJ = soubory.map((f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return ''; } }).join('\n')
     .replace(/\\n/g, ' ').replace(/\\(['"`\\])/g, '$1').replace(/\s+/g, ' ');
 }
+// Doplnění zdroje za běhu (skripty kalkulačky stahované z laundromats.eu).
+const norm = (t) => String(t).replace(/\\n/g, ' ').replace(/\\(['"`\\])/g, '$1').replace(/\s+/g, ' ');
+function pridejZdroj(text) { ZDROJ += '\n' + norm(text); }
 const veZdroji = (k) => ZDROJ.indexOf(k) > -1 || ZDROJ.indexOf(unesc(k)) > -1;
 
 // ── Průchod HTML ────────────────────────────────────────────────────────────
@@ -141,4 +144,4 @@ function start(o) {
   setTimeout(synchronizuj, 3000); setInterval(synchronizuj, 10 * 60e3).unref();
 }
 
-module.exports = { start, preloz, predehrej, extrahujJs, PARY, SLOVNIK, _test: { walk, mapJs, veZdroji, nactiZdroj } };
+module.exports = { start, preloz, predehrej, extrahujJs, pridejZdroj, PARY, SLOVNIK, _test: { walk, mapJs, veZdroji, nactiZdroj } };

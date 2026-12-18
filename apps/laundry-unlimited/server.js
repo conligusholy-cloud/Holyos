@@ -791,20 +791,37 @@ function topBar(o) {
     : SEKCE.filter((x) => (o.sekce || []).includes(x.k)).map((x) => ({ k: x.k, href: '/portal/m/' + x.k, t: en ? x.en : x.cs }));
   const rt = o.mode === 'admin'
     ? `<span class="alng">${ADMIN_LANGS.map((l) => `<a data-al="${l}" href="/admin/lang?l=${l}">${l.toUpperCase()}</a>`).join('')}</span><a href="/portal" class="rtl">${uico('report')}<span>Uživatelské prostředí</span></a><a href="/portal/logout" class="rtl"><span>Odhlásit</span></a>`
-    : `<span class="who">${esc(o.user || '')}</span>${o.admin ? `<a href="/admin" class="rtl">${uico('leady')}<span>Administrace</span></a>` : ''}<a href="/portal/logout">${en ? 'Log out' : 'Odhlásit'}</a>`;
+    : `<span class="alng">${ADMIN_LANGS.map((l) => `<a data-pl="${l}" href="/admin/lang?l=${l}"${l === (ADMIN_LANGS.includes(o.lang) ? o.lang : 'en') ? ' class="on"' : ''}>${l.toUpperCase()}</a>`).join('')}</span><span class="who">${esc(o.user || '')}</span>${o.admin ? `<a href="/admin" class="rtl">${uico('leady')}<span>Administrace</span></a>` : ''}<a href="/portal/logout">${en ? 'Log out' : 'Odhlásit'}</a>`;
   return `<aside class="uside"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="lugr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22e6ff"/><stop offset="1" stop-color="#2f7bff"/></linearGradient></defs></svg><a class="brand" href="${o.mode === 'admin' ? '/admin' : '/portal'}">${logoHtml(30)}<span class="ttl">${o.mode === 'admin' ? 'Administrace' : (en ? 'Partner portal' : 'Partnerský portál')}<small>${o.mode === 'admin' ? 'jen pro tým' : 'Laundry Unlimited'}</small></span></a>
 <nav>${tabs.map((x) => `<a href="${x.href}"${x.k === o.active ? ' class="on"' : ''}${x.k === 'ukoly' ? ' id="nav-ukoly"' : ''}>${uico(x.k)}<span>${esc(x.t)}</span></a>`).join('')}</nav>${o.mode === 'admin' ? '<script>fetch("/admin/api/tasks/count").then(function(r){return r.json()}).then(function(j){var a=document.getElementById("nav-ukoly");if(a&&j&&j.mine>0){var b=document.createElement("b");b.textContent=j.mine;b.title="Moje otevřené tasky";b.style.cssText="margin-left:auto;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:linear-gradient(135deg,#22e6ff,#2f7bff);color:#03101f;font-size:12px;display:inline-grid;place-items:center";a.appendChild(b)}}).catch(function(){})</script>' : ''}${o.mode === 'admin' ? `<div class="setw"><div class="setmenu" id="set-menu" hidden><a href="/admin/account"${o.active === 'ucet' ? ' class="on"' : ''}>${uico('ucet')}<span>Nastavení mého účtu</span></a><a href="/admin/audit"${o.active === 'audit' ? ' class="on"' : ''}>${uico('audit')}<span>Historie změn</span></a><a href="/admin/users"${o.active === 'uzivatele' ? ' class="on"' : ''}>${uico('uzivatele')}<span>Uživatelé administrace</span></a></div><button type="button" class="setbtn${['ucet', 'audit', 'uzivatele'].includes(o.active) ? ' on' : ''}" id="set-btn" aria-haspopup="true" aria-expanded="false">${uico('gear')}<span>Nastavení</span><i>▴</i></button></div><script>(function(){var b=document.getElementById("set-btn"),m=document.getElementById("set-menu");if(!b||!m)return;function c(){m.hidden=true;b.setAttribute("aria-expanded","false")}b.onclick=function(e){e.stopPropagation();var o=m.hidden;m.hidden=!o;b.setAttribute("aria-expanded",o?"true":"false")};document.addEventListener("click",function(e){if(!m.hidden&&!m.contains(e.target))c()});document.addEventListener("keydown",function(e){if(e.key==="Escape")c()})})()</script>` : ''}</aside><div class="utop">${rt}</div>`;
 }
 // Stránka materiálů v liště administrace / portálu
 let T01 = null;
-function materialsPage(sekce, bar, title) {
+function materialsPage(sekce, bar, title, lang) {
   if (!T01) T01 = fs.readFileSync(path.join(__dirname, 'tabulka01.html'), 'utf8');
   const s = SEKCE.find((x) => x.k === sekce);
   return T01.replace(/<!--HDR-->[\s\S]*?<!--\/HDR-->/, '')
     .replace('<body>', '<body>' + bar)
     .replace('</head>', '<style>' + BAR_CSS + '</style><script>window.__ALLOW=' + JSON.stringify(s.listy) + ';</script></head>')
-    .replace(/<title>[^<]*<\/title>/, '<title>' + esc(title + ' — ' + (s ? s.cs : '')) + '</title>');
+    .replace(/<title>[^<]*<\/title>/, '<title>' + esc(title + ' — ' + (s ? s.cs : '')) + '</title>')
+    // Kalkulačka z laundromats.eu je česky — v jiném jazyce ji bereme přes /lmjs (přeloží preklad.js).
+    .replace(/https:\/\/laundromats\.eu\/cesta\/(ekonomika|pradlomat-economy)\.js/g, (u, f) => (lang && lang !== 'cs' ? '/lmjs/' + f + '.js?l=' + encodeURIComponent(lang) : u));
 }
+const LMJS = {};
+app.get('/lmjs/:f(ekonomika|pradlomat-economy).js', async (req, res) => {
+  const f = req.params.f; let c = LMJS[f];
+  try {
+    if (!c || Date.now() - c.t > 10 * 60e3) {
+      const r = await fetch(LM_URL + '/cesta/' + f + '.js', { signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const src = await r.text(); const nove = !c;
+      c = LMJS[f] = { t: Date.now(), src }; PREKLAD.pridejZdroj(src);
+      if (nove) { const k = PREKLAD.extrahujJs(src); ['cs>en', 'cs>de', 'cs>pt'].forEach((p) => PREKLAD.predehrej(p, k)); }
+    }
+  } catch (e) { if (!c) return res.redirect(302, LM_URL + '/cesta/' + f + '.js'); }
+  const l = String(req.query.l || ''); if (['en', 'de', 'pt'].includes(l)) res.locals.prekladCs = l;
+  res.set('Cache-Control', 'no-cache').type('application/javascript').send(c.src);
+});
 
 // ── Společné přihlášení (/login): partner i admin přes odkaz v e-mailu ─────
 const ADMIN_EMAILS = String(process.env.LU_ADMIN_EMAILS || 'tomas.holy@bestseries.cz').toLowerCase().split(/[,;\s]+/).filter(Boolean);
@@ -1049,9 +1066,13 @@ const PORTAL_HIDDEN = ['report', 'proc'];
 const portalSek = (u) => (u && u.portal_sections || []).filter((k) => SEKCE.some((x) => x.k === k) && !PORTAL_HIDDEN.includes(k));
 // Admin v uživatelském prostředí vidí všechny sekce (náhled očima partnera) a může přepnout zpět do administrace
 async function portalUser(req) {
+  // Jazyk portálu: volba z přepínače (cookie lu_alang) má přednost před jazykem uloženým u partnera.
+  const zvol = String(readCookie(req, 'lu_alang') || ''), ok = ADMIN_LANGS.includes(zvol);
   const a = adminOf(req);
-  if (a) return { name: a.name || 'Admin', lang: 'cs', portal_sections: SEKCE.map((x) => x.k), _admin: true };
-  return userOf(req);
+  if (a) return { name: a.name || 'Admin', lang: ok ? zvol : 'cs', portal_sections: SEKCE.map((x) => x.k), _admin: true };
+  const u = await userOf(req);
+  if (u && ok) u.lang = zvol;
+  return u;
 }
 async function userOf(req) {
   if (!USER_KEY) return null;
@@ -1101,7 +1122,7 @@ app.get('/portal/m/:sekce(report|ekonomika|technika|proc)', async (req, res) => 
   const sek = portalSek(u);
   if (!sek.includes(req.params.sekce)) return res.redirect(302, '/portal');
   if (u.lang && u.lang !== 'cs') res.locals.prekladCs = ['en', 'de', 'pt'].includes(u.lang) ? u.lang : 'en';
-  res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(materialsPage(req.params.sekce, topBar({ mode: 'portal', lang: u.lang, sekce: sek, active: req.params.sekce, user: u.name, admin: u._admin }), ptx(u.lang).title));
+  res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(materialsPage(req.params.sekce, topBar({ mode: 'portal', lang: u.lang, sekce: sek, active: req.params.sekce, user: u.name, admin: u._admin }), ptx(u.lang).title, u.lang));
 });
 app.get('/portal/logout', (req, res) => { res.set('Set-Cookie', [UCOOKIE + '=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0', COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0']); res.redirect(302, '/login'); });
 
@@ -1996,7 +2017,7 @@ app.post('/admin/api/model/boards/:id(\\d+)/delete', requireAdmin, express.json(
   await q('DELETE FROM model_boards WHERE id=$1', [req.params.id]); res.json({ ok: true });
 });
 app.get('/admin/m/:sekce(report|ekonomika|technika|proc)', requireAdmin, (req, res) => {
-  res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(materialsPage(req.params.sekce, topBar({ mode: 'admin', active: req.params.sekce }), 'Administrace'));
+  res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(materialsPage(req.params.sekce, topBar({ mode: 'admin', active: req.params.sekce }), 'Administrace', adminLang(req)));
 });
 app.post('/admin/api/inquiry/:id(\\d+)/portal-link', requireAdmin, express.json({ limit: '2kb' }), async (req, res) => {
   const r = (await q('SELECT * FROM inquiries WHERE id=$1', [Number(req.params.id)])).rows[0];
