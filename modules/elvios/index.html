@@ -115,8 +115,10 @@
           <div><span class="k">Aktuální cena akcie A (Kč)</span><input data-c="akcie.cena_a" type="number" step="0.01" min="0"></div>
           <div><span class="k">Jmenovitá hodnota akcie A (Kč)</span><input data-c="akcie.jmenovita_a" type="number" step="0.01" min="0"></div>
           <div><span class="k">Akcií A celkem vydáno (ks)</span><input data-c="akcie.celkem_a" type="number" min="0"></div>
+          <div><span class="k">Podíl na zisku — akcie B (%)</span><input data-c="akcie.podil_b" type="number" min="0" max="100" step="0.1" placeholder="90"></div>
+          <div><span class="k">Podíl na zisku — akcie A (%)</span><input data-c="akcie.podil_a" type="number" min="0" max="100" step="0.1" placeholder="10"></div>
         </div>
-        <p class="muted" style="margin:8px 0 0">Podíl na zisku akcionáře = jeho akcie B ÷ akcie B celkem. Hodnota podílu = akcie × aktuální cena.</p>
+        <p class="muted" style="margin:8px 0 0">Zisk k výplatě se dělí mezi třídy akcií (výchozí 90 % B / 10 % A), uvnitř třídy podle počtu akcií. Hodnota podílu = akcie × aktuální cena.</p>
       </div>
       <div class="karta"><h3>Vývoj ceny akcie (body grafu)</h3><div class="bar"><button class="g" type="button" data-pridat="vyvoj_ceny">+ Přidat ocenění</button></div><div id="l-vyvoj_ceny"></div></div>
       <div class="karta"><h3>Dividendy</h3><div class="bar"><button class="g" type="button" data-pridat="dividendy">+ Přidat dividendu</button><span class="muted">Částka na 1 akcii B; akcionáři se dopočítá podle počtu jeho akcií.</span></div><div id="l-dividendy"></div></div>
@@ -134,7 +136,7 @@
           <div><span class="k">Plánované otevření</span><input data-c="investice.projekt.otevreni" type="date"></div>
         </div>
         <div class="mrizka" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:10px">
-          <div><span class="k">Výplatní politika</span><input data-c="investice.vyplatni_politika" placeholder="70 %"></div>
+          <div><span class="k">Výplatní politika</span><input data-c="investice.vyplatni_politika" placeholder="nepovinné, např. 70 %"></div>
           <div><span class="k">Popis politiky</span><input data-c="investice.vyplatni_popis" placeholder="ročního zisku"></div>
           <div><span class="k">Orientační výnos</span><input data-c="investice.vynos" placeholder="8–12 % p.a. (prázdné = nezobrazovat)"></div>
           <div><span class="k">Popis výnosu</span><input data-c="investice.vynos_popis"></div>
@@ -193,7 +195,7 @@
     // Akcionářský účet — obecný editor seznamů
     var SEZ = {
       vyvoj_ceny: { nove: function () { return { datum: new Date().toISOString().slice(0, 10), cena_b: '', cena_a: '' }; }, pole: [['datum', 'Datum ocenění', 'date'], ['cena_b', 'Cena akcie B (Kč)', 'number'], ['cena_a', 'Cena akcie A (Kč, volitelně)', 'number']] },
-      dividendy: { nove: function () { return { obdobi: '', datum: '', na_akcii: '', stav: 'vyplaceno', popis: '' }; }, pole: [['obdobi', 'Období (např. 2026 nebo IV/2027)', 'text'], ['datum', 'Datum výplaty', 'date'], ['na_akcii', 'Na 1 akcii B (Kč)', 'number'], ['stav', 'Stav', [['vyplaceno', 'Vyplaceno'], ['planovano', 'Předpoklad']]], ['popis', 'Poznámka', 'text']] },
+      dividendy: { nove: function () { return { obdobi: '', datum: '', na_akcii: '', stav: 'vyplaceno', popis: '' }; }, pole: [['obdobi', 'Období (např. 2026 nebo IV/2027)', 'text'], ['datum', 'Datum výplaty', 'date'], ['na_akcii', 'Na 1 akcii B (Kč)', 'number'], ['na_akcii_a', 'Na 1 akcii A (Kč)', 'number'], ['stav', 'Stav', [['vyplaceno', 'Vyplaceno'], ['planovano', 'Předpoklad']]], ['popis', 'Poznámka', 'text']] },
       valne_hromady: { nove: function () { return { nazev: 'Řádná valná hromada', datum: '', misto: '', stav: 'pripravovana', popis: '' }; }, pole: [['nazev', 'Název', 'text'], ['datum', 'Datum', 'date'], ['misto', 'Místo / forma', 'text'], ['stav', 'Stav', [['pripravovana', 'Připravována'], ['svolana', 'Svolána'], ['probehla', 'Proběhla']]], ['popis', 'Program / informace', 'area']] },
       emise: { nove: function () { return { nazev: '', od: '', do: '', cena: '', pocet: '', stav: 'pripravovana', popis: '' }; }, pole: [['nazev', 'Název emise', 'text'], ['od', 'Od', 'date'], ['do', 'Do', 'date'], ['cena', 'Emisní kurz (Kč/akcie)', 'number'], ['pocet', 'Počet akcií', 'number'], ['upsano', 'Upsáno (Kč)', 'number'], ['stav', 'Stav', [['pripravovana', 'Připravována'], ['probiha', 'Probíhá'], ['ukoncena', 'Ukončena']]], ['popis', 'Popis', 'area']] },
       'investice.body': { prosty: true, nove: function () { return ''; }, pole: [['_', 'Text', 'text']] },

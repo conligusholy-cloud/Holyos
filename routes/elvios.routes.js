@@ -39,7 +39,7 @@ const VYCHOZI = {
   oznameni: [],
   dokumenty: [],
   // Akcionářský účet: parametry akcií, vývoj ceny, dividendy, valné hromady, emise, podpora
-  akcie: { jmenovita_a: 20000, cena_a: 20000, celkem_a: 100, jmenovita_b: 1, cena_b: 10000, celkem_b: 12500 },
+  akcie: { jmenovita_a: 20000, cena_a: 20000, celkem_a: 100, jmenovita_b: 1, cena_b: 10000, celkem_b: 12500, podil_a: 10, podil_b: 90 },
   vyvoj_ceny: [],
   dividendy: [],
   valne_hromady: [],
@@ -61,7 +61,7 @@ const VYCHOZI = {
       { nazev: 'ELVIOS INDOOR', popis: 'Vnitřní prádelny', odkaz: '' },
       { nazev: 'ELVIOS RETAIL', popis: 'Lokality a pozemky', odkaz: '' },
     ],
-    vyplatni_politika: '70 %', vyplatni_popis: 'ročního zisku', vynos: '8–12 % p.a.', vynos_popis: 'Orientační dividendový výnos',
+    vyplatni_politika: '', vyplatni_popis: '', vynos: '8–12 % p.a.', vynos_popis: 'Orientační dividendový výnos',
     ipo: [
       { rok: '2027', nazev: 'Budování sítě a růst tržeb', hotovo: false },
       { rok: '2028', nazev: 'Rozšíření do zahraničí', hotovo: false },
@@ -108,7 +108,7 @@ function ocisti(v) {
       return Object.fromEntries(Object.keys(VYCHOZI.akcie).map((k) => [k, k in a ? des(a[k]) : VYCHOZI.akcie[k]])); })(),
     vyvoj_ceny: pole(b.vyvoj_ceny).slice(0, 500).map((x) => ({ datum: datumOk(x.datum), cena_b: des(x.cena_b), cena_a: des(x.cena_a) })).filter((x) => x.datum && x.cena_b)
       .sort((x, y) => x.datum.localeCompare(y.datum)),
-    dividendy: pole(b.dividendy).slice(0, 300).map((x) => ({ id: s(x.id, 40) || nid('d'), datum: datumOk(x.datum), obdobi: s(x.obdobi, 40), na_akcii: des(x.na_akcii),
+    dividendy: pole(b.dividendy).slice(0, 300).map((x) => ({ id: s(x.id, 40) || nid('d'), datum: datumOk(x.datum), obdobi: s(x.obdobi, 40), na_akcii: des(x.na_akcii), na_akcii_a: des(x.na_akcii_a),
       stav: x.stav === 'planovano' ? 'planovano' : 'vyplaceno', popis: s(x.popis, 500) })).filter((x) => x.datum || x.obdobi),
     valne_hromady: pole(b.valne_hromady).slice(0, 200).map((x) => ({ id: s(x.id, 40) || nid('v'), datum: datumOk(x.datum), nazev: s(x.nazev, 200), misto: s(x.misto, 200),
       stav: ['pripravovana', 'svolana', 'probehla'].includes(x.stav) ? x.stav : 'pripravovana', popis: s(x.popis, 5000) })).filter((x) => x.nazev),
@@ -120,7 +120,8 @@ function ocisti(v) {
       return { nadpis: s(i.nadpis, 200), body: pole(i.body).slice(0, 6).map((x) => s(x, 160)).filter(Boolean),
         projekt: { nazev: s(pr.nazev, 120), misto: s(pr.misto, 120), cil: des(pr.cil), ziskano: des(pr.ziskano), otevreni: datumOk(pr.otevreni) },
         divize: pole(i.divize).slice(0, 6).map((x) => ({ nazev: s(x.nazev, 80), popis: s(x.popis, 160), odkaz: /^https?:\/\//.test(s(x.odkaz, 300)) ? s(x.odkaz, 300) : '' })).filter((x) => x.nazev),
-        vyplatni_politika: s('vyplatni_politika' in i ? i.vyplatni_politika : V.vyplatni_politika, 40), vyplatni_popis: s(i.vyplatni_popis, 80),
+        // dřívější výchozí „70 % ročního zisku" se už nezobrazuje — rozdělení zisku je 90 % akcie B / 10 % akcie A (Akcie a ocenění)
+        vyplatni_politika: s(i.vyplatni_politika === '70 %' && i.vyplatni_popis === 'ročního zisku' ? '' : ('vyplatni_politika' in i ? i.vyplatni_politika : V.vyplatni_politika), 40), vyplatni_popis: s(i.vyplatni_popis === 'ročního zisku' && i.vyplatni_politika === '70 %' ? '' : i.vyplatni_popis, 80),
         vynos: s(i.vynos, 40), vynos_popis: s(i.vynos_popis, 80),
         ipo: pole(stareIpo(i.ipo)).slice(0, 10).map((x) => ({ rok: s(x.rok, 12), nazev: s(x.nazev, 80), hotovo: x.hotovo === true || x.hotovo === 'true' })).filter((x) => x.rok || x.nazev),
         statistiky: pole(i.statistiky).map((x) => (x && x.hodnota === 'Cíl na burze' && x.popis === '(IPO) v roce 2030' ? Object.assign({}, x, { popis: '(IPO) v roce 2031' }) : x)).slice(0, 8).map((x) => ({ hodnota: s(x.hodnota, 30), popis: s(x.popis, 80) })).filter((x) => x.hodnota) };

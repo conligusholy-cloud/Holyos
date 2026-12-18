@@ -19,17 +19,20 @@ function spocti(d) {
   const hodnota = B * (+ak.cena_b || 0) + A * (+ak.cena_a || 0);
   const vstup = +a.vstup_hodnota || 0;
   const zmena = vstup > 0 ? (hodnota - vstup) / vstup * 100 : null;
-  const podil = (+ak.celkem_b || 0) > 0 ? B / ak.celkem_b * 100 : 0;
+  // Podíl na zisku: 90 % zisku připadá akciím B, 10 % akciím A (nastavení podil_b / podil_a), uvnitř třídy podle počtu akcií
+  const pB = ak.podil_b == null ? 90 : +ak.podil_b, pA = ak.podil_a == null ? 10 : +ak.podil_a;
+  const podilB = (+ak.celkem_b || 0) > 0 ? B / ak.celkem_b * pB : 0, podilA = (+ak.celkem_a || 0) > 0 ? A / ak.celkem_a * pA : 0;
+  const podil = podilA + podilB;
   const od = a.vstup_datum || '';
   const divs = (d.dividendy || []).slice().sort((x, y) => String(y.datum || y.obdobi).localeCompare(String(x.datum || x.obdobi)));
   const vyplacene = divs.filter((x) => x.stav === 'vyplaceno' && (!od || !x.datum || x.datum >= od));
-  const dividendyCelkem = vyplacene.reduce((s, x) => s + (+x.na_akcii || 0) * B, 0);
+  const dividendyCelkem = vyplacene.reduce((s, x) => s + (+x.na_akcii || 0) * B + (+x.na_akcii_a || 0) * A, 0);
   // vývoj hodnoty: body ocenění od vstupu + dnešek
   const body = [];
   if (od && vstup > 0) body.push({ datum: od, hodnota: vstup });
   (d.vyvoj_ceny || []).forEach((x) => { if (!od || x.datum > od) body.push({ datum: x.datum, hodnota: B * x.cena_b + A * (x.cena_a || +ak.cena_a || 0) }); });
   if (!body.length || body[body.length - 1].hodnota !== hodnota) body.push({ datum: dnes(), hodnota });
-  return { A, B, hodnota, vstup, zmena, podil, divs, vyplacene, dividendyCelkem, body, ak };
+  return { A, B, hodnota, vstup, zmena, podil, podilA, podilB, pA, pB, divs, vyplacene, dividendyCelkem, body, ak };
 }
 
 // ── graf (SVG) ───────────────────────────────────────────────────────────
@@ -226,8 +229,8 @@ const dokRadek = (x) => `<a class="dok" href="/soubor/${encodeURIComponent(x.id)
 
 function tabulkaAkcii(d, c) {
   const ak = c.ak, radky = [];
-  if (c.A) radky.push(['Akcie A (zakladatelské)', c.A, ak.jmenovita_a, null]);
-  if (c.B) radky.push(['Akcie B (investorské)', c.B, ak.jmenovita_b, c.podil]);
+  if (c.A) radky.push(['Akcie A (zakladatelské)', c.A, ak.jmenovita_a, c.podilA]);
+  if (c.B) radky.push(['Akcie B (investorské)', c.B, ak.jmenovita_b, c.podilB]);
   if (!radky.length) return '<p class="prazdne">Na vašem účtu zatím nejsou evidované žádné akcie.</p>';
   return `<table class="t"><thead><tr><th>Druh akcie</th><th class="r">Počet</th><th class="r">Jmenovitá hodnota</th><th class="r">Podíl na zisku</th></tr></thead><tbody>
 ${radky.map((r) => `<tr><td>${r[0]}</td><td class="r">${ks(r[1])}</td><td class="r">${kcPresne(r[2])}</td><td class="r">${r[3] == null ? '—' : proc(r[3])}</td></tr>`).join('')}
@@ -351,6 +354,7 @@ const IKONY_STAT = ['pracka', 'globus', 'div', 'trend', 'akcie'];
 const IKONY_DIV = ['stanek', 'pracka', 'pin'];
 
 function investice(d) {
+  const c0 = spocti(d);
   const iv = d.investice || {}, pr = iv.projekt || {}, ak = d.akcie || {}, pod = d.podpora || {};
   const em = (d.emise || []), akt = em.find((x) => x.stav === 'probiha') || em.find((x) => x.stav === 'pripravovana') || em[0];
   const objem = (x) => (+x.pocet || 0) * (+x.cena || 0);
@@ -373,7 +377,7 @@ ${akt ? `<div class="l2" style="color:var(--ink2)">Aktuální emise${akt.stav ==
 <div class="tl2">${akt.stav === 'probiha' ? `<a class="btn zl" href="${zajem}">Mám zájem o úpis ${ic('sipka')}</a>` : ''}<a class="btn" href="/akcionar/emise">Detail emise</a></div>` : '<p class="prazdne">Zatím není vyhlášená žádná emise.</p>'}</div>
 <div class="box"><div class="h"><h2>Plán emisí</h2></div>${em.length ? `<table class="pl">${em.map((x) => `<tr class="${x === akt && x.stav === 'probiha' ? 'on' : ''}"><td><span class="tec"></span></td><td><span class="em">${esc(x.nazev)}</span></td><td>${(+x.pocet || 0).toLocaleString('cs-CZ')}&nbsp;ks × ${kc(x.cena)}</td><td class="r"><b>${mil(objem(x))}</b></td><td>${x.stav === 'probiha' ? '<span class="stit z">Probíhá</span>' : x.stav === 'ukoncena' ? '<span class="stit s">Ukončena</span>' : ''}</td></tr>`).join('')}
 <tr class="sum"><td></td><td>Celkem</td><td>${em.reduce((s2, x) => s2 + (+x.pocet || 0), 0).toLocaleString('cs-CZ')}&nbsp;ks</td><td class="r">${mil(em.reduce((s2, x) => s2 + objem(x), 0))}</td><td></td></tr></table>` : '<p class="prazdne">Plán emisí zatím není zveřejněný.</p>'}</div>
-<div class="box"><div class="h">${ic('div')}<h2>Dividenda</h2></div><div class="dv"><div><small>Cílová výplatní politika</small><div class="vv">${esc(iv.vyplatni_politika)}</div><div>${esc(iv.vyplatni_popis)}</div></div>
+<div class="box"><div class="h">${ic('div')}<h2>Dividenda</h2></div><div class="dv"><div><small>Rozdělení zisku k výplatě</small><div class="vv">${esc(String(c0.pB))}&nbsp;%</div><div>investorské akcie B</div><div style="margin-top:6px;font-size:14px;color:var(--ink2)">${esc(String(c0.pA))}&nbsp;% zakladatelské akcie A</div>${iv.vyplatni_politika ? `<div style="margin-top:6px;font-size:13px;color:var(--ink2)">výplatní politika ${esc(iv.vyplatni_politika)} ${esc(iv.vyplatni_popis)}</div>` : ''}</div>
 ${iv.vynos ? `<div><small>${esc(iv.vynos_popis)}</small><div class="vy">${esc(iv.vynos)}</div></div>` : ''}</div><p class="pozn" style="margin-top:12px">Výplata dividendy závisí na hospodářském výsledku a rozhodnutí valné hromady. Orientační výnos není zaručený.</p></div>
 </div>
 <div class="inv2">
