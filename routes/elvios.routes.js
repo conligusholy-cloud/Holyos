@@ -360,7 +360,7 @@ serviceRouter.post('/trh/:sid/:id/zajem', async (req, res, next) => {
     const co = (x.typ === 'prodej' ? 'prodej' : 'nákup') + ' ' + x.pocet + ' ks akcií ' + x.druh + ' za ' + Number(x.cena).toLocaleString('cs-CZ') + ' Kč/ks';
     const body = 'Dobrý den,\n\no vaši nabídku na sekundárním trhu (' + co + ') projevil zájem jiný akcionář společnosti Elvios Corp a.s.:\n\n'
       + 'Jméno: ' + a.jmeno + '\nE-mail: ' + a.email + (a.telefon ? '\nTelefon: ' + a.telefon : '') + (zprava ? '\n\nZpráva:\n' + zprava : '')
-      + '\n\nDomluvte se prosím přímo spolu. Společnost do obchodu nevstupuje. Převod akcií se řídí stanovami — po dohodě nám prosím pošlete smlouvu o převodu, abychom mohli upravit seznam akcionářů.';
+      + '\n\nDomluvte se prosím přímo spolu. Jde o obchod pouze mezi vámi a druhým akcionářem — platforma ani společnost Elvios Corp a.s. do něj nijak nezasahuje, nepřijímá žádné platby a neodpovídá za splnění dohody. Převod akcií se řídí stanovami — po dohodě nám prosím pošlete smlouvu o převodu, abychom mohli upravit seznam akcionářů.';
     let r;
     try { r = await require('../services/email').sendMail({ to: autor.email, replyTo: a.email, subject: 'Zájem o vaši nabídku akcií — Elvios Corp a.s.', body, link: PUBLIC_URL() + '/akcionar/trh', linkLabel: 'Otevřít sekundární trh', fromName: 'Elvios Corp a.s.', manual: true, from: odesilatel(), brand: 'elvios', unsubscribe: false }); }
     catch (e) { r = { sent: false, error: e.message }; }
