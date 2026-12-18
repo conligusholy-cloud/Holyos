@@ -47,6 +47,7 @@ app.use((req, res, next) => {
 });
 
 // Fotky (nepovinné) — co leží v public/foto/, to si stránky samy vyzvednou.
+app.use('/fonty', express.static(path.join(__dirname, 'public', 'fonty'), { maxAge: '30d', fallthrough: false })); // písma u nás, ne z Google Fonts
 app.use('/foto', express.static(path.join(__dirname, 'public', 'foto'), { maxAge: '7d', fallthrough: true }));
 
 const posli = (res, html) => res.set('Content-Type', 'text/html; charset=utf-8').set('Cache-Control', 'public, max-age=60').send(html);
@@ -150,6 +151,7 @@ setTimeout(() => { OBSAH.obsah().then((o) => { GEO.doplnit(o.provozovny); GEO.sp
 app.get('/cenik', stranka(S.cenik));
 app.get('/faq', stranka(S.faq));
 app.get('/kontakt', stranka(S.kontakt));
+app.get('/zasady', stranka(S.zasady));
 app.get('/media', stranka(S.media));
 
 // ── Co čte robot ──────────────────────────────────────────────────────────

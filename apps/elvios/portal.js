@@ -196,8 +196,7 @@ function layout(d, sekce, titulek, telo) {
   const nove = (d.oznameni || []).filter((x) => x.pro === 'akcionari' && x.datum && (Date.now() - new Date(x.datum)) < 30 * 864e5).length;
   return `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(titulek)} — Akcionářský účet ${esc(sp.nazev || 'Elvios Corp a.s.')}</title><meta name="theme-color" content="#003D29">
-<link rel="icon" href="/img/favicon.png" type="image/png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Lato:wght@400;700&display=swap" rel="stylesheet"><style>${CSS}</style></head><body>
+<link rel="icon" href="/img/favicon.png" type="image/png"><link rel="stylesheet" href="/img/fonty/fonty.css"><style>${CSS}</style></head><body>
 <div class="app"><aside class="side" id="side">
 <a class="logo" href="/"><span class="mk"><i>E</i><b></b><em>C</em></span><span class="wm">ELVIOS CORP</span></a>
 <nav class="nav">${nav(MENU)}<hr>${nav(MENU2)}</nav>
@@ -209,7 +208,7 @@ ${ic('zamek', 'z')}<div><div class="t1">Akcionářský účet</div><div class="t
 <details class="usr"><summary><span class="av">${ic('prof')}</span><span><b>${esc(a.jmeno || '')}</b><small>Akcionář</small></span>${ic('dolu')}</summary>
 <div class="menu"><a href="/akcionar/profil">${ic('prof')}Můj profil</a><a href="/akcionar/oznameni">${ic('zvon')}Oznámení</a><a href="/akcionar/odhlasit">${ic('odhl')}Odhlásit se</a></div></details></div></header>
 <main class="obsah">${telo}
-<p class="pozn">Údaje mají informativní charakter. Hodnota podílu je orientační podle posledního ocenění akcie stanoveného společností a nejde o nabídku ani o investiční doporučení. Rozhodující je evidence vedená společností.</p></main></div></div>
+<p class="pozn"><a href="/zasady">Ochrana osobních údajů a cookies</a> · Údaje mají informativní charakter. Hodnota podílu je orientační podle posledního ocenění akcie stanoveného společností a nejde o nabídku ani o investiční doporučení. Rozhodující je evidence vedená společností.</p></main></div></div>
 </body></html>`;
 }
 

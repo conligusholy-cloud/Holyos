@@ -406,7 +406,7 @@ function paticka(o) {
         ${k.email ? `<li><a href="mailto:${esc(k.email)}">${esc(k.email)}</a></li>` : ''}
       </ul></div>
     </div>
-    <div class="copy"><span>© ${new Date().getFullYear()} Kde pereme</span><span>Všechna práva vyhrazena.</span></div>
+    <div class="copy"><span>© ${new Date().getFullYear()} Kde pereme</span><span><a href="/zasady">Ochrana osobních údajů a cookies</a> · Všechna práva vyhrazena.</span></div>
   </div></footer>`;
 }
 
@@ -436,8 +436,7 @@ function layout({ o, cesta, titulek, popis, telo, hlava = '', jsonld = [], url, 
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#07141f">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="/fonty/fonty.css">
 <style>${STYL}</style>${hlava}
 ${jsonld.map((j) => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, '\\u003c')}</script>`).join('')}
 </head><body>
@@ -801,6 +800,21 @@ function media(o, url) {
     jsonld: [organizace(o, url)] });
 }
 
+// Zásady ochrany osobních údajů a cookies (web cookies nepoužívá, proto bez lišty)
+function zasady(o, url) {
+  const ZS = require('./zasady'), k = o.kontakt || {};
+  const spravce = k.provozovatel ? { nazev: k.provozovatel, ico: k.ico || '', adresa: k.adresa || '', email: k.email || ZS.BEST_SERIES.email } : ZS.BEST_SERIES;
+  const obsah = ZS.zasadyHtml({ lang: 'cs', web: 'kdepereme.cz', spravce,
+    zpracovani: [{ ucel: { cs: 'Vyhledání nejbližší prádelny', en: 'Finding the nearest laundromat' }, udaje: { cs: 'zadané město či adresa, případně vaše poloha (jen když ji v prohlížeči povolíte); slouží jen k výpočtu vzdálenosti, neukládáme je', en: 'city or address entered, or your location if you allow it; used only to compute distance, not stored' }, zaklad: 'zajem', doba: { cs: 'neukládá se', en: 'not stored' } },
+      { ucel: { cs: 'Technický provoz a zabezpečení webu', en: 'Operation and security of the website' }, udaje: { cs: 'IP adresa a technické údaje prohlížeče v záznamech serveru', en: 'IP address and browser data in server logs' }, zaklad: 'zajem', doba: { cs: 'nejvýše 30 dní', en: 'up to 30 days' } }],
+    cookies: [],
+    tretistrany: [{ cs: 'Mapa: dlaždice OpenStreetMap a knihovna Leaflet z cdnjs (Cloudflare) — při zobrazení mapy se jim předá vaše IP adresa; cookies nenastavují.', en: 'Map: OpenStreetMap tiles and the Leaflet library from cdnjs (Cloudflare) — your IP address is passed to them when the map loads; they set no cookies.' },
+      { cs: 'Převod adresy na souřadnice a výpočet trasy (OpenStreetMap Nominatim, Photon, OSRM) volá náš server — vaše IP adresa se jim nepředává.', en: 'Address lookup and routing (OpenStreetMap Nominatim, Photon, OSRM) are called by our server — your IP address is not passed to them.' }],
+    prijemci: [ZS.PRIJEMCI.railway] });
+  const telo = `<section><div class="wrap"><style>${ZS.ZASADY_CSS}</style>${obsah}</div></section>`;
+  return layout({ o, cesta: '/zasady', titulek: 'Ochrana osobních údajů a cookies', popis: 'Jak web Kde pereme zachází s osobními údaji a cookies.', telo, url });
+}
+
 function nenalezeno(o, url) {
   const telo = `<section><div class="wrap" style="text-align:center;padding:40px 0">
     <h1>Stránka nenalezena</h1>
@@ -810,4 +824,4 @@ function nenalezeno(o, url) {
   return layout({ o, cesta: '/404', url, telo, titulek: 'Stránka nenalezena — Kde pereme', popis: 'Stránka nenalezena.' });
 }
 
-module.exports = { domu, provozovny, cenik, faq, kontakt, media, nenalezeno, esc };
+module.exports = { domu, provozovny, cenik, faq, kontakt, media, zasady, nenalezeno, esc };

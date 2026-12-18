@@ -117,7 +117,7 @@ function header(opts) {
     + langSwitch(o.lang) + '<!--LACC--></div></header>'
     + '<script>(function(){var p=location.pathname,k=/\\/cesta\\/ucet\\/?$/.test(p)?"ucet":/\\/compounder/.test(p)?"compounder":/\\/pradlomaty/.test(p)?"pradlomaty":/ekonomika/.test(p)?"ekonomika":/\\/hledat/.test(p)?"hledat":/\\/zhodnotit/.test(p)?"zhodnotit":/\\/marketplace/.test(p)?"marketplace":"";if(k){var e=document.querySelector(\'.lnav a[data-k="\'+k+\'"]\');if(e)e.classList.add("on");}})();</script>';
 }
-const FONT = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">';
+const FONT = '<link rel="stylesheet" href="/fonty/fonty.css">';
 const CSS = '.lhdr{position:sticky;top:0;z-index:60;background:rgba(4,6,12,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(120,160,255,.14);padding:10px 18px;padding-top:calc(10px + env(safe-area-inset-top));font-family:\'Inter\',system-ui,Arial,sans-serif;color:#eaf1ff}'
   + '.lhdr .in{max-width:1280px;margin:0 auto;display:flex;align-items:center;gap:12px}'
   + '.lhdr .brand{display:inline-flex;align-items:center;gap:0;text-decoration:none;color:#eaf1ff;flex:none}'

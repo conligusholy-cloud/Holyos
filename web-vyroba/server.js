@@ -50,6 +50,30 @@ function handle(req, res) {
     });
     return;
   }
+  // Zásady ochrany osobních údajů a cookies: /zasady (česky), /en/zasady, /de/zasady… (ostatní jazyky anglicky)
+  const mZ = req.url.split('?')[0].match(/^\/(?:([a-z]{2})\/)?zasady\/?$/);
+  if (mZ && (req.method === 'GET' || req.method === 'HEAD') && (!mZ[1] || LANGS.includes(mZ[1]))) {
+    const lang = mZ[1] || 'cs';
+    const ZS = require('./zasady');
+    const obsah = ZS.zasadyHtml({ lang, web: 'www.bestseries.cz',
+      zpracovani: [
+        { ucel: { cs: 'Vyřízení poptávky z formuláře', en: 'Handling your enquiry from the form' }, udaje: { cs: 'jméno, e-mail, telefon, firma, text zprávy, vybraný model', en: 'name, e-mail, phone, company, message, selected model' }, zaklad: 'smlouva', doba: { cs: '3 roky od posledního kontaktu', en: '3 years from last contact' } },
+        { ucel: { cs: 'Statistika návštěvnosti (jen se souhlasem)', en: 'Visit statistics (consent only)' }, udaje: { cs: 'anonymní ID prohlížeče, navštívené části webu, kliknutí na tlačítka, zdroj návštěvy, IP adresa a prohlížeč', en: 'anonymous browser ID, sections visited, button clicks, traffic source, IP address and browser' }, zaklad: 'souhlas', doba: { cs: '12 měsíců', en: '12 months' } },
+      ],
+      cookies: [ZS.COOKIE_SOUHLAS,
+        { nazev: 'bs_lang', kat: 'nez', ucel: { cs: 'Zapamatuje zvolený jazyk webu.', en: 'Remembers the chosen language.' }, doba: { cs: '1 rok', en: '1 year' } },
+        { nazev: 'bs_vid', kat: 'stat', ucel: { cs: 'Anonymní ID návštěvníka pro statistiku návštěvnosti.', en: 'Anonymous visitor ID for visit statistics.' }, doba: { cs: '12 měsíců', en: '12 months' } },
+        { nazev: 'bs_s (sessionStorage)', kat: 'stat', ucel: { cs: 'Rozlišení jedné návštěvy.', en: 'Identifies a single visit.' }, doba: { cs: 'do zavření prohlížeče', en: 'until the browser is closed' } }],
+      tretistrany: [{ cs: 'Mapa: podklad Esri (ArcGIS) a knihovna Leaflet z cdnjs (Cloudflare) — při zobrazení mapy se jim předá vaše IP adresa; cookies nenastavují.', en: 'Map: Esri (ArcGIS) base map and the Leaflet library from cdnjs (Cloudflare) — your IP address is passed to them when the map loads; they set no cookies.' }],
+      prijemci: [ZS.PRIJEMCI.railway, ZS.PRIJEMCI.holyos, ZS.PRIJEMCI.ms] });
+    const titul = lang === 'cs' ? 'Ochrana osobních údajů a cookies — Best Series' : 'Privacy & cookies — Best Series';
+    const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titul}</title><link rel="icon" href="/favicon.ico">
+<style>body{margin:0;background:#0b0f17;color:#c9d2df;font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}.w{padding:32px 22px 60px}.zpet{color:#6aa8ff;text-decoration:none;display:inline-block;margin:0 0 22px}h1,h2,b{color:#fff}a{color:#6aa8ff}${ZS.ZASADY_CSS}</style></head>
+<body><div class="w"><div class="zasady" style="margin-bottom:0"><a class="zpet" href="${lang === 'cs' ? '/' : '/' + lang + '/'}">← Best Series</a></div>${obsah}</div>
+<script src="/cookie-consent.js" data-policy="${lang === 'cs' ? '' : '/' + lang}/zasady" data-accent="#2f7bff" data-bez-marketingu></script></body></html>`;
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end(req.method === 'HEAD' ? '' : html);
+  }
   const query = new URLSearchParams(req.url.split('?')[1] || '');
   // Skenery posílají vadné adresy (nulové bajty, neplatné %-kódování, .aws, .env…) — takové požadavky jen odmítneme
   let url;

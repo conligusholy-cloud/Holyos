@@ -132,6 +132,8 @@ function build() {
     // odkaz do hry: každá jazyková verze má vlastní zdroj ve statistikách hry
     out = out.split('zdroj=bestseries-cz"').join('zdroj=bestseries-cz-' + lang + '"');
     out = out.split('(x.j&&x.j.error)||').join('');
+    // zásady ochrany údajů a cookies: každá jazyková verze má vlastní /xx/zasady
+    out = out.split('"/zasady"').join('"/' + lang + '/zasady"');
     // Kontrola: každý inline skript musí jít přeložit (jinak by na stránce přestaly fungovat grafy, mapa, formulář…)
     const vm = require('vm');
     (out.match(/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/g) || []).forEach((blk, i) => {

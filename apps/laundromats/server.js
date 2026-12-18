@@ -93,12 +93,12 @@ const CP = require('./cesta-pages');
 const EP = require('./ekonomika-page');
 const FOOT_CSS = '.site-foot{margin-top:70px;padding:26px 0 8px;border-top:1px solid rgba(120,160,255,.14);display:flex;align-items:center;justify-content:space-between;gap:16px 28px;flex-wrap:wrap;font-size:13.5px;color:#58698a}.site-foot b{font-weight:800;background:linear-gradient(90deg,#4fd1ff,#7c5cff);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:15px}.site-foot nav{display:flex;flex-wrap:wrap;gap:6px 22px}.site-foot a{color:#7d93b8;text-decoration:none}.site-foot a:hover{color:#4fd1ff}';
 const LOGO = '<span style="margin-right:10px;display:inline-flex"><svg width="34" height="34" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="lmg" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse"><stop stop-color="#4fd1ff"/><stop offset=".55" stop-color="#3a6cf5"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="17" fill="#0b1220"/><rect x="2.75" y="2.75" width="58.5" height="58.5" rx="16.5" stroke="url(#lmg)" stroke-width="1.5"/><circle cx="32" cy="34" r="15" stroke="url(#lmg)" stroke-width="3.5"/><circle cx="32" cy="34" r="8" stroke="url(#lmg)" stroke-width="2.5" stroke-opacity=".6"/><circle cx="20" cy="16" r="2" fill="#4fd1ff"/><circle cx="27" cy="16" r="2" fill="#7c5cff"/></svg></span>';
-const FOOTER = '<div style="max-width:720px;margin:0 auto;padding:0 22px 40px"><footer class="site-foot"><div><b>Laundromats.eu</b> &nbsp;© Best Series s.r.o.</div><nav><a href="/gdpr">Ochrana osobních údajů</a></nav></footer></div>';
+const FOOTER = '<div style="max-width:720px;margin:0 auto;padding:0 22px 40px"><footer class="site-foot"><div><b>Laundromats.eu</b> &nbsp;© Best Series s.r.o.</div><nav><a href="/gdpr">Ochrana osobních údajů</a> &nbsp;·&nbsp; <a href="#" data-cc-nastaveni>Nastavení cookies</a></nav></footer></div>';
 // ── počítadlo „právě si prohlíží" v záhlaví (jako na Best Series 2.0): anonymní sid z prohlížeče, držíme jen v paměti ──
 const PRES = new Map(); // sid → poslední ping (ms)
 const PRES_HTML = '<span class="presence" id="presence" title="Právě online + aktivní lidé za posledních 60 minut (klouzavé okno)"><i></i><span class="pt">právě si prohlíží </span><b id="pr-hour">–</b></span>';
 const PRES_CSS = '.presence{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;border:1px solid rgba(47,227,160,.35);background:rgba(47,227,160,.08);color:#a9f5d9;font-size:12px;font-weight:500;white-space:nowrap;transition:box-shadow .3s,background .3s;font-family:inherit;margin-left:12px}.presence i{width:7px;height:7px;border-radius:50%;background:#2fe3a0;box-shadow:0 0 8px #2fe3a0;animation:prpulse 2s infinite}.presence b{font-weight:800;color:#fff}.presence.flash{box-shadow:0 0 0 2px rgba(47,227,160,.5),0 0 22px rgba(47,227,160,.75);background:rgba(47,227,160,.22)}.presence.flash b{text-shadow:0 0 10px #2fe3a0}@keyframes prpulse{0%,100%{opacity:1}50%{opacity:.45}}@media(max-width:520px){.lhdr{padding-left:12px;padding-right:12px}.lhdr .in{gap:8px}.lhdr .brand{flex:none;min-width:0}.lhdr .brand>span:first-child{margin-right:7px!important}.lhdr .brand svg{width:30px;height:30px}.lhdr .brand .name{font-size:14px}.lsw{flex:none;margin-right:0!important}.presence{margin-left:2px;padding:3px 9px;font-size:11px}}@media(max-width:420px){.presence .pt{display:none}.lhdr .brand .name{font-size:13px}}';
-const PRES_JS = '(function(){var el=document.getElementById("presence");if(!el)return;var h=document.getElementById("pr-hour"),last="";var sid;try{sid=localStorage.getItem("lm_sid");if(!sid){var cm=document.cookie.match(/(?:^|; )lm_sid=([^;]+)/);if(cm){sid=decodeURIComponent(cm[1]);localStorage.setItem("lm_sid",sid);}}if(!sid){sid="lm-"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);localStorage.setItem("lm_sid",sid);}}catch(e){sid="lm-x"+Date.now().toString(36);}'
+const PRES_JS = '(function(){var el=document.getElementById("presence");if(!el)return;var h=document.getElementById("pr-hour"),last="";var sid,cok=/(?:^|; )cc_v1=v\\d+\\.s1\\./.test(document.cookie.replace(/%2E/gi,"."));try{if(!cok)throw 0;sid=localStorage.getItem("lm_sid");if(!sid){var cm=document.cookie.match(/(?:^|; )lm_sid=([^;]+)/);if(cm){sid=decodeURIComponent(cm[1]);localStorage.setItem("lm_sid",sid);}}if(!sid){sid="lm-"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);localStorage.setItem("lm_sid",sid);}}catch(e){sid="lm-x"+Date.now().toString(36);}'
   + 'function ping(){try{fetch("/api/presence/ping",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sid:sid}),keepalive:true});}catch(e){}}'
   + 'function upd(){fetch("/api/presence",{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j)return;var v=j.total,k=String(v);h.textContent=v;if(last&&k!==last){el.classList.add("flash");setTimeout(function(){el.classList.remove("flash");},1400);}last=k;}).catch(function(){});}'
   + 'ping();setTimeout(upd,400);setInterval(function(){if(document.visibilityState==="visible"){ping();upd();}},15000);})();';
@@ -283,6 +283,8 @@ app.get('/cesta/schuzka', (req, res) => send(res, shell(CP.schuzkaPage(), req.la
 app.get('/cesta/ekonomika', (req, res) => send(res, shell(EP.economyPage('cs'), req.lang), req));
 app.get('/cesta/ekonomika/podrobne', (req, res) => send(res, shell(EP.economyDetailPage('cs'), req.lang), req));
 app.get('/ekonomika', (req, res) => res.redirect(302, '/cesta/ekonomika' + (req.url.indexOf('?') >= 0 ? req.url.slice(req.url.indexOf('?')) : '')));
+app.use('/fonty', express.static(path.join(__dirname, 'fonty'), { maxAge: '30d', fallthrough: false })); // písmo Inter u nás, ne z Google Fonts
+app.get('/cookie-consent.js', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('application/javascript').sendFile(path.join(__dirname, 'cookie-consent.js')));
 app.get('/cesta/track.js', (req, res) => res.set('Cache-Control', 'no-cache').type('application/javascript').sendFile(path.join(__dirname, 'track.js')));
 // Sledování chování → HolyOS (/api/compounder/track). Kontakt se pozná podle t/l (HolyOS ověří podpis); IP a prohlížeč se předávají dál.
 // Identita návštěvníka v cookie ze serveru (Safari maže localStorage po 7 dnech bez návštěvy, cookie ze serveru ne):
@@ -293,8 +295,9 @@ function setCk(res, name, val, httpOnly) { res.append('Set-Cookie', name + '=' +
 const SID_RE = /^lm-[a-z0-9]{4,60}$/;
 const tlOk = (t, l) => (t && /^[0-9]+\.[A-Za-z0-9._-]{8,200}$/.test(String(t))) || (l && /^[0-9a-z]+\.[A-Za-z0-9_-]{4,40}$/.test(String(l)));
 // Každá stránka: zapamatuj jedinečný odkaz (t/l) a zajisti trvalé sid (zapojeno nahoře před stránkami: app.use(lmIdentity))
+const maSouhlasStat = (req) => /(?:^|;\s*)cc_v1=v\d+\.s1\./.test(String(req.headers.cookie || '').replace(/%2E/gi, '.'));
 function lmIdentity(req, res, next) {
-  if (req.method === 'GET' && /^\/(cesta|pl|ekonomika|uvod|compounder|pradlomaty|hledat|zhodnotit|videocall|$)/.test(req.path)) {
+  if (req.method === 'GET' && maSouhlasStat(req) && /^\/(cesta|pl|ekonomika|uvod|compounder|pradlomaty|hledat|zhodnotit|videocall|$)/.test(req.path)) {
     const ck = cookies(req); const t = req.query.t, l = req.query.l;
     if (tlOk(t, l)) setCk(res, 'lm_tl', JSON.stringify({ t: t || '', l: l || '' }), true);
     if (!SID_RE.test(ck.lm_sid || '')) setCk(res, 'lm_sid', 'lm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10), false);
@@ -302,6 +305,7 @@ function lmIdentity(req, res, next) {
   next();
 }
 app.post('/api/cesta/track', (req, res) => {
+  if (!maSouhlasStat(req)) return res.status(204).end(); // bez souhlasu se statistikou se nic neměří
   const b0 = req.body || {}; const ck = cookies(req);
   // sid z prohlížeče = sid v cookie (návrat po smazání localStorage pak naváže na stejného návštěvníka)
   if (SID_RE.test(String(b0.sid || '')) && ck.lm_sid !== b0.sid) setCk(res, 'lm_sid', b0.sid, false);

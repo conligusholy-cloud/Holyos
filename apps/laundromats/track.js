@@ -1,9 +1,26 @@
 // Laundromats — sledování chování návštěvníka (běží na všech stránkách /cesta…).
 // Události jdou přes /api/cesta/track do HolyOS (compounder_events). Kontakt se pozná podle t/l z odkazu ze SMS / e-mailu
 // (HolyOS je ověří podpisem); bez odkazu zůstává návštěvník anonymní (sid) a napojí se až při rezervaci schůzky.
+// Měření běží až po souhlasu se statistickými cookies (cookie-consent.js). Do té doby jsou lmTrack/lmSid prázdné
+// a nic se neukládá ani neodesílá. Lišta se načte odsud, takže je všude, kde je track.js.
 (function () {
   'use strict';
-  if (window.lmTrack) return;
+  if (window.__lmTrackInit) return; window.__lmTrackInit = 1;
+  if (!window.lmTrack) { window.lmTrack = function () {}; window.lmSid = function () { return ''; }; }
+  function spust() { window.cc.po('stat', mer); }
+  if (window.cc) spust();
+  else {
+    var cs = document.createElement('script'); cs.src = '/cookie-consent.js';
+    cs.setAttribute('data-policy', '/gdpr'); cs.setAttribute('data-accent', '#2f7bff'); cs.setAttribute('data-bez-marketingu', '');
+    cs.onload = spust; (document.head || document.documentElement).appendChild(cs);
+  }
+  // při odvolání souhlasu smazat identitu návštěvníka
+  addEventListener('cc:zmena', function (e) {
+    if (e.detail && e.detail.stat) return;
+    ['lm_sid', 'lm_tl', 'lm_orl', 'lm_orl_t', 'lm_last'].forEach(function (k) { try { localStorage.removeItem(k); } catch (x) {} });
+    document.cookie = 'lm_sid=; Path=/; Max-Age=0'; document.cookie = 'lm_sid=; Path=/; Max-Age=0; Domain=laundromats.eu';
+  });
+function mer() {
   // ?nt=1 = náhled z administrace (přehrávání záznamu): nic se neměří
   if (/[?&]nt=1(&|$)/.test(location.search)) { window.lmTrack = function () {}; window.lmSid = function () { return ''; }; return; }
   var LS = null; try { LS = window.localStorage; } catch (e) {}
@@ -125,4 +142,5 @@
   }
   document.addEventListener('visibilitychange', function () { if (document.hidden) end(); else since = Date.now(); });
   window.addEventListener('pagehide', end);
+}
 })();

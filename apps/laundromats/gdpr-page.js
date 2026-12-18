@@ -2,7 +2,7 @@
 // Laundromats — Ochrana osobních údajů (GDPR)
 // =============================================================================
 // Obsah vychází z toho, co web a navazující HolyOS opravdu dělají: poptávkový
-// formulář, rezervace schůzky, účty, měření pohybu po webu (cookie lm_sid),
+// formulář, rezervace schůzky, účty, měření pohybu po webu (cookie lm_sid — jen se souhlasem z cookie lišty),
 // e-maily, SMS a videohovory. Když se zpracování změní, musí se změnit i tahle
 // stránka — je to závazek vůči zákazníkovi, ne dekorace.
 //
@@ -17,7 +17,7 @@ const SPRAVCE = {
   adresa: 'Zámostní 27, Slezská Ostrava, 710 00',
   email: 'info@bestseries.cz',
 };
-const UCINNOST = '4. 11. 2026';
+const UCINNOST = '18. 12. 2026';
 
 const CSS = `<style>
 :root{--bg:#04060c;--card:rgba(14,22,42,.6);--bd:rgba(120,160,255,.16);--t:#e8f0ff;--t2:#9db0cd;--t3:#6b7d9c;--blue:#4fd1ff}
@@ -99,17 +99,21 @@ Ve všem, co se týká osobních údajů, nás zastihnete na <a href="mailto:${S
 o vás automatizovaně — za každým rozhodnutím na naší straně je člověk.</p>
 
 <h2><span>3.</span>Cookies a měření</h2>
-<p>Používáme jen cookies, bez kterých by web nefungoval, a jedno vlastní měření návštěvnosti. Žádné
-reklamní ani sledovací cookies třetích stran na webu nemáme, takže vás neotravujeme lištou se souhlasem.</p>
+<p>Nezbytné cookies používáme vždy — bez nich by web nefungoval (přihlášení, volba jazyka, uložení vaší volby
+o cookies). Měření návštěvnosti a pohybu po webu (statistické cookies a podobné technologie, např. localStorage)
+spustíme <b>jen s vaším souhlasem</b>, který dáváte v liště při první návštěvě. Reklamní cookies třetích stran nepoužíváme.
+Souhlas můžete kdykoli změnit nebo odvolat: <a href="#" data-cc-nastaveni>Nastavení cookies</a>.</p>
 <div class="tw"><table>
-<thead><tr><th>Cookie</th><th>K čemu</th><th>Jak dlouho</th></tr></thead>
+<thead><tr><th>Cookie</th><th>Kategorie</th><th>K čemu</th><th>Jak dlouho</th></tr></thead>
 <tbody>
-<tr><td>lm_sid</td><td>Anonymní označení prohlížeče, aby se návštěvy nepočítaly pořád dokola jako nové.</td><td>1 rok</td></tr>
-<tr><td>lm_tl</td><td>Označení z jedinečného odkazu, který jsme vám poslali — poznáme, že jste to vy.</td><td>1 rok</td></tr>
-<tr><td>lm_acc</td><td>Přihlášení k účtu. Vzniká, jen když se přihlásíte.</td><td>30 dní</td></tr>
+<tr><td>cc_v1</td><td>nezbytná</td><td>Uloží vaši volbu souhlasu s cookies.</td><td>180 dní</td></tr>
+<tr><td>lm_acc</td><td>nezbytná</td><td>Přihlášení k účtu. Vzniká, jen když se přihlásíte.</td><td>30 dní</td></tr>
+<tr><td>lm_lang</td><td>nezbytná</td><td>Zapamatuje zvolený jazyk webu.</td><td>1 rok</td></tr>
+<tr><td>lm_sid</td><td>statistická (se souhlasem)</td><td>Anonymní označení prohlížeče pro měření návštěvnosti a pohybu po webu.</td><td>1 rok</td></tr>
+<tr><td>lm_tl</td><td>statistická (se souhlasem)</td><td>Označení z jedinečného odkazu, který jsme vám poslali — poznáme, že jste to vy.</td><td>1 rok</td></tr>
 </tbody></table></div>
-<p>Cookies můžete kdykoli smazat v nastavení prohlížeče. Web pak bude fungovat dál, jen se budete
-muset znovu přihlásit a nebudeme vědět, že jste tu už byli.</p>
+<p>Po odvolání souhlasu měření přestane a statistické identifikátory z prohlížeče smažeme. Cookies můžete
+také kdykoli smazat v nastavení prohlížeče.</p>
 
 <h2><span>4.</span>Komu se údaje dostanou</h2>
 <p>Nikomu je neprodáváme a nepředáváme je k cizímu marketingu. Pracují pro nás ale dodavatelé,
@@ -175,6 +179,7 @@ U podstatné změny vás upozorníme e-mailem, pokud na vás kontakt máme.</p>
   a.addEventListener('click',function(e){if(history.length>1){e.preventDefault();history.back();}});
 })();
 </script>
+<script src="/cookie-consent.js" data-policy="/gdpr" data-accent="#2f7bff" data-bez-marketingu></script>
 </body></html>`;
 }
 

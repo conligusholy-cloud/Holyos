@@ -43,6 +43,7 @@ app.get('/', w(async (req, res) => posli(res, S.domu(await H.obsah(), !!akcionar
 app.get('/oznameni', w(async (req, res) => posli(res, S.oznameni(await H.obsah(), !!akcionar(req)), true)));
 app.get('/dokumenty', w(async (req, res) => posli(res, S.dokumenty(await H.obsah(), !!akcionar(req)), true)));
 app.get('/kontakt', w(async (req, res) => posli(res, S.kontakt(await H.obsah(), !!akcionar(req)), true)));
+app.get('/zasady', w(async (req, res) => posli(res, S.zasady(await H.obsah(), !!akcionar(req)), true)));
 
 // Akcionářský účet: /akcionar (přehled) a /akcionar/<sekce>
 const ucet = (sekce) => w(async (req, res) => {

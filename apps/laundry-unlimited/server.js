@@ -369,7 +369,12 @@ if(window.CompressionStream){try{var cs=new Blob([body]).stream().pipeThrough(ne
 fetch('/rr',{method:'POST',body:body}).catch(function(){})}
 var s=document.createElement('script');s.src='/rr/rrweb-record.min.js';s.async=true;s.onload=function(){try{rrwebRecord({emit:function(e){buf.push(e);if(buf.length>400)send(false)},maskInputOptions:{password:true},sampling:{mousemove:60,scroll:150,input:'last'},recordCanvas:false,collectFonts:false});
 setInterval(function(){send(false)},5000);addEventListener('pagehide',function(){send(true)});document.addEventListener('visibilitychange',function(){if(document.hidden)send(true)})}catch(x){}};document.head.appendChild(s)}catch(e){}})();`;
-const TRACK_TAG = `<script>${TRACK_JS}</script><script>${REPLAY_JS}</script>`;
+// Měření i záznam běží až po souhlasu se statistickými cookies (cookie-consent.js); při odvolání se lu_vid smaže
+const TRACK_TAG = `<script>cc.po('stat',function(){${TRACK_JS}});cc.po('stat',function(){${REPLAY_JS}});
+addEventListener('cc:zmena',function(e){if(!e.detail.stat){document.cookie='lu_vid=; Path=/; Max-Age=0';try{sessionStorage.removeItem('lu_sid')}catch(x){}}});</script>`;
+const ZS = require('./zasady');
+const ccTag = (base) => `<script src="/cookie-consent.js" data-policy="${base}/privacy" data-accent="#2f7bff" data-bez-marketingu></script>`;
+const PRIV = { cs: 'Ochrana osobních údajů a cookies', en: 'Privacy & cookies', pl: 'Prywatność i cookies', de: 'Datenschutz & Cookies' };
 const TRACK_TYPES = ['view', 'click', 'scroll', 'section', 'field', 'time'];
 // Připojí historii návštěvníka (cookie lu_vid) k leadu — i zpětně
 async function linkVisitor(req, token) {
@@ -394,7 +399,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : alts}<meta name="theme-co
 <nav><a class="hide" href="${base}/#about">${esc(t.nav_about)}</a><a class="hide" href="${base}/#machines">${esc(t.nav_machines)}</a><a class="hide" href="${base}/#model">${esc(t.nav_model)}</a><a class="hide" href="${base}/#offer">${esc(t.nav_offer)}</a><a class="hide" href="${base}/#who">${esc(t.nav_who)}</a>
 <div class="lang">${sw}</div><a class="btn" href="${base}/apply"><span>${esc(t.nav_apply)}${CHEV}</span></a><a class="lgi" href="${base}/login" rel="nofollow" aria-label="${esc((LG[lang] || LG.en).h)}" title="${esc((LG[lang] || LG.en).h)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></a></nav></div></div>
 ${body}
-<footer><div class="wrap"><b>Laundry Unlimited</b> — ${esc(t.foot.replace(/^Laundry Unlimited\s*·\s*/, ''))}</div></footer>
+<footer><div class="wrap"><b>Laundry Unlimited</b> — ${esc(t.foot.replace(/^Laundry Unlimited\s*·\s*/, ''))}<span style="display:block;margin-top:8px;font-size:13px"><a href="${base}/privacy" style="color:inherit">${esc(PRIV[lang] || PRIV.en)}</a> · <a href="#" data-cc-nastaveni style="color:inherit"></a></span></div></footer>
 <script>(function(){var els=[].slice.call(document.querySelectorAll('.rv')),pg=document.getElementById('prog'),sf=document.getElementById('sfill'),st=document.getElementById('steps');
 function up(){var h=document.documentElement.scrollHeight-innerHeight;pg.style.width=(h>0?scrollY/h*100:0)+'%';if(sf&&st){var r=st.getBoundingClientRect(),p=Math.max(0,Math.min(1,(innerHeight*.75-r.top)/(r.height+innerHeight*.2)));st.style.setProperty('--p',(p*100)+'%')}}
 addEventListener('scroll',up,{passive:true});up();
@@ -403,7 +408,7 @@ var fine=matchMedia('(hover:hover) and (pointer:fine)').matches&&!matchMedia('(p
 if(fine){document.addEventListener('pointermove',function(e){var g=e.target.closest&&e.target.closest('.gl');if(g){var r=g.getBoundingClientRect();g.style.setProperty('--mx',(e.clientX-r.left)+'px');g.style.setProperty('--my',(e.clientY-r.top)+'px')}
 var t=e.target.closest&&e.target.closest('.tilt');if(t){var q=t.getBoundingClientRect(),x=(e.clientX-q.left)/q.width-.5,y=(e.clientY-q.top)/q.height-.5;t.style.transition='transform .1s';t.style.transform='perspective(900px) rotateY('+(x*7)+'deg) rotateX('+(-y*7)+'deg) translateZ(0)'}});
 document.addEventListener('pointerout',function(e){var t=e.target.closest&&e.target.closest('.tilt');if(t&&!t.contains(e.relatedTarget)){t.style.transition='transform .6s cubic-bezier(.16,1,.3,1)';t.style.transform=''}})}
-})()</script>${noindex ? '' : TRACK_TAG}
+})()</script>${ccTag(base)}${noindex ? '' : TRACK_TAG}
 </body></html>`;
 }
 
@@ -571,6 +576,18 @@ app.use((req, res, next) => {
 // ── Veřejné stránky ────────────────────────────────────────────────────────
 app.get('/', (req, res) => res.send(landing(req.lang)));
 app.get('/apply', (req, res) => res.send(applyPage(req.lang)));
+app.get('/privacy', (req, res) => res.send(page({ lang: req.lang, title: (PRIV[req.lang] || PRIV.en) + ' — Laundry Unlimited', canonicalPath: '/privacy',
+  body: `<style>${ZS.ZASADY_CSS}.zasady{color:#c9d6ea}.zasady h1,.zasady h2,.zasady b{color:#fff}.zasady a{color:#4fd1ff}</style><div class="page"><div class="wrap">${ZS.zasadyHtml({ lang: req.lang, web: 'laundry-unlimited (franšízový web)',
+    zpracovani: [
+      { ucel: { cs: 'Vyřízení poptávky a jednání o franšíze', en: 'Handling your enquiry and franchise negotiations' }, udaje: { cs: 'jméno, e-mail, telefon, firma, země, město, odpovědi z dotazníku', en: 'name, e-mail, phone, company, country, city, questionnaire answers' }, zaklad: 'smlouva', doba: { cs: '3 roky od posledního kontaktu', en: '3 years from last contact' } },
+      { ucel: { cs: 'Partnerský portál (přihlášení)', en: 'Partner portal (login)' }, udaje: { cs: 'e-mail, jméno, záznamy o přihlášení', en: 'e-mail, name, login records' }, zaklad: 'smlouva', doba: { cs: 'po dobu spolupráce + 3 roky', en: 'for the duration of the cooperation + 3 years' } },
+      { ucel: { cs: 'Statistika návštěvnosti a záznam průchodu webem (jen se souhlasem)', en: 'Visit statistics and recording of website use (consent only)' }, udaje: { cs: 'anonymní ID prohlížeče, navštívené stránky, kliknutí, posun, záznam obrazovky (bez hesel); po odeslání poptávky propojeno s vaším kontaktem', en: 'anonymous browser ID, pages visited, clicks, scrolling, screen recording (no passwords); linked to your contact after you send an enquiry' }, zaklad: 'souhlas', doba: { cs: '12 měsíců', en: '12 months' } },
+    ],
+    cookies: [ZS.COOKIE_SOUHLAS,
+      { nazev: 'lu_admin, lu_user', kat: 'nez', ucel: { cs: 'Přihlášení do administrace / partnerského portálu.', en: 'Login to the admin / partner portal.' }, doba: { cs: '8 hodin / 30 dní', en: '8 hours / 30 days' } },
+      { nazev: 'lu_vid', kat: 'stat', ucel: { cs: 'Anonymní ID návštěvníka pro statistiku a záznam návštěvy.', en: 'Anonymous visitor ID for statistics and visit recording.' }, doba: { cs: '12 měsíců', en: '12 months' } },
+      { nazev: 'lu_sid (sessionStorage)', kat: 'stat', ucel: { cs: 'Rozlišení jedné návštěvy.', en: 'Identifies a single visit.' }, doba: { cs: 'do zavření prohlížeče', en: 'until the browser is closed' } }],
+    prijemci: [ZS.PRIJEMCI.railway, ZS.PRIJEMCI.ses, ZS.PRIJEMCI.ms] })}</div></div>` })));
 app.get('/thanks', (req, res) => res.send(simplePage(req.lang, T[req.lang].thanks_h, T[req.lang].thanks_p, '/thanks')));
 app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: ' + PUBLIC_URL + '/sitemap.xml\n'));
 app.get('/sitemap.xml', (req, res) => {

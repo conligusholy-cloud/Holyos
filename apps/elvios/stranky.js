@@ -93,8 +93,7 @@ function layout({ o, cesta, titulek, popis, telo, akcionar }) {
 <meta name="description" content="${esc(popis || '')}"><meta name="theme-color" content="#003D29">
 <link rel="icon" href="/img/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <meta property="og:title" content="${esc(sp.nazev || 'Elvios Corp a.s.')}"><meta property="og:image" content="/img/og.jpg"><meta property="og:description" content="Building the future. Creating lasting value.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Lato:wght@400;700&family=Merriweather:ital@1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/img/fonty/fonty.css">
 <style>${CSS}</style></head><body>
 <header><div class="wrap hd"><a class="logo" href="/" aria-label="${esc(sp.nazev || 'Elvios Corp a.s.')}"><span class="mk"><i>E</i><b></b><em>C</em></span><span class="wm">ELVIOS CORP</span></a>
 <button class="burger" type="button" aria-label="Menu" onclick="document.querySelector('nav').classList.toggle('open')">☰</button>
@@ -104,7 +103,7 @@ ${telo}
 <div><span class="mk" style="font-size:34px"><i>E</i><b></b><em>C</em></span><div class="wm" style="margin:10px 0 4px">ELVIOS CORP</div><div class="slogan">Building the future. Creating lasting value.</div>${socialni(sp)}<br><b>${esc(sp.nazev || 'Elvios Corp a.s.')}</b><br>${sp.sidlo ? esc(sp.sidlo) + '<br>' : ''}${sp.ico ? 'IČO ' + esc(sp.ico) : ''}${sp.dic ? ' · DIČ ' + esc(sp.dic) : ''}${sp.spisova_znacka ? '<br>' + esc(sp.spisova_znacka) : ''}</div>
 <div><b>Web</b><br><a href="/oznameni">Oznámení</a><br><a href="/dokumenty">Dokumenty</a><br><a href="/akcionar">Pro akcionáře</a></div>
 ${sp.email || sp.telefon ? `<div><b>Kontakt</b><br>` : '<div>'}${sp.email ? `<a href="mailto:${esc(sp.email)}">${esc(sp.email)}</a><br>` : ''}${sp.telefon ? esc(sp.telefon) : ''}</div></div>
-<div class="disc">Informace na tomto webu mají informativní charakter a nejsou nabídkou ani výzvou k úpisu či koupi cenných papírů. © ${new Date().getFullYear()} ${esc(sp.nazev || 'Elvios Corp a.s.')}</div></div></footer>
+<div class="disc"><a href="/zasady">Ochrana osobních údajů a cookies</a><br>Informace na tomto webu mají informativní charakter a nejsou nabídkou ani výzvou k úpisu či koupi cenných papírů. © ${new Date().getFullYear()} ${esc(sp.nazev || 'Elvios Corp a.s.')}</div></div></footer>
 </body></html>`;
 }
 
@@ -150,4 +149,19 @@ function portal(o, d) {
 }
 const chyba = (o, nadpis, text) => layout({ o, titulek: nadpis, telo: `<section><div class="wrap"><h1>${esc(nadpis)}</h1><p class="lead">${esc(text)}</p><a class="btn" href="/">Na úvod</a></div></section>` });
 
-module.exports = { domu, oznameni, dokumenty, kontakt, prihlaseni, portal, chyba };
+// Zásady ochrany osobních údajů a cookies (jen nezbytné cookies → bez lišty)
+function zasady(o, akc) {
+  const ZS = require('./zasady'), sp = (o && o.spolecnost) || {};
+  const obsah = ZS.zasadyHtml({ lang: 'cs', web: 'www.elvios-corp.com',
+    spravce: { nazev: sp.nazev || 'Elvios Corp a.s.', ico: sp.ico || '29791391', adresa: sp.sidlo || '', email: sp.email || 'info@elvios-corp.com' },
+    zpracovani: [
+      { ucel: { cs: 'Evidence akcionářů a přístup do prostředí pro akcionáře', en: 'Shareholder records and access to the shareholder area' }, udaje: { cs: 'jméno / firma, e-mail, telefon, počet a druh akcií, datum a výše investice, záznamy o přihlášení', en: 'name / company, e-mail, phone, number and class of shares, investment date and amount, login records' }, zaklad: 'zakon', doba: { cs: 'po dobu, kdy jste akcionářem, a dále po dobu stanovenou zákonem', en: 'while you are a shareholder and as required by law afterwards' } },
+      { ucel: { cs: 'Zasílání odkazu pro přihlášení a oznámení akcionářům', en: 'Sending login links and shareholder notices' }, udaje: { cs: 'e-mail, jméno', en: 'e-mail, name' }, zaklad: 'smlouva', doba: { cs: 'po dobu, kdy jste akcionářem', en: 'while you are a shareholder' } },
+      { ucel: { cs: 'Technický provoz a zabezpečení webu', en: 'Operation and security of the website' }, udaje: { cs: 'IP adresa a technické údaje prohlížeče v záznamech serveru', en: 'IP address and browser data in server logs' }, zaklad: 'zajem', doba: { cs: 'nejvýše 30 dní', en: 'up to 30 days' } }],
+    cookies: [{ nazev: 'elv_akc', kat: 'nez', ucel: { cs: 'Přihlášení do prostředí pro akcionáře. Vzniká, jen když se přihlásíte.', en: 'Login to the shareholder area. Set only when you log in.' }, doba: { cs: '30 dní', en: '30 days' } }],
+    prijemci: [ZS.PRIJEMCI.railway, ZS.PRIJEMCI.holyos, ZS.PRIJEMCI.ses, ZS.PRIJEMCI.ms] });
+  return layout({ o, cesta: '/zasady', titulek: 'Ochrana osobních údajů a cookies', popis: 'Jak Elvios Corp a.s. zachází s osobními údaji a cookies.', akcionar: akc,
+    telo: `<section><div class="wrap"><style>${ZS.ZASADY_CSS}</style>${obsah}</div></section>` });
+}
+
+module.exports = { domu, oznameni, dokumenty, kontakt, prihlaseni, portal, chyba, zasady };

@@ -443,7 +443,7 @@ function homePage(lang) {
     + '</main>'
     // ── patička ──
     + '<footer><div class="wrap"><div class="fgrid"><div><a class="logo" href="#top">' + logo(30) + '<span>LAUNDROMATS</span></a><p>' + esc(L.foot.claim) + '</p></div>'
-    + '<div><a class="fl" href="/gdpr">' + esc(L.foot.privacy) + '</a></div></div>'
+    + '<div><a class="fl" href="/gdpr">' + esc(L.foot.privacy) + '</a> <a class="fl" href="#" data-cc-nastaveni></a></div></div>'
     + '<div class="fbot"><span>' + esc(L.foot.rights) + ' ' + new Date().getFullYear() + ' Laundromats</span><span>' + esc(L.foot.claim) + '</span></div></div></footer>'
     + '<script>' + clientJs(L) + '</script><script>' + NETMAP_JS + '</script><script>' + NET_JS + '</script><script>' + LIGHTBOX_JS + '</script><script src="/cesta/track.js" defer></script></body></html>';
 }
