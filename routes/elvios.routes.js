@@ -44,11 +44,11 @@ const VYCHOZI = {
   dividendy: [],
   valne_hromady: [],
   emise: [
-    { id: 'em1', nazev: '1. emise', od: '', do: '', cena: 10000, pocet: 1000, upsano: 6800000, stav: 'probiha', popis: '' },
+    { id: 'em1', nazev: '1. emise', od: '', do: '', cena: 10000, pocet: 2000, upsano: 6800000, stav: 'probiha', popis: '' },
     { id: 'em2', nazev: '2. emise', od: '', do: '', cena: 11000, pocet: 2000, upsano: 0, stav: 'pripravovana', popis: '' },
     { id: 'em3', nazev: '3. emise', od: '', do: '', cena: 12000, pocet: 2000, upsano: 0, stav: 'pripravovana', popis: '' },
-    { id: 'em4', nazev: '4. emise', od: '', do: '', cena: 13000, pocet: 2500, upsano: 0, stav: 'pripravovana', popis: '' },
-    { id: 'em5', nazev: '5. emise', od: '', do: '', cena: 14000, pocet: 2250, upsano: 0, stav: 'pripravovana', popis: '' },
+    { id: 'em4', nazev: '4. emise', od: '', do: '', cena: 13000, pocet: 2000, upsano: 0, stav: 'pripravovana', popis: '' },
+    { id: 'em5', nazev: '5. emise', od: '', do: '', cena: 14000, pocet: 2000, upsano: 0, stav: 'pripravovana', popis: '' },
   ],
   podpora: { email: 'info@elvios-corp.com', telefon: '' },
   // Stránka „Investiční příležitost" v účtu akcionáře (vidí jen přihlášení akcionáři)
@@ -76,6 +76,13 @@ const VYCHOZI = {
   },
 };
 
+// Původní plán emisí (1 000 ks v 1. emisi, celkem 9 750 ks) → nový plán (2 000 ks v každé emisi, celkem 10 000 ks / 120 mil. Kč).
+// Přepíše se jen počet kusů a jen tam, kde plán zůstal beze změny od výchozího — vlastní úpravy v HolyOS se nemění.
+function stareEmise(l) {
+  const stary = { em1: [1000, 10000], em2: [2000, 11000], em3: [2000, 12000], em4: [2500, 13000], em5: [2250, 14000] };
+  if (!Array.isArray(l) || l.length !== 5 || !l.every((x) => x && stary[x.id] && +x.pocet === stary[x.id][0] && +x.cena === stary[x.id][1])) return l;
+  return l.map((x) => Object.assign({}, x, { pocet: 2000 }));
+}
 function ocisti(v) {
   const b = v && typeof v === 'object' ? v : {};
   const sp = b.spolecnost || {}, tx = b.texty || {};
@@ -99,7 +106,7 @@ function ocisti(v) {
       stav: x.stav === 'planovano' ? 'planovano' : 'vyplaceno', popis: s(x.popis, 500) })).filter((x) => x.datum || x.obdobi),
     valne_hromady: pole(b.valne_hromady).slice(0, 200).map((x) => ({ id: s(x.id, 40) || nid('v'), datum: datumOk(x.datum), nazev: s(x.nazev, 200), misto: s(x.misto, 200),
       stav: ['pripravovana', 'svolana', 'probehla'].includes(x.stav) ? x.stav : 'pripravovana', popis: s(x.popis, 5000) })).filter((x) => x.nazev),
-    emise: pole('emise' in b ? b.emise : VYCHOZI.emise).slice(0, 100).map((x) => ({ id: s(x.id, 40) || nid('e'), nazev: s(x.nazev, 200), od: datumOk(x.od), do: datumOk(x.do), cena: des(x.cena),
+    emise: pole('emise' in b ? stareEmise(b.emise) : VYCHOZI.emise).slice(0, 100).map((x) => ({ id: s(x.id, 40) || nid('e'), nazev: s(x.nazev, 200), od: datumOk(x.od), do: datumOk(x.do), cena: des(x.cena),
       pocet: cislo(x.pocet), upsano: des(x.upsano), stav: ['pripravovana', 'probiha', 'ukoncena'].includes(x.stav) ? x.stav : 'pripravovana', popis: s(x.popis, 5000) })).filter((x) => x.nazev),
     podpora: { email: s(b.podpora && b.podpora.email, 160) || VYCHOZI.podpora.email, telefon: s(b.podpora && b.podpora.telefon, 60) },
     investice: (() => {
