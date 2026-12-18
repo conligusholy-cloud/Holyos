@@ -278,8 +278,8 @@ function akcie(d) {
 <div class="mriz2" style="margin-top:18px"><div class="box">${hlavaBox('vrstvy', 'Ocenění')}
 <dl class="pole"><dt>Aktuální cena akcie B</dt><dd>${kcPresne(ak.cena_b)}</dd>${c.A ? `<dt>Aktuální cena akcie A</dt><dd>${kcPresne(ak.cena_a)}</dd>` : ''}<dt>Hodnota mého podílu</dt><dd>${kc(c.hodnota)}</dd>
 ${c.vstup ? `<dt>Investováno</dt><dd>${kc(c.vstup)}</dd><dt>Změna od vstupu</dt><dd class="${c.zmena >= 0 ? 'zel' : ''}">${c.zmena >= 0 ? '+' : ''}${proc(c.zmena, 1)}</dd>` : ''}${a.vstup_datum ? `<dt>Datum vstupu</dt><dd>${datum(a.vstup_datum)}</dd>` : ''}</dl></div>
-<div class="box">${hlavaBox('kolac', 'Podíl ve společnosti')}<dl class="pole"><dt>Akcií B celkem vydáno</dt><dd>${ks(ak.celkem_b)}</dd><dt>Můj podíl na zisku</dt><dd>${proc(c.podil)}</dd>${ak.celkem_a ? `<dt>Akcií A celkem vydáno</dt><dd>${ks(ak.celkem_a)}</dd>` : ''}</dl>
-<p class="pozn">Akcie A jsou zakladatelské s hlasovacím právem, akcie B investorské s podílem na zisku.</p></div></div>
+<div class="box">${hlavaBox('kolac', 'Podíl ve společnosti')}<dl class="pole"><dt>Akcií B celkem vydáno</dt><dd>${ks(ak.celkem_b)}</dd><dt>Můj podíl na zisku</dt><dd>${proc(c.podil)}</dd>${c.A && ak.celkem_a ? `<dt>Akcií A celkem vydáno</dt><dd>${ks(ak.celkem_a)}</dd>` : ''}</dl>
+<p class="pozn">${c.A ? 'Akcie A jsou zakladatelské s hlasovacím právem, akcie B investorské s podílem na zisku.' : 'Investorské akcie B nesou podíl na zisku určeném k výplatě.'}</p></div></div>
 <div class="box" style="margin-top:18px"><div class="h"><h2>Vývoj hodnoty investice</h2></div>${graf(c.body, 'vse')}</div>`;
   return layout(d, 'akcie', 'Moje akcie', telo);
 }
@@ -377,7 +377,7 @@ ${akt ? `<div class="l2" style="color:var(--ink2)">Aktuální emise${akt.stav ==
 <div class="tl2">${akt.stav === 'probiha' ? `<a class="btn zl" href="${zajem}">Mám zájem o úpis ${ic('sipka')}</a>` : ''}<a class="btn" href="/akcionar/emise">Detail emise</a></div>` : '<p class="prazdne">Zatím není vyhlášená žádná emise.</p>'}</div>
 <div class="box"><div class="h"><h2>Plán emisí</h2></div>${em.length ? `<table class="pl">${em.map((x) => `<tr class="${x === akt && x.stav === 'probiha' ? 'on' : ''}"><td><span class="tec"></span></td><td><span class="em">${esc(x.nazev)}</span></td><td>${(+x.pocet || 0).toLocaleString('cs-CZ')}&nbsp;ks × ${kc(x.cena)}</td><td class="r"><b>${mil(objem(x))}</b></td><td>${x.stav === 'probiha' ? '<span class="stit z">Probíhá</span>' : x.stav === 'ukoncena' ? '<span class="stit s">Ukončena</span>' : ''}</td></tr>`).join('')}
 <tr class="sum"><td></td><td>Celkem</td><td>${em.reduce((s2, x) => s2 + (+x.pocet || 0), 0).toLocaleString('cs-CZ')}&nbsp;ks</td><td class="r">${mil(em.reduce((s2, x) => s2 + objem(x), 0))}</td><td></td></tr></table>` : '<p class="prazdne">Plán emisí zatím není zveřejněný.</p>'}</div>
-<div class="box"><div class="h">${ic('div')}<h2>Dividenda</h2></div><div class="dv"><div><small>Rozdělení zisku k výplatě</small><div class="vv">${esc(String(c0.pB))}&nbsp;%</div><div>investorské akcie B</div><div style="margin-top:6px;font-size:14px;color:var(--ink2)">${esc(String(c0.pA))}&nbsp;% zakladatelské akcie A</div>${iv.vyplatni_politika ? `<div style="margin-top:6px;font-size:13px;color:var(--ink2)">výplatní politika ${esc(iv.vyplatni_politika)} ${esc(iv.vyplatni_popis)}</div>` : ''}</div>
+<div class="box"><div class="h">${ic('div')}<h2>Dividenda</h2></div><div class="dv"><div><small>Rozdělení zisku k výplatě</small><div class="vv">${esc(String(c0.pB))}&nbsp;%</div><div>investorské akcie B</div>${c0.A ? `<div style="margin-top:6px;font-size:14px;color:var(--ink2)">${esc(String(c0.pA))}&nbsp;% zakladatelské akcie A</div>` : ''}${iv.vyplatni_politika ? `<div style="margin-top:6px;font-size:13px;color:var(--ink2)">výplatní politika ${esc(iv.vyplatni_politika)} ${esc(iv.vyplatni_popis)}</div>` : ''}</div>
 ${iv.vynos ? `<div><small>${esc(iv.vynos_popis)}</small><div class="vy">${esc(iv.vynos)}</div></div>` : ''}</div><p class="pozn" style="margin-top:12px">Výplata dividendy závisí na hospodářském výsledku a rozhodnutí valné hromady. Orientační výnos není zaručený.</p></div>
 </div>
 <div class="inv2">
@@ -391,7 +391,9 @@ ${(iv.statistiky || []).length ? `<div class="stat">${iv.statistiky.map((x, i) =
 }
 
 function trh(d) {
-  const t = d.trh || { nabidky: [], moje: [] }, c = spocti(d), pod = d.podpora || {};
+  const c = spocti(d), pod = d.podpora || {}, t0 = d.trh || { nabidky: [], moje: [] };
+  // Zakladatelské akcie A vidí jen ten, kdo je sám má
+  const t = c.A ? t0 : Object.assign({}, t0, { nabidky: (t0.nabidky || []).filter((x) => x.druh !== 'A') });
   const m = String(d.zprava || ''), msg = m ? `<div class="box" style="margin-bottom:16px;border-color:${m.startsWith('ok:') ? '#9fd3b5' : '#e8b4a8'};background:${m.startsWith('ok:') ? '#eef8f2' : '#fdf0ec'}">${esc(m.replace(/^(ok|err):/, ''))}</div>` : '';
   const typ = (x) => x.typ === 'prodej' ? '<span class="stit">Prodám</span>' : '<span class="stit z">Koupím</span>';
   const stavy = { aktivni: ['Zveřejněná', ''], stazena: ['Stažená', 's'], vyprsela: ['Vypršela', 's'], uzavrena: ['Uzavřená', 's'], skryta: ['Skrytá', 's'] };
@@ -406,7 +408,7 @@ ${x.poznamka ? `<tr class="pozn-r"><td colspan="8">${esc(x.poznamka)}</td></tr>`
 <div class="mriz2">
 <div class="box">${hlavaBox('kufr', 'Nová nabídka')}<form method="post" action="/akcionar/trh" class="trh-form">
 <label>Chci<select name="typ"><option value="prodej">prodat akcie</option><option value="nakup">koupit akcie</option></select></label>
-<label>Druh akcií<select name="druh"><option value="B">Akcie B (investorské)</option><option value="A"${c.A && !c.B ? ' selected' : ''}>Akcie A (zakladatelské)</option></select></label>
+<label>Druh akcií<select name="druh"><option value="B">Akcie B (investorské)</option>${c.A ? `<option value="A"${!c.B ? ' selected' : ''}>Akcie A (zakladatelské)</option>` : ''}</select></label>
 <label>Počet akcií<input name="pocet" type="number" min="1" step="1" required></label>
 <label>Cena za 1 akcii (Kč)<input name="cena" type="number" min="1" step="0.01" required></label>
 <label class="cel">Poznámka (nepovinné)<textarea name="poznamka" maxlength="500" rows="2" placeholder="např. lze i po částech, preferuji převod do konce měsíce…"></textarea></label>
