@@ -18,7 +18,7 @@
 const { prisma: defaultPrisma } = require('../../config/database');
 const { scoreCandidate } = require('../../mcp-servers/people-server');
 const { syncBatchOperationToVelin } = require('./velin-bridge');
-const { loadApprovedAbsences, isAway } = require('./absence');
+const { loadApprovedAbsences, isAway, zamestnanWhere } = require('./absence');
 
 // Minimální skóre, aby se kandidát automaticky přiřadil. Pod tímto prahem
 // Mistr nepřiřadí a označí operaci jako "nezbyl vhodný kolega" — admin se
@@ -58,7 +58,8 @@ async function autoAssignBatch(batchId, opts = {}) {
 
   // 2) Načti všechny aktivní Velín-kolegy jednou (pro všechny operace)
   const people = await prisma.person.findMany({
-    where: { active: true, velin_devices: { some: { active: true } } },
+    // Bývalé zaměstnance (ukončený pracovní poměr) Mistr nenabízí. (Požadavek #173)
+    where: Object.assign(zamestnanWhere(), { velin_devices: { some: { active: true } } }),
     select: {
       id: true,
       first_name: true,
@@ -278,7 +279,7 @@ async function suggestReplacementForBlockedOp(batchOpId, opts = {}) {
   // Najdi náhradníka (vyloučit blokujícího)
   const people = await prisma.person.findMany({
     where: {
-      active: true,
+      ...zamestnanWhere(),
       velin_devices: { some: { active: true } },
       id: blockedPersonId ? { not: blockedPersonId } : undefined,
     },

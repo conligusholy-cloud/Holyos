@@ -29,7 +29,7 @@
 
 const { prisma: defaultPrisma } = require('../../config/database');
 const { getShiftConfig, loadShiftConfig, consumeShift, nextShiftStart } = require('./shift-calendar');
-const { loadApprovedAbsences, isAway } = require('./absence');
+const { loadApprovedAbsences, isAway, zamestnanWhere } = require('./absence');
 
 const ACTIVE_BATCH_STATUSES = ['planned', 'released', 'in_progress', 'paused'];
 
@@ -189,6 +189,10 @@ function pickAssignees(op, ctx, n, start, end, personBusy, absences) {
  * Pre-load všech dat potřebných pro assignment v 1 batchi (3 queries místo N+1).
  */
 async function loadAssignmentContext(tx, operationIds, workstationIds) {
+  // Kdo u nás ještě pracuje. Dřív stačilo `active: true`, jenže to je měkké
+  // smazání osoby — člověk s ukončeným pracovním poměrem zůstává aktivní a
+  // plánovač ho dál nabízel do výroby. (Požadavek #173)
+  const lideVePraci = zamestnanWhere();
   const requiredByOp = new Map();
   const personsByComp = new Map();
   const workersByWs = new Map();
@@ -196,7 +200,7 @@ async function loadAssignmentContext(tx, operationIds, workstationIds) {
 
   if (operationIds.length > 0) {
     const allowed = await tx.operationAllowedPerson.findMany({
-      where: { operation_id: { in: operationIds }, person: { active: true } },
+      where: { operation_id: { in: operationIds }, person: lideVePraci },
       select: { operation_id: true, priority: true, person: { select: { id: true, first_name: true, last_name: true } } },
       orderBy: { priority: 'asc' },
     });
@@ -215,7 +219,7 @@ async function loadAssignmentContext(tx, operationIds, workstationIds) {
     const allCompIds = [...new Set(reqs.map(r => r.competency_id))];
     if (allCompIds.length > 0) {
       const wcs = await tx.workerCompetency.findMany({
-        where: { competency_id: { in: allCompIds }, person: { active: true } },
+        where: { competency_id: { in: allCompIds }, person: lideVePraci },
         select: {
           competency_id: true,
           level: true,
@@ -235,7 +239,7 @@ async function loadAssignmentContext(tx, operationIds, workstationIds) {
 
   if (workstationIds.length > 0) {
     const wws = await tx.workstationWorker.findMany({
-      where: { workstation_id: { in: workstationIds }, person: { active: true } },
+      where: { workstation_id: { in: workstationIds }, person: lideVePraci },
       select: {
         workstation_id: true,
         is_primary: true,

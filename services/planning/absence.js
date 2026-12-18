@@ -128,7 +128,50 @@ async function findPlannedConflicts(prisma, request) {
   }
 }
 
+// ─── Kdo u nás ještě pracuje (požadavek #173) ────────────────────────────────
+// Do plánu práce nesmí člověk, kterému pracovní poměr skončil dřív, než se plán
+// generuje. Nestačí se spolehnout na `active` (to je měkké smazání osoby) ani na
+// typ 'former' — ten se přepisuje až při čtení seznamu lidí v HR, takže v době
+// plánování může být zastaralý. Rozhoduje proto přímo `Person.end_date`.
+//
+// Poslední den poměru se ještě počítá: kdo končí dnes, dnes pracuje.
+//
+// POZOR — TZ: `end_date` je Prisma @db.Date, tedy půlnoc v UTC. Porovnávat ho
+// s `new Date().setHours(0,0,0,0)` by v Praze mířilo na předešlý den (stejná past
+// jako u docházky), proto se bere půlnoc UTC dnešního PRAŽSKÉHO dne.
+function dnesniDenUtc(tz) {
+  const f = new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz || process.env.VELIN_TZ || 'Europe/Prague',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+  });
+  const [r, m, d] = f.format(new Date()).split('-').map(Number);
+  return new Date(Date.UTC(r, m - 1, d));
+}
+
+/**
+ * Podmínka do Prisma `where` nad vazbou na osobu: aktivní a stále zaměstnaný.
+ * Používej všude, kde plánovač vybírá lidi na práci.
+ */
+function zamestnanWhere(kDatu) {
+  const den = kDatu ? new Date(kDatu) : dnesniDenUtc();
+  return {
+    active: true,
+    OR: [{ end_date: null }, { end_date: { gte: den } }],
+  };
+}
+
+/** Totéž pro už načtený objekt osoby (filtrování v paměti). */
+function jesteZamestnan(person, kDatu) {
+  if (!person || person.active === false) return false;
+  if (!person.end_date) return true;
+  const den = kDatu ? new Date(kDatu) : dnesniDenUtc();
+  return new Date(person.end_date).getTime() >= den.getTime();
+}
+
 module.exports = {
+  zamestnanWhere,
+  jesteZamestnan,
+  dnesniDenUtc,
   loadApprovedAbsences,
   isAway,
   awayReason,

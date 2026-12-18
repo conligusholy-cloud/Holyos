@@ -11,6 +11,10 @@
 // Klíčová data: Person + Role + PersonSkillProfile + DeviceRegistration +
 // BatchOperation + TaskAssignment.
 
+// Bývalé zaměstnance (ukončený pracovní poměr) Mistr nenabízí ani neplánuje.
+// Sdílený filtr s plánovačem, ať to na obou stranách znamená totéž. (Požadavek #173)
+const { zamestnanWhere } = require('../../services/planning/absence');
+
 function getPeopleTools() {
   return [
     {
@@ -205,7 +209,7 @@ async function executePeopleTool(toolName, params, prisma) {
 
 async function listVelinPeople(params, prisma) {
   const where = {
-    active: true,
+    ...zamestnanWhere(),
     velin_devices: { some: { active: true } },
   };
   if (params.department) {
@@ -258,7 +262,7 @@ async function getTodayWorkload(params, prisma) {
   const dayEnd = endOfDay(day);
 
   // Lidé s aktivním zařízením (nebo explicitní seznam)
-  const peopleWhere = { active: true };
+  const peopleWhere = zamestnanWhere();
   if (Array.isArray(params.person_ids) && params.person_ids.length > 0) {
     peopleWhere.id = { in: params.person_ids };
   } else {
@@ -384,9 +388,9 @@ async function findBestPersonForTask(params, prisma) {
   });
   if (!op) throw new Error(`BatchOperation ${opId} nenalezena`);
 
-  // Všichni aktivní Velín-kolegové
+  // Všichni aktivní Velín-kolegové (bez těch s ukončeným pracovním poměrem)
   const people = await prisma.person.findMany({
-    where: { active: true, velin_devices: { some: { active: true } } },
+    where: { ...zamestnanWhere(), velin_devices: { some: { active: true } } },
     select: {
       id: true, first_name: true, last_name: true,
       role: { select: { name: true } },
