@@ -20,7 +20,8 @@ const T = {
     nazev: 'Název', kat: 'Kategorie', kat_nez: 'Nezbytná', kat_stat: 'Statistická', kat_mkt: 'Marketingová', zmenit: 'Změnit nastavení cookies',
     zadne_cookies: 'Tento web nepoužívá žádné statistické ani marketingové cookies, proto se vás na souhlas neptá.',
     tretistrany_h: 'Služby třetích stran', prijemci_h: 'Komu údaje předáváme',
-    prijemci_p: 'Údaje zpracovávají pouze naši pracovníci a dodavatelé, kteří pro nás zajišťují provoz (zpracovatelé), vždy na základě smlouvy:',
+    prijemci_p: 'Údaje nikomu neprodáváme a nepředáváme je k cizímu marketingu. Zpracovávají je naši pracovníci a dodavatelé, kteří pro nás zajišťují provoz, a to jen podle našich pokynů a na základě smlouvy:',
+    prijemci_p2: 'Část dodavatelů může sídlit mimo Evropskou unii. Předání je v takovém případě kryto standardními smluvními doložkami schválenými Evropskou komisí nebo rozhodnutím o odpovídající ochraně. Údaje předáme i státním orgánům, pokud nám to uloží zákon.',
     prava_h: 'Vaše práva',
     prava: ['přístup ke svým údajům a jejich kopii', 'oprava nepřesných údajů', 'výmaz („právo být zapomenut“)', 'omezení zpracování', 'přenositelnost údajů', 'námitka proti zpracování založenému na oprávněném zájmu', 'odvolání souhlasu kdykoli, bez vlivu na zpracování před odvoláním'],
     prava_p: 'Práva uplatníte e-mailem na {email}. Odpovíme nejpozději do jednoho měsíce. Máte také právo podat stížnost u Úřadu pro ochranu osobních údajů (www.uoou.cz).',
@@ -36,7 +37,8 @@ const T = {
     nazev: 'Name', kat: 'Category', kat_nez: 'Necessary', kat_stat: 'Statistics', kat_mkt: 'Marketing', zmenit: 'Change cookie settings',
     zadne_cookies: 'This website uses no statistics or marketing cookies, so it does not ask for consent.',
     tretistrany_h: 'Third-party services', prijemci_h: 'Who receives the data',
-    prijemci_p: 'Data is processed only by our staff and by suppliers who run the service for us (processors), always under a contract:',
+    prijemci_p: 'We do not sell your data or pass it on for third-party marketing. It is processed by our staff and by suppliers who run the service for us, only on our instructions and under a contract:',
+    prijemci_p2: 'Some suppliers may be based outside the European Union. Such transfers are covered by standard contractual clauses approved by the European Commission or by an adequacy decision. We will also disclose data to public authorities where required by law.',
     prava_h: 'Your rights',
     prava: ['access to your data and a copy of it', 'rectification of inaccurate data', 'erasure (“right to be forgotten”)', 'restriction of processing', 'data portability', 'objection to processing based on legitimate interest', 'withdrawal of consent at any time, without affecting processing before withdrawal'],
     prava_p: 'You can exercise your rights by e-mail at {email}. We will reply within one month. You also have the right to lodge a complaint with the data protection authority (in the Czech Republic: www.uoou.cz).',
@@ -62,7 +64,7 @@ ${zpr ? `<h2>${esc(t.zprac_h)}</h2><div class="zas-tab"><table><thead><tr><th>${
 <h2>${esc(t.cookies_h)}</h2>${maVolitelne ? `<p>${esc(t.cookies_p)} <a href="#" data-cc-nastaveni>${esc(t.zmenit)}</a></p>` : `<p>${esc(t.zadne_cookies)}</p>`}
 ${ck ? `<div class="zas-tab"><table><thead><tr><th>${esc(t.nazev)}</th><th>${esc(t.kat)}</th><th>${esc(t.ucel)}</th><th>${esc(t.doba)}</th></tr></thead><tbody>${ck}</tbody></table></div>` : ''}
 ${(cfg.tretistrany || []).length ? `<h2>${esc(t.tretistrany_h)}</h2><ul>${cfg.tretistrany.map((x) => `<li>${esc(tx(x))}</li>`).join('')}</ul>` : ''}
-${(cfg.prijemci || []).length ? `<h2>${esc(t.prijemci_h)}</h2><p>${esc(t.prijemci_p)}</p><ul>${cfg.prijemci.map((x) => `<li>${esc(tx(x))}</li>`).join('')}</ul>` : ''}
+${(cfg.prijemci || []).length ? `<h2>${esc(t.prijemci_h)}</h2><p>${esc(t.prijemci_p)}</p><ul>${cfg.prijemci.map((x) => `<li>${esc(tx(x))}</li>`).join('')}</ul><p>${esc(t.prijemci_p2)}</p>` : ''}
 <h2>${esc(t.prava_h)}</h2><ul>${t.prava.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p>${esc(t.prava_p.replace('{email}', sp.email))}</p>
 <h2>${esc(t.zmeny_h)}</h2><p>${esc(t.zmeny_p)}</p></div>`;
 }
@@ -70,10 +72,10 @@ const ZASADY_CSS = '.zasady{max-width:860px;margin:0 auto;line-height:1.65}.zasa
 
 // Společné položky
 const PRIJEMCI = {
-  railway: { cs: 'Railway Corporation (USA) — hosting webu; předání do USA na základě standardních smluvních doložek / rámce EU–USA', en: 'Railway Corporation (USA) — website hosting; transfer to the USA under standard contractual clauses / EU–US Data Privacy Framework' },
-  ses: { cs: 'Amazon Web Services EMEA SARL (datacentrum ve Frankfurtu) — odesílání e-mailů', en: 'Amazon Web Services EMEA SARL (Frankfurt data centre) — sending e-mails' },
-  ms: { cs: 'Microsoft Ireland Operations Ltd. — firemní e-mail', en: 'Microsoft Ireland Operations Ltd. — company e-mail' },
-  holyos: { cs: 'interní systém HolyOS provozovaný správcem (databáze u Railway)', en: 'the controller’s internal HolyOS system (database hosted at Railway)' },
+  railway: { cs: 'poskytovatel serverů a cloudových služeb, na kterých web a náš systém běží', en: 'the provider of servers and cloud services on which the website and our system run' },
+  ses: { cs: 'poskytovatel služby pro odesílání e-mailů', en: 'the provider of the e-mail sending service' },
+  ms: { cs: 'poskytovatel firemního e-mailu a kancelářských služeb', en: 'the provider of company e-mail and office services' },
+  holyos: { cs: 'náš interní systém pro správu zákazníků a provozu', en: 'our internal system for managing customers and operations' },
 };
 const COOKIE_SOUHLAS = { nazev: 'cc_v1', kat: 'nez', ucel: { cs: 'Uloží vaši volbu souhlasu s cookies.', en: 'Stores your cookie consent choice.' }, doba: { cs: '180 dní', en: '180 days' } };
 

@@ -64,7 +64,7 @@ function handle(req, res) {
         { nazev: 'bs_lang', kat: 'nez', ucel: { cs: 'Zapamatuje zvolený jazyk webu.', en: 'Remembers the chosen language.' }, doba: { cs: '1 rok', en: '1 year' } },
         { nazev: 'bs_vid', kat: 'stat', ucel: { cs: 'Anonymní ID návštěvníka pro statistiku návštěvnosti.', en: 'Anonymous visitor ID for visit statistics.' }, doba: { cs: '12 měsíců', en: '12 months' } },
         { nazev: 'bs_s (sessionStorage)', kat: 'stat', ucel: { cs: 'Rozlišení jedné návštěvy.', en: 'Identifies a single visit.' }, doba: { cs: 'do zavření prohlížeče', en: 'until the browser is closed' } }],
-      tretistrany: [{ cs: 'Mapa: podklad Esri (ArcGIS) a knihovna Leaflet z cdnjs (Cloudflare) — při zobrazení mapy se jim předá vaše IP adresa; cookies nenastavují.', en: 'Map: Esri (ArcGIS) base map and the Leaflet library from cdnjs (Cloudflare) — your IP address is passed to them when the map loads; they set no cookies.' }],
+      tretistrany: [{ cs: 'Mapa: mapové podklady a knihovna pro zobrazení mapy se načítají od externích poskytovatelů — při zobrazení mapy se jim předá vaše IP adresa; cookies nenastavují.', en: 'Map: map tiles and the map library are loaded from external providers — your IP address is passed to them when the map loads; they set no cookies.' }],
       prijemci: [ZS.PRIJEMCI.railway, ZS.PRIJEMCI.holyos, ZS.PRIJEMCI.ms] });
     const titul = lang === 'cs' ? 'Ochrana osobních údajů a cookies — Best Series' : 'Privacy & cookies — Best Series';
     const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titul}</title><link rel="icon" href="/favicon.ico">
