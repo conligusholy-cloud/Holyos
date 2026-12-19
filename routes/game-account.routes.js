@@ -724,6 +724,7 @@ const MESIC_MS = 43200000;        // herní měsíc = 12 skutečných hodin
 // požadavku (4 MB o pár řádků výš), jinak by uložení spadlo dřív, než se
 // k téhle kontrole dostane, a hráč by místo srozumitelné hlášky dostal mlčení.
 const { STAV_MAX, velikostStavu } = require('../services/game/limity');
+const MESTA = require('../services/game/mesta');
 // Ceny strojů musí sedět s MODELS v public/compounder/game/game.js.
 const CENY_STROJU = { mini: Math.round(35000 * 24.35 * 1.25), flex: Math.round(52000 * 24.35 * 1.25),
   max: Math.round(67000 * 24.35 * 1.25) };
@@ -1226,7 +1227,7 @@ router.post('/account/login', async (req, res, next) => {
     try { hrac = await narokujRef(hrac, (req.body || {}).ref); }
     catch (e) { console.warn('[game] pozvánky při přihlášení:', e.message); }
     setCookie(res, sign(hrac));
-    res.json({ ok: true, player: await pub(hrac), state: hrac.state || null, rev: hrac.state_rev || 0 });
+    res.json({ ok: true, player: await pub(hrac), state: MESTA.stavVen(hrac), rev: hrac.state_rev || 0 });
   } catch (e) { next(e); }
 });
 
@@ -1262,7 +1263,7 @@ router.get('/account/me', requirePlayer, async (req, res, next) => {
     // Odkud se hráč připojuje — doplní se na pozadí, odpověď na to nečeká.
     // Jednou za načtení hry stačí; služba se stejně ptá jen při změně IP.
     require('../services/game/geo').obnov(p, ipOf(req));
-    res.json({ ok: true, player: await pub(p), state: p.state || null, rev: p.state_rev || 0,
+    res.json({ ok: true, player: await pub(p), state: MESTA.stavVen(p), rev: p.state_rev || 0,
       // Žebřík hodností posíláme ze serveru, aby hra v liště neukazovala jiný
       // titul, než jaký u toho hráče vidí ostatní v žebříčku a na burze.
       hodnosti: hodnostiPro(TEXTY.jazykHrace(p)) });
@@ -1656,8 +1657,13 @@ router.put('/account/state', requirePlayer, async (req, res, next) => {
     // jindy místo nich pošle značku; tady se doplní to, co už máme uložené.
     // Kdyby se doplnit nedaly, uložení se odmítne — stav bez měst by hráči
     // vymazal mapu, a to je horší než neuložené kolo.
+    // Hra posílá města jen při změně; jindy pošle značku. Doplní se, aby dál
+    // v téhle routě (dohled, otisk) byl stav úplný — ale do sloupce se pak
+    // NEZAPISUJÍ. Přepisovat megabajt měst při každém uložení je přesně ta
+    // práce navíc, kvůli které se celé stěhování dělá.
+    const mestaBezeZmeny = st.areas === '=';
     if (st.areas === '=') {
-      const mame = (req.player.state || {}).areas;
+      const mame = MESTA.mestaHrace(req.player);
       if (!mame || typeof mame !== 'object') {
         return res.status(409).json({ error: stx(req)('server.posli_cely_stav'), cely: true });
       }
@@ -1678,7 +1684,7 @@ router.put('/account/state', requirePlayer, async (req, res, next) => {
     const akt = Number(req.player.state_rev || 0);
     if (VERZE.konflikt(rev, req.player.state_rev, req.player.state)) {
       return res.status(409).json({ error: stx(req)('server.hra_se_mezitim_ulozila_z_jineho'),
-        rev: akt, state: req.player.state || null });
+        rev: akt, state: MESTA.stavVen(req.player) });
     }
     // Strop je pojistka proti nesmyslu, ne proti velké síti. Do hlášky i do logu
     // patří skutečná velikost — jinak hráč ani my nevíme, o kolik to přeteklo,
@@ -1729,10 +1735,16 @@ router.put('/account/state', requirePlayer, async (req, res, next) => {
     // server poslal totéž znovu a hra si peníze připsala podruhé. Takhle
     // projde buď obojí, nebo nic: stav bez potvrzení neexistuje.
     const vyzvednuto = vyzvedavane;
+    // Města do vlastního sloupce. Dovnitř stavu nepatří: nejsou to data hráče
+    // a u velké sítě jsou to dvě pětiny všeho, co se ukládá. Stará uložená
+    // hra se tímhle uložením přestěhuje sama.
+    const { stav: stavBezMest, mesta: mestaNova } = MESTA.rozdel(st);
+    const mesta = mestaBezeZmeny ? null : mestaNova;
     const [p] = await prisma.$transaction([
       prisma.gamePlayer.update({
         where: { id: req.player.id },
-        data: Object.assign({ state: st, state_at: ted, state_rev: akt + 1 },
+        data: Object.assign({ state: stavBezMest, state_at: ted, state_rev: akt + 1 },
+          mesta ? { areas: mesta } : {},
           odehranyCas(req.player, ted, (req.body || {}).aktivni !== false)),
       }),
     ].concat(vyzvednuto.length ? [

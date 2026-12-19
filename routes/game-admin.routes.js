@@ -4,6 +4,7 @@
 // Přehled hráčů, objednávek, ceník a statistiky. Vidí to jen lidé, kteří mají
 // přístup do soukromých sekcí (stejné pravidlo jako Best Series 2.0).
 const express = require('express');
+const MESTA = require('../services/game/mesta');
 const router = express.Router();
 const { prisma } = require('../config/database');
 const { requireAuth } = require('../middleware/auth');
@@ -122,10 +123,11 @@ router.get('/players', api(async (req, res) => {
       pradlomatu: units.length,
       // Objednané stroje, které ještě nedorazily (St.orders[].arrivesAt v budoucnu).
       na_ceste: (Array.isArray(st.orders) ? st.orders : []).filter((o) => o && Number(o.arrivesAt) > Date.now()).length,
-      mest: st.areas ? Object.keys(st.areas).length : 0,
-      // Jak velký má uložený stav. Roste hlavně se seznamem prozkoumaných
-      // míst a je to to, co dřív naráželo na strop a tiše blokovalo ukládání.
-      stav_kb: p.state ? Math.round(JSON.stringify(p.state).length / 1024) : 0,
+      mest: Object.keys(MESTA.mestaHrace(p) || {}).length,
+      // Jak velký má uložený stav. Města se do stropu nepočítají a bydlí ve
+      // vlastním sloupci, takže tohle je to, co se o strop doopravdy otírá.
+      stav_kb: p.state ? Math.round(require('../services/game/limity')
+        .velikostStavu(p.state) / 1024) : 0,
       pozvanek: st.refs || 0,
       privedl: PRIV[p.id] || 0,
       privedl_me: p.invited_by_id ? (ZVOU[p.invited_by_id] || ('hráč #' + p.invited_by_id)) : null,
@@ -317,7 +319,9 @@ router.get('/stav-hrace', api(async (req, res) => {
     return res.type('application/json; charset=utf-8').send(JSON.stringify({
       player_id: p.id, nick: p.nick, firma: p.company,
       state_rev: p.state_rev, state_at: p.state_at, zaloha_z: new Date().toISOString(),
-      state: p.state || null
+      // Celý stav i s městy, i když ta bydlí ve vlastním sloupci. Záloha, ze
+      // které by se nedala obnovit mapa, není záloha.
+      state: MESTA.stavVen(p)
     }, null, 2));
   }
   const v = await D.diagnostika(prisma, { hrac: q.hrac });

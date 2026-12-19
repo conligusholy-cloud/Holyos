@@ -25,6 +25,7 @@
 // poplachů, se z meze stane skutečný strop.
 
 'use strict';
+const MESTA = require('./mesta');
 
 const { prisma } = require('../../config/database');
 
@@ -372,7 +373,11 @@ async function prirustek(p, novyStav, vyzvednuto) {
 // vlastní — ta se posouvá po delších krocích a minulé uložení by jí
 // vynechaný interval ztratilo.
 async function ocekavanaZmena(p, st, od, zisk, vyzvednuto, zaklad) {
-  const zakl = zaklad === undefined ? p.state : zaklad;
+  // Města už nebydlí uvnitř stavu, ale ve vlastním sloupci. Porovnávat nový
+  // stav (který je od hry i s městy) proti starému bez nich by znamenalo, že
+  // hráč při KAŽDÉM uložení „prozkoumal" celou mapu znovu a dohled by mu to
+  // počítal jako výdaj, který nesedí.
+  const zakl = zaklad === undefined ? MESTA.stavVen(p) : zaklad;
   const ted = Date.now();
   const naposledy = ted - Math.max(0, od);
   const mesicu = Math.max(0, od) / MESIC_MS;

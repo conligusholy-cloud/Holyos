@@ -1,0 +1,12 @@
+-- Prozkoumaná města ze stavu hry do vlastního sloupce.
+--
+-- Nejsou to data hráče: hra si je stáhla od nás a jen je posílá zpátky. U
+-- velké sítě jsou to ale dvě pětiny celého uloženého stavu (Honza: 1 016 kB
+-- z 2 594 kB), takže se počítala do stropu a cestovala s každým uložením.
+-- Petulakovi se hra kvůli velikosti osm dní neuložila ani jednou.
+--
+-- Data se tu nepřesouvají. Stará uložená hra má města pořád uvnitř `state`,
+-- čte se odtamtud a při prvním uložení se přestěhují sama. Jeden velký UPDATE
+-- přes celou tabulku by u mnohamegabajtových stavů znamenal dlouhý zámek a
+-- nic by tím nezískal.
+ALTER TABLE "game_players" ADD COLUMN IF NOT EXISTS "areas" JSONB;

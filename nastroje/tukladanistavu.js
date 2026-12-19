@@ -126,13 +126,17 @@ function spust(opt) {
     velikostStavu: LIMITY.velikostStavu,
     stx: () => (k) => k,
     VERZE: { konflikt: () => !!opt.konflikt },
+    // Města bydlí ve vlastním sloupci. Skutečná služba, ne atrapa — kdyby
+    // rozdělování stavu přestalo fungovat, musí to spadnout tady.
+    MESTA: require(path.join(KOREN, 'services/game/mesta')),
     zastavaPodlaha: async () => 0,
     odehranyCas: () => ({}),
     resHodnost: async () => {},
     require: (m) => (/strop$/.test(m) ? { zkontroluj: async () => {} } : {}),
     prisma: {
       $transaction: async () => { stav.zapsano++; return [{ state_rev: 9 }]; },
-      gamePlayer: { update: () => ({}) }, gameDelivery: { updateMany: () => ({}) }
+      gamePlayer: { update: (q) => { stav.data = q && q.data; return {}; } },
+      gameDelivery: { updateMany: () => ({}) }
     },
     router: { put: (cesta, auth, fn) => { c.__fn = fn; } },
     requirePlayer: null
@@ -183,6 +187,18 @@ function spust(opt) {
 
   v = await spust({ state: { cash: 1, areas: '=' }, rev: 40155, ulozeno: { areas: mesta } });
   ok('se značkou za města se města doplní a uloží', v.odpoved.status === 200 && v.zapsano === 1);
+
+  // ── Města jdou do svého sloupce, ne do stavu ──────────────────────────────
+  v = await spust({ state: { cash: 7, units: [1], areas: mesta }, rev: 40155 });
+  ok('do stavu se města neuloží', v.data && v.data.state && v.data.state.areas === undefined,
+    JSON.stringify(v.data && v.data.state));
+  ok('ale zbytek stavu ano', v.data.state.cash === 7);
+  ok('a města jdou do svého sloupce', v.data.areas === mesta);
+
+  v = await spust({ state: { cash: 7, areas: '=' }, rev: 40155, ulozeno: { areas: mesta } });
+  ok('když se města nemění, do sloupce se nesahá', v.data && v.data.areas === undefined,
+    '— jinak by se přepisovala při každém uložení zbytečně');
+  ok('a ve stavu po nich taky není stopa', v.data.state.areas === undefined);
 
   v = await spust({ state: null, rev: 40155 });
   ok('prázdný stav se odmítne', v.odpoved.status === 400 && v.zapsano === 0);

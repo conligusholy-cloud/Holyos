@@ -7636,6 +7636,13 @@ model GamePlayer {
   last_name     String?   @db.VarChar(60)
   // Celý stav hry (hotovost, síť, objednávky). Díky tomu hráč pokračuje i na jiném zařízení.
   state         Json?
+  // Prozkoumaná města. Nejsou to data hráče — hra si je stáhla od nás a jen
+  // je posílá zpátky — ale u velké sítě jsou to dvě pětiny celého stavu.
+  // Dokud ležela uvnitř `state`, počítala se do stropu a cestovala s každým
+  // uložením; jednomu hráči se kvůli tomu hra osm dní neuložila vůbec.
+  // Stará uložená hra je má pořád uvnitř `state` a přestěhuje se sama při
+  // prvním uložení — viz services/game/mesta.js.
+  areas         Json?
   state_at      DateTime?
   // Verze uloženého stavu. Zvedá se každým uložením; klient posílá verzi, ze
   // které vychází, a když nesedí, server uložení odmítne — jinak by hra

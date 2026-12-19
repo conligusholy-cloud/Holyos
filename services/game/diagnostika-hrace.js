@@ -12,6 +12,7 @@
 // svoje a nikdy se o sobě nedozvědí — a přesně tak vzniknou dvě hry.
 const CHYBY = require('./chyby');
 const LIMITY = require('./limity');
+const MESTA = require('./mesta');
 
 function kb(x) { return Math.round(x / 1024); }
 function cas(d) {
@@ -80,9 +81,9 @@ async function diagnostika(prisma, opt, nactiChyby) {
     }).catch(() => []);
   }
 
-  const st = p.state && typeof p.state === 'object' ? p.state : null;
-  // Do stropu se počítá stav BEZ měst — stejně jako při ukládání. Celá
-  // velikost se ukazuje vedle, ať je vidět, kolik z toho dělají města.
+  // Města bydlí ve vlastním sloupci (stará uložená hra je má ještě uvnitř
+  // stavu). Ven se počítá obojí: co se otírá o strop, a celek i s městy.
+  const st = MESTA.stavVen(p);
   const velikost = st ? LIMITY.velikostStavu(st) : 0;
   const velikostCela = st ? JSON.stringify(st).length : 0;
 
