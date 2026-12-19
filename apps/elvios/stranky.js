@@ -267,7 +267,7 @@ function oSpolecnosti(o, pr) {
   const sloupec = (nazev, tagy, popis, ikona) => `<div style="flex:1;min-width:220px"><div style="display:flex;gap:12px;align-items:center">${ic(ikona).replace('class="ico"', 'class="ico" style="width:38px;height:38px;color:var(--gold);stroke-width:1.4"')}<h3 style="margin:0;font-size:22px">${nazev}</h3></div>
 <p style="margin:10px 0 8px;color:var(--ink2);font-size:15px">${popis}</p><div style="display:flex;flex-wrap:wrap;gap:6px">${tagy.map((x) => `<span style="font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--iv2);color:var(--g)">${x}</span>`).join('')}</div></div>`;
   const HODN = [['sparkle', 'Excellence', 'Kvalita'], ['flag', 'Leadership', 'Vedení'], ['eye', 'Vision', 'Vize'], ['bolt', 'Innovation', 'Inovace'], ['hand', 'Partnership', 'Partnerství'], ['leaf', 'Sustainability', 'Udržitelnost']];
-  const telo = hero({ foto: 'hero-o-spolecnosti', nad: 'O společnosti', h1: 'ELVIOS <em>CORP a.s.</em>', pod: 'Budujeme evropskou síť moderních samoobslužných prádelen.',
+  const telo = hero({ foto: 'hero-domu', nad: 'O společnosti', h1: 'ELVIOS <em>CORP a.s.</em>', pod: 'Budujeme evropskou síť moderních samoobslužných prádelen.',
     lead: esc(t.hero_podnadpis && !/Prádlomat\.$/.test(t.hero_podnadpis) ? t.hero_podnadpis : 'Investujeme, vlastníme a provozujeme samoobslužné prádelny v Evropě i ve světě.'),
     akce: btn('/registrace', 'Staňte se spolumajitelem', '', 'arrow', 'users') + btn('/kontakt#lokalita', 'Nabídněte nám lokalitu', 'o', '', 'pin') })
   + pas([['building', 'Akciová společnost', 'Transparentní řízení'], ['network', 'Škálovatelný model', 'Ověřený koncept'], ['store', 'Vlastní provozní síť', 'Reálná aktiva'], ['pin', 'Strategické lokality', 'Vysoká návštěvnost'], ['globe', 'Mezinárodní expanze', 'Evropa i svět']], '', true)
@@ -300,7 +300,7 @@ ${sloupec('BS Laundromats Industries', ['Vývoj', 'Výroba prádelen', 'Technolo
   // Hodnoty
   + `<div class="wrap"><div class="pruh" style="flex-wrap:wrap;padding:6px 0"><div class="tx" style="border-left:0;padding:22px 30px;flex:0 0 auto"><span class="mk" style="font-size:40px"><i style="color:#fff">E</i><b></b><em>C</em></span><div class="wm" style="color:#fff;margin-top:6px">ELVIOS CORP</div></div>
 <div class="bo" style="flex:1;flex-wrap:wrap;padding:14px 20px">${HODN.map(([i, a, c]) => `<div style="min-width:110px">${ic(i)}<span><b style="color:#fff">${a}</b><br><small style="color:rgba(255,255,255,.75)">${c}</small></span></div>`).join('')}</div></div></div>`;
-  return layout({ o, cesta: '/o-spolecnosti', titulek: 'O společnosti', popis: 'ELVIOS CORP a.s. buduje evropskou síť moderních samoobslužných prádelen ve strategickém partnerství s BS Laundromats Industries.', telo, prihlasen: pr, obrazek: 'hero-o-spolecnosti' });
+  return layout({ o, cesta: '/o-spolecnosti', titulek: 'O společnosti', popis: 'ELVIOS CORP a.s. buduje evropskou síť moderních samoobslužných prádelen ve strategickém partnerství s BS Laundromats Industries.', telo, prihlasen: pr, obrazek: 'hero-domu' });
 }
 
 // ── Vize a strategie ────────────────────────────────────────────────────────
@@ -341,7 +341,7 @@ ${pas([['cart', 'Trvalá poptávka', 'Základní služba, která bude vždy pot�
 
 // ── Naše řešení ─────────────────────────────────────────────────────────────
 function reseni(o, pr) {
-  const telo = hero({ foto: 'hero-o-spolecnosti', nad: 'ELVIOS CORP', h1: 'Naše řešení', pod: 'Moderní, škálovatelná a plně provozní řešení samoobslužných prádelen pro retailové lokality.', podT: true,
+  const telo = hero({ foto: 'hero-reseni', nad: 'ELVIOS CORP', h1: 'Naše řešení', pod: 'Moderní, škálovatelná a plně provozní řešení samoobslužných prádelen pro retailové lokality.', podT: true,
     lead: 'Kombinujeme špičkovou technologii, moderní design a efektivní provozní model s důrazem na spolehlivost a nízkou náročnost provozu.',
     akce: btn('/kontakt', 'Kontaktujte nás', '', 'arrow') + btn('/media', 'Dokumenty ke stažení', 'o', 'down') })
   + pas([['layers', 'Turnkey řešení', 'Od návrhu a výroby po instalaci a provoz.'], ['cog', 'Plně automatizovaný provoz', 'Vzdálený dohled, monitoring a servis.'], ['bars', 'Vysoká efektivita', 'Optimalizované náklady provozu.'], ['pin', 'Pro ověřené lokality', 'Retailové parky, čerpací stanice, obchodní centra a parkoviště.'], ['leaf', 'Udržitelný provoz', 'Úsporné technologie, nižší spotřeba vody a energie.']])
