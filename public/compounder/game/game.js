@@ -18454,7 +18454,14 @@ function syncState(force) {
           // Náš zápis propadl i s doručenkami — ty zůstanou na serveru
           // nepotvrzené a přijdou znovu k tomu stavu, který vyhrál.
           NEPOTVRZENE = [];
-          toast(esc(tx('hra.tuhle_hru_mas_rozehranou_i')), 'ok');
+          // Tohle hráči zahodilo, co od posledního uložení udělal. Dosud se
+          // to hlásilo zeleným oznámením jako úspěch a dalo se přes něj
+          // přejít — hráč ConteDeJure tak přišel o koupené pračky a myslel
+          // si, že mu hra ruší objednávky. Je to chyba, hlásí se jako chyba
+          // a zůstává ve zvonku, protože se to stalo, i když se zrovna
+          // nekoukal.
+          zapisUpoz(esc(tx('hra.tuhle_hru_mas_rozehranou_i')), 'err');
+          toast(esc(tx('hra.tuhle_hru_mas_rozehranou_i')), 'err', true);
         } else if (r.j.rev != null) { STATE_REV = r.j.rev; }
         return;
       }
