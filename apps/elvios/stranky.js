@@ -264,16 +264,43 @@ function domu(o, pr) {
 // ── O společnosti ───────────────────────────────────────────────────────────
 function oSpolecnosti(o, pr) {
   const t = o.texty || {}, org = o.organy || [], sp = o.spolecnost || {};
-  const HODN = [['E', 'Excellence', 'Nejvyšší standardy služeb i provozu.'], ['L', 'Leadership', 'Lídrovství a odpovědnost.'], ['V', 'Vision', 'Dlouhodobá vize a růst.'], ['I', 'Innovation', 'Technologie, které posouvají obor.'], ['O', 'Openness', 'Otevřená komunikace s akcionáři.'], ['S', 'Sustainability', 'Šetrnost k lidem i planetě.']];
-  const telo = hero({ foto: 'hero-investori', nad: 'O společnosti', h1: 'ELVIOS <em>CORP a.s.</em>', pod: 'Budujeme síť moderních samoobslužných prádelen.',
-    lead: esc(t.hero_podnadpis || 'Akciová společnost, která buduje a provozuje síť samoobslužných prádelen na strategických retailových lokalitách.'),
-    akce: btn('/vize', 'Vize a strategie', '', 'arrow') + btn('/kontakt', 'Kontaktujte nás', 'o') })
-  + pas([['building', 'Akciová společnost', 'Transparentní řízení a orgány'], ['washer', 'Prádelny 24/7', 'Samoobslužný provoz'], ['pin', 'Retailové lokality', 'Parky, pumpy, centra'], ['globe', 'Evropský dosah', 'Postupná expanze']], '', true)
-  + `<section><div class="wrap g2"><div class="ka"><div class="nad zl">Kdo jsme</div><h2>Společnost s jasným cílem</h2><div class="cara"></div>${t.o_nas ? odst(t.o_nas) : '<p>ELVIOS CORP a.s. je akciová společnost, jejímž cílem je vybudovat síť moderních samoobslužných prádelen na lokalitách s vysokou návštěvností — u retailových parků, čerpacích stanic, obchodních center a parkovišť.</p><p>Spojujeme ověřený provozní model, vlastní technologie a dlouhodobá partnerství s majiteli lokalit.</p>'}</div>
-<div class="ka"><div class="nad zl">Orgány společnosti</div><h2>Vedení</h2><div class="cara"></div>${org.length ? org.map((x) => `<p style="margin:0 0 14px"><b style="font-size:17px">${esc(x.jmeno)}</b><br><span style="color:var(--ink2)">${esc(x.funkce)}${x.od ? ' · od ' + esc(x.od) : ''}</span></p>`).join('') : '<p>Informace o orgánech společnosti doplníme.</p>'}
-<p style="margin-top:20px;color:var(--ink2);font-size:14.5px">${esc(sp.nazev || 'Elvios Corp a.s.')}${sp.ico ? ' · IČO ' + esc(sp.ico) : ''}${sp.sidlo ? '<br>' + esc(sp.sidlo) : ''}${sp.spisova_znacka ? '<br>' + esc(sp.spisova_znacka) : ''}</p></div></div></section>
-<section style="padding-top:0"><div class="wrap"><div class="ka"><div class="nad zl">Hodnoty</div><h2>Co znamená ELVIOS</h2><div class="cara"></div><div class="g3">${HODN.map(([p, n, s]) => `<div style="display:flex;gap:16px;align-items:flex-start"><span class="serif" style="font-size:44px;color:var(--gold);line-height:1;width:34px">${p}</span><div><b style="font-size:17px">${n}</b><br><span style="color:var(--ink2)">${s}</span></div></div>`).join('')}</div></div></div></section>`;
-  return layout({ o, cesta: '/o-spolecnosti', titulek: 'O společnosti', popis: 'Kdo jsme, vedení a hodnoty společnosti ELVIOS CORP a.s.', telo, prihlasen: pr });
+  const sloupec = (nazev, tagy, popis, ikona) => `<div style="flex:1;min-width:220px"><div style="display:flex;gap:12px;align-items:center">${ic(ikona).replace('class="ico"', 'class="ico" style="width:38px;height:38px;color:var(--gold);stroke-width:1.4"')}<h3 style="margin:0;font-size:22px">${nazev}</h3></div>
+<p style="margin:10px 0 8px;color:var(--ink2);font-size:15px">${popis}</p><div style="display:flex;flex-wrap:wrap;gap:6px">${tagy.map((x) => `<span style="font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--iv2);color:var(--g)">${x}</span>`).join('')}</div></div>`;
+  const HODN = [['sparkle', 'Excellence', 'Kvalita'], ['flag', 'Leadership', 'Vedení'], ['eye', 'Vision', 'Vize'], ['bolt', 'Innovation', 'Inovace'], ['hand', 'Partnership', 'Partnerství'], ['leaf', 'Sustainability', 'Udržitelnost']];
+  const telo = hero({ foto: 'hero-domu', nad: 'O společnosti', h1: 'ELVIOS <em>CORP a.s.</em>', pod: 'Budujeme evropskou síť moderních samoobslužných prádelen.',
+    lead: esc(t.hero_podnadpis && !/Prádlomat\.$/.test(t.hero_podnadpis) ? t.hero_podnadpis : 'Investujeme, vlastníme a provozujeme samoobslužné prádelny v Evropě i ve světě.'),
+    akce: btn('/registrace', 'Staňte se spolumajitelem', '', 'arrow', 'users') + btn('/kontakt#lokalita', 'Nabídněte nám lokalitu', 'o', '', 'pin') })
+  + pas([['building', 'Akciová společnost', 'Transparentní řízení'], ['network', 'Škálovatelný model', 'Ověřený koncept'], ['store', 'Vlastní provozní síť', 'Reálná aktiva'], ['pin', 'Strategické lokality', 'Vysoká návštěvnost'], ['globe', 'Mezinárodní expanze', 'Evropa i svět']], '', true)
+  // Strategické partnerství
+  + `<section><div class="wrap gx" style="--c:1fr 1.15fr;align-items:stretch">
+<div class="ka" style="padding:0;min-height:300px;background:center/cover url(${F('hero-proc')})"><span class="btn sm" style="position:absolute;left:14px;bottom:14px;pointer-events:none">${ic('washer')}Výroba a vývoj v ČR</span></div>
+<div class="ka"><div class="nad zl">Strategické partnerství</div><h2>Silný partner pro výrobu a technologie</h2><div class="cara"></div>
+<p>Ve spolupráci s <b>BS Laundromats Industries</b> využíváme jejich špičkový vývoj, výrobu a technologie a společně realizujeme dlouhodobý rollout na evropském trhu.</p>
+<div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:18px">${sloupec('ELVIOS CORP a.s.', ['Investice', 'Lokality', 'Vlastnictví', 'Provoz', 'Rollout'], 'Investuje do sítě, zajišťuje lokality, vlastní a provozuje prádelny.', 'building')}
+${sloupec('BS Laundromats Industries', ['Vývoj', 'Výroba prádelen', 'Technologie', 'Servisní podpora'], 'Vyvíjí a vyrábí prádelny, dodává technologie a servis.', 'cog')}</div></div></div></section>`
+  // One-Touch
+  + `<div class="wrap"><div class="pruh" style="flex-wrap:wrap"><div class="tx" style="border-left:0;padding-left:30px;max-width:520px"><div class="nad" style="color:var(--gold2)">Technologie</div><h2>One-Touch</h2><p>Jednoduché ovládání. Vysoký spolehlivost. Vzdálená diagnostika a řízení servisu.</p></div>
+<div class="bo bo2" style="flex:1;justify-content:flex-end">${[['globe', 'Vzdálený<br>provoz'], ['bolt', 'Vysoký<br>výkon'], ['cog', 'Centrální<br>správa']].map(([i, x]) => `<div>${ic(i)}<span>${x}</span></div>`).join('')}</div></div></div>`.replace('Vysoký spolehlivost', 'Vysoká spolehlivost')
+  // Outdoor / Indoor
+  + `<section><div class="wrap g2">${[['outdoor', 'ELVIOS Outdoor', 'Venkovní samoobslužné prádelny s rychlou instalací a vysokou odolností.'], ['indoor', 'ELVIOS Indoor', 'Komerční samoobslužné prádelny do retailu, obchodních center a dalších areálů.']]
+    .map(([f, n, x]) => `<div class="kf"><div class="f" style="background-image:url(${F(f)})"></div><div class="t"><h3 style="font-size:26px">${n}</h3><p style="font-size:15px;margin:0 0 14px">${x}</p>${btn('/reseni', 'Naše řešení', 'o sm', 'arrow')}</div></div>`).join('')}</div></section>`
+  // Evropský rollout
+  + `<section style="padding-top:0"><div class="wrap"><div class="ka gx" style="--c:1fr 1.1fr;align-items:center;gap:30px"><div><div class="nad zl">Rollout</div><h2>Evropský rollout <em>s velkým potenciálem</em></h2><div class="cara"></div>
+<p>Postupně budujeme síť moderních prádelen na strategických lokalitách v Evropě.</p>
+<div class="cis" style="margin-top:18px"><div><b>30+</b><span>prvních lokalit (2027)</span></div><div><b>400+</b><span>druhá fáze rolloutu</span></div><div><b>3 500+</b><span>potenciálních lokalit v EU</span></div></div>
+<p class="pozn">Plán společnosti, ne příslib. Skutečný vývoj se může lišit.</p></div>
+<div style="border-radius:var(--r);min-height:280px;background:center/cover url(${F('mapa')})"></div></div></div></section>`
+  // Vedení (z HolyOS)
+  + (org.length ? `<section style="padding-top:0"><div class="wrap"><div class="ka"><div class="nad zl">Orgány společnosti</div><h2>Vedení</h2><div class="cara"></div><div class="g3">${org.map((x) => `<div><b style="font-size:17px">${esc(x.jmeno)}</b><br><span style="color:var(--ink2)">${esc(x.funkce)}${x.od ? ' · od ' + esc(x.od) : ''}</span></div>`).join('')}</div>
+<p style="margin:18px 0 0;color:var(--ink2);font-size:14.5px">${esc(sp.nazev || 'Elvios Corp a.s.')}${sp.ico ? ' · IČO ' + esc(sp.ico) : ''}${sp.sidlo ? ' · ' + esc(sp.sidlo) : ''}${sp.spisova_znacka ? ' · ' + esc(sp.spisova_znacka) : ''}</p></div></div></section>` : '')
+  // Dvě výzvy
+  + `<section style="padding-top:0"><div class="wrap gx" style="--c:1.6fr 1fr">
+<div class="pruh" style="padding:22px 26px;gap:18px;flex-wrap:wrap">${ic('users').replace('class="ico"', 'class="ico" style="width:46px;height:46px;color:var(--gold2);stroke-width:1.4"')}<div style="flex:1;min-width:220px"><h2 style="font-size:26px">Staňte se spolumajitelem ELVIOS CORP</h2><p style="margin:4px 0 0">Zaregistrujte se a získejte přednostní informace o připravované emisi.</p></div>${btn('/registrace', 'Registrovat se zdarma', 'zl', 'arrow')}</div>
+<div class="ka" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${ic('pin').replace('class="ico"', 'class="ico" style="width:42px;height:42px;color:var(--gold);stroke-width:1.4"')}<div style="flex:1;min-width:180px"><h3 style="margin:0 0 4px">Máte atraktivní lokalitu?</h3><span style="color:var(--ink2);font-size:15px">Nabídněte nám ji a staňte se součástí sítě.</span></div>${btn('/kontakt#lokalita', 'Nabídnout', 'o sm', 'arrow')}</div></div></section>`
+  // Hodnoty
+  + `<div class="wrap"><div class="pruh" style="flex-wrap:wrap;padding:6px 0"><div class="tx" style="border-left:0;padding:22px 30px;flex:0 0 auto"><span class="mk" style="font-size:40px"><i style="color:#fff">E</i><b></b><em>C</em></span><div class="wm" style="color:#fff;margin-top:6px">ELVIOS CORP</div></div>
+<div class="bo" style="flex:1;flex-wrap:wrap;padding:14px 20px">${HODN.map(([i, a, c]) => `<div style="min-width:110px">${ic(i)}<span><b style="color:#fff">${a}</b><br><small style="color:rgba(255,255,255,.75)">${c}</small></span></div>`).join('')}</div></div></div>`;
+  return layout({ o, cesta: '/o-spolecnosti', titulek: 'O společnosti', popis: 'ELVIOS CORP a.s. buduje evropskou síť moderních samoobslužných prádelen ve strategickém partnerství s BS Laundromats Industries.', telo, prihlasen: pr, obrazek: 'hero-domu' });
 }
 
 // ── Vize a strategie ────────────────────────────────────────────────────────
