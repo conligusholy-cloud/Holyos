@@ -55,11 +55,27 @@ const fn = hra.slice(hra.indexOf('function prepadKolik() {'),
   hra.indexOf('function prepadProcent() {'));
 // Strop si drží prepadKolik() sám, ne prohlížeč — tohle je ta skutečná funkce
 // ze hry, jen s falešným skladem (3 pračky) a pěti místy k převzetí.
-const ctx = { Math: Math, Number: Number, hodnota: '', PREPAD_STROP: 50 };
-ctx.skladKusu = () => 3;
-ctx.prepadKandidati = () => [1, 2, 3, 4, 5];
+// Strop se počítá po modelech: tři volné FLEX pračky proti pěti cizím FLEX
+// místům. Skutečné funkce ze hry, jen s falešným skladem.
+const ctx = { Math: Math, Number: Number, Object: Object, hodnota: '',
+  PREPAD_STROP: 50, MODEL_ORDER: ['mini', 'flex', 'max'],
+  S: { stock: { flex: 3 } },
+  PREPAD_SPOTY: [1, 2, 3, 4, 5].map((i) => ({ spot_id: 's' + i, model: 'flex' })) };
+ctx.inStock = (m) => Number((ctx.S.stock || {})[m]) || 0;
+ctx.cizihoSkore = () => 0;
 ctx.$ = () => ({ value: ctx.hodnota });
 vm.createContext(ctx);
+const zdroj = (jm) => {
+  const i = hra.indexOf('function ' + jm + '(');
+  let h = 0;
+  for (let j = hra.indexOf('{', i); j < hra.length; j++) {
+    if (hra[j] === '{') h++;
+    else if (hra[j] === '}') { h--; if (!h) return hra.slice(i, j + 1); }
+  }
+  throw new Error('konec ' + jm + ' se nenašel');
+};
+vm.runInContext(zdroj('prepadKandidati'), ctx);
+vm.runInContext(zdroj('prepadStrop'), ctx);
 vm.runInContext(fn + '\nthis.prepadKolik = prepadKolik;', ctx);
 const zadej = (v) => { ctx.hodnota = v; return ctx.prepadKolik(); };
 ok('velké číslo se srazí na to, co je skladem', zadej('100000') === 3,

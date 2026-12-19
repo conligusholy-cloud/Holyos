@@ -150,8 +150,16 @@ const sk = (o) => Object.keys(o).map((k) => ({ model: k, _count: { _all: o[k] } 
     '— stejný přepínač, jakým se řídí najdiStroj');
 
   // ── Hra ─────────────────────────────────────────────────────────────────
+  // Server odepisuje stroj STEJNÉHO modelu, jaký na tom místě stojí. Dokud
+  // panel scital cely sklad dohromady, sliboval hraci mista, ktera server
+  // stejne nevzal — USD WASH dostal nabidku na 1 266 a vzalo se mu 500.
   ok('panel nenabídne víc, než server vezme',
-    /Math\.min\(skladKusu\(\), prepadKandidati\(\)\.length, PREPAD_STROP\)/.test(hra));
+    /var lze = prepadStrop\(\);\s*\n\s*var strop = lze\.celkem;/.test(hra));
+  ok('a počítá to po modelech, stejně jako server',
+    /podle\[c\.model\]\.mist\+\+;/.test(hra)
+    && /r\.vezmu = Math\.min\(r\.mist, r\.skladem\);/.test(hra));
+  ok('posílají se jen místa, na která stroj zbývá',
+    /if \(!\(zbyva\[c\.model\] > 0\)\) continue;/.test(hra));
   ok('a hráč se dozví, proč se vzalo míň',
     /veta\.prepad_vzato_zbytek/.test(hra));
   ['server.prepad_nemas_stroje', 'veta.prepad_vzato_zbytek', 'prepad.strop_veta']

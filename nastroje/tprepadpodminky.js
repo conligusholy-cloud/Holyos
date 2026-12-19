@@ -85,7 +85,7 @@ ok('přepnutí podmínky panel překreslí',
   /PREPAD_DOBA = parseInt\(el\.getAttribute\('data-prepad-doba'\), 10\) \|\| 0;\s*\n\s*prepadPanel\(\);/.test(hra),
   '— bez překreslení by se příplatek neukázal');
 ok('strop platí i na předvyplněný počet',
-  /Math\.min\(pracky, kand\.length, PREPAD_STROP\)/.test(hra),
+  /var strop = lze\.celkem;/.test(hra),
   '— pole by se předvyplnilo číslem, které server nevezme');
 ['prepad.podminky', 'prepad.priplatek', 'prepad.podminky_fine']
   .forEach((k) => ok('text ' + k + ' je v katalogu', !!cs[k]));

@@ -9728,9 +9728,56 @@ function prepadKandidati() {
       return sb - sa;
     });
 }
+// Kolik míst se dá doopravdy vzít — a kterých.
+//
+// Server za každé převzaté místo odepíše JEDEN volný stroj STEJNÉHO modelu.
+// Panel ale počítal celý sklad dohromady: hráč se 2 415 pračkami dostal
+// nabídku na 1 266 cizích míst, poslal nejlepších 1 266 podle skóre a server
+// mu jich vzal pět set — na zbytek neměl stroj toho modelu. Vypadalo to jako
+// porucha a nebylo z čeho poznat, že jde o modely.
+//
+// Počítá se proto po modelech, stejně jako to dělá server, a vybírají se jen
+// místa, na která hráč stroj opravdu má. Holý zábor bez stroje se bere vždy —
+// tam není co stěhovat.
+function prepadStrop() {
+  var kand = prepadKandidati();
+  var podle = {}, bez = 0;
+  kand.forEach(function (c) {
+    if (!c.model) { bez++; return; }
+    if (!podle[c.model]) {
+      podle[c.model] = { model: c.model, mist: 0, skladem: Math.max(0, inStock(c.model)), vezmu: 0 };
+    }
+    podle[c.model].mist++;
+  });
+  var radky = [];
+  MODEL_ORDER.forEach(function (m) { if (podle[m]) radky.push(podle[m]); });
+  Object.keys(podle).forEach(function (m) { if (MODEL_ORDER.indexOf(m) < 0) radky.push(podle[m]); });
+  var celkem = bez;
+  radky.forEach(function (r) { r.vezmu = Math.min(r.mist, r.skladem); celkem += r.vezmu; });
+  return { celkem: Math.min(celkem, PREPAD_STROP), radky: radky,
+    bezStroje: bez, kandidatu: kand.length,
+    chybi: kand.length - Math.min(celkem, PREPAD_STROP) };
+}
+// Která místa poslat. V pořadí podle skóre, ale jen ta, na která zbývá stroj
+// správného modelu — jinak by se nejlepší místa poslala naprázdno a horší,
+// na která hráč stroj má, by zůstala stát.
+function prepadVyber(kolik) {
+  var zbyva = {};
+  Object.keys(S.stock || {}).forEach(function (k) { zbyva[k] = Math.max(0, inStock(k)); });
+  var ven = [];
+  var kand = prepadKandidati();
+  for (var i = 0; i < kand.length && ven.length < kolik; i++) {
+    var c = kand[i];
+    if (!c.model) { ven.push(c); continue; }
+    if (!(zbyva[c.model] > 0)) continue;
+    zbyva[c.model]--;
+    ven.push(c);
+  }
+  return ven;
+}
 function prepadKolik() {
   var vstup = $('prepad-kolik');
-  var strop = Math.min(skladKusu(), prepadKandidati().length, PREPAD_STROP);
+  var strop = prepadStrop().celkem;
   var chce = vstup ? Math.round(Number(vstup.value) || 0) : strop;
   return Math.max(0, Math.min(strop, chce));
 }
@@ -9772,7 +9819,8 @@ function prepadPanel() {
   var kand = prepadKandidati();
   var zem = PREPAD_SPOTY.length - kand.length;
   var pracky = skladKusu();
-  var strop = Math.min(pracky, kand.length, PREPAD_STROP);
+  var lze = prepadStrop();
+  var strop = lze.celkem;
   var mam = ownedOf('prepad');
   if (!PREPAD_SPOTY.length) {
     return sheet('<h3>⚡ ' + esc(h.firma || h.nick || '') + '</h3>'
@@ -9794,6 +9842,20 @@ function prepadPanel() {
         + '<input id="prepad-kolik" class="inp" type="number" inputmode="numeric" min="1"'
         + ' value="' + strop + '"></label>'
         + '<p class="fine">' + tx('prepad.strop_veta', { p1: strop }) + '</p>'
+        // Proč je to číslo nižší, než kolik má cíl míst, musí být vidět hned.
+        // Jinak to vypadá, že hra počítá špatně.
+        + (lze.radky.length
+          ? '<div class="kv"><span>' + esc(tx('prepad.podle_modelu')) + '</span></div>'
+            + lze.radky.map(function (r) {
+              return '<p class="fine' + (r.vezmu < r.mist ? ' err' : '') + '">'
+                + tx('prepad.radek_modelu', { p1: (MODELS[r.model] || {}).name || r.model,
+                  p2: r.mist, p3: r.skladem, p4: r.vezmu }) + '</p>';
+            }).join('')
+          : '')
+        + (lze.bezStroje
+          ? '<p class="fine">' + tx('prepad.bez_stroje_radek', { p1: lze.bezStroje }) + '</p>' : '')
+        + (lze.chybi > 0
+          ? '<p class="fine err">' + tx('prepad.chybi_modely', { p1: lze.chybi }) + '</p>' : '')
         + '<label class="fld"><span>' + esc(tx('prepad.o_kolik')) + '</span>'
         + '<input id="prepad-pct" class="inp" type="number" inputmode="numeric" min="20" step="5" value="'
         + PREPAD_PCT + '"></label>'
@@ -9884,7 +9946,8 @@ function prepadMisto(c) {
 function prepadHned(btn) {
   var kolik = prepadKolik(), pct = prepadProcent();
   if (!kolik) return toast(esc(tx('prepad.nemas_pracky')), 'err');
-  var vybrane = prepadKandidati().slice(0, kolik);
+  var vybrane = prepadVyber(kolik);
+  if (!vybrane.length) return toast(esc(tx('prepad.nemas_pracky')), 'err');
   btn.disabled = true;
   apiJson('/spots/prepad', { cil_id: PREPAD_CIL.id, pct: pct,
     doba_mesicu: PREPAD_DOBA, vypoved_mesicu: PREPAD_VYP,

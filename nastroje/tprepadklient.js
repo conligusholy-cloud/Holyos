@@ -52,13 +52,16 @@ function ctx(spoty, skoreMap, stock) {
     // Strop na jednu akci se bere ze hry, ne natvrdo — ať test sleduje,
     // co je v kódu, a ne co si pamatoval autor.
     PREPAD_STROP: Number((hra.match(/var PREPAD_STROP = (\d+);/) || [])[1]),
+    // Pořadí modelů bere panel odsud, ať se seznam u každého cíle nepřeskládá.
+    MODEL_ORDER: ['mini', 'flex', 'max'],
     $: () => null,                       // bez DOM: bere se výchozí hodnota
     inStock: (k) => (c.S.stock && c.S.stock[k]) || 0,
     economics: (sp, k) => ({ profit: (sp.score || 0) * (k === 'flex' ? 10 : 6), conn: 1000 }),
   };
   vm.createContext(c);
-  ['cizihoSkore', 'prepadKandidati', 'prepadKolik', 'prepadProcent', 'prepadMisto',
-    'skladKusu', 'nejlepsiZeSkladu'].forEach((f) => vm.runInContext(telo(hra, f), c));
+  ['cizihoSkore', 'prepadKandidati', 'prepadStrop', 'prepadVyber', 'prepadKolik',
+    'prepadProcent', 'prepadMisto', 'skladKusu',
+    'nejlepsiZeSkladu'].forEach((f) => vm.runInContext(telo(hra, f), c));
   return c;
 }
 const sp = (id, model, pozemek) => ({ spot_id: id, name: id, model: model || 'flex',
@@ -82,6 +85,15 @@ const sp = (id, model, pozemek) => ({ spot_id: id, name: id, model: model || 'fl
     '— vyšlo ' + c.prepadKolik());
   c = ctx([sp('a'), sp('b')], {}, {});
   ok('s prázdným skladem se nepřebírá nic', c.prepadKolik() === 0);
+  // Sklad plný jiného modelu je k ničemu: server odepisuje stroj STEJNÉHO
+  // modelu, jaký na tom místě stojí. Hráč USD WASH kvůli tomu dostal nabídku
+  // na 1 266 míst a vzalo se mu jich pět set.
+  c = ctx([sp('a', 'max'), sp('b', 'max')], {}, { mini: 500 });
+  ok('pět set MINI nepřebere ani jedno MAX místo', c.prepadKolik() === 0,
+    '— vyšlo ' + c.prepadKolik());
+  c = ctx([sp('a', 'max'), sp('b', 'mini')], {}, { mini: 1 });
+  ok('vezme se jen to, na co je stroj správného modelu', c.prepadKolik() === 1,
+    '— vyšlo ' + c.prepadKolik());
   c = ctx([sp('a')], {}, { flex: 1 });
   // Políčko vyplňuje hráč, takže do něj napíše i pětku. Pod dvacet procent by
   // server akci stejně odmítl — tlačítko ji nesmí ani poslat.
