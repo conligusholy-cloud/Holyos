@@ -182,15 +182,40 @@ const HRAC = (zmeny) => Object.assign({
       stranka.indexOf('window.open(') < 0
       && (stranka.match(/credentials: 'same-origin'/g) || []).length >= 2);
     ok('a nepřihlášenému se místo JSONu poradí',
-      /r\.status === 401\) throw new Error\(NEPRIHLASEN\)/.test(stranka)
-      && /app\.holyos\.cz/.test(stranka));
+      /NEPRIHLASEN/.test(stranka) && /app\.holyos\.cz/.test(stranka)
+      && /status !== 401 && r\.status !== 403\) return r;/.test(stranka));
     // 401 a 403 jsou dvě různé věci. Splácnuté do jedné hlášky poslaly
     // Tomáše dvakrát se přihlašovat, přestože přihlášený byl.
     ok('403 se nehlásí jako nepřihlášení',
-      /r\.status === 403/.test(stranka)
+      /status === 403/.test(stranka)
       && stranka.indexOf('r.status === 401 || r.status === 403') < 0);
     ok('a řekne se, že účet do herní administrace nesmí',
       /nesm[íi]/.test(stranka) && /Holého/.test(stranka));
+    // Povinné dvoufaktorové ověření zavře CELÝ HolyOS kromě /api/auth/* a
+    // vrátí 403. Bez tohohle rozlišení to vypadá, že je rozbitá tahle
+    // stránka, a člověk se zbytečně přihlašuje dokola.
+    ok('povinné 2FA se pozná podle kódu, ne podle textu',
+      /2FA_REQUIRED/.test(stranka));
+    ok('a řekne se, že přihlášený je a kde si to zapnout',
+      /dvoufaktorov/.test(stranka) && /Zabezpe/.test(stranka));
+    ok('hláška nikdy nehádá — vždy ukáže, co řekl server',
+      /j\.error/.test(stranka) && /Server řekl/.test(stranka));
+    // Funkce ze stránky, puštěná doopravdy: tři různé odpovědi, tři různé rady.
+    const vm2 = require('vm');
+    const ctxH = { NEPRIHLASEN: 'NEPRIHLASEN', String: String };
+    vm2.createContext(ctxH);
+    vm2.runInContext(stranka.slice(stranka.indexOf('function hlaskaZ('),
+      stranka.indexOf('function zkontroluj(')), ctxH);
+    const h401 = ctxH.hlaskaZ(401, { error: 'Nepřihlášen — chybí token' });
+    const h403 = ctxH.hlaskaZ(403, { error: 'Do této sekce nemáš přístup.' });
+    const h2fa = ctxH.hlaskaZ(403, { error: 'Zapněte si dvoufaktorové ověření',
+      code: '2FA_REQUIRED' });
+    ok('401 radí přihlásit se', h401.indexOf('NEPRIHLASEN') === 0
+      && h401.indexOf('chybí token') > 0);
+    ok('403 bez kódu radí jiný účet', /Holého/.test(h403) && !/dvoufaktor/.test(h403));
+    ok('403 s kódem 2FA radí zapnout 2FA a netvrdí, že nejsi přihlášený',
+      /dvoufaktorov/.test(h2fa) && /Zabezpe/.test(h2fa)
+      && h2fa.indexOf('NEPRIHLASEN') < 0 && !/Holého/.test(h2fa));
   }
 
   // ── 9. Neexistující hráč ──────────────────────────────────────────────────

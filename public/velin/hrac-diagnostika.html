@@ -52,18 +52,28 @@ function hrac() {
 var NEPRIHLASEN = 'Nejsi přihlášený v HolyOSu (nebo ti vypršelo sezení).\n\n'
   + 'Otevři v téhle záložce app.holyos.cz, přihlas se a vrať se sem.';
 // 401 a 403 jsou dvě různé věci a splácnout je do jedné hlášky znamená
-// hledat chybu tam, kde není: 401 = není cookie (nepřihlášený), 403 = jsi
-// přihlášený, ale tenhle účet do herní administrace nesmí.
-function zkontroluj(r) {
-  if (r.status === 401) throw new Error(NEPRIHLASEN);
-  if (r.status === 403) {
-    return r.json().catch(function () { return {}; }).then(function (j) {
-      throw new Error((j && j.error ? j.error : 'Do této sekce nemáš přístup.')
-        + '\n\nJsi přihlášený, ale pod účtem, který do herní administrace nesmí.'
-        + '\nPustí sem jen Tomáše nebo Jana Holého.');
-    });
+// hledat chybu tam, kde není. A 403 má dvě příčiny, které spolu nesouvisí:
+// povinné dvoufaktorové ověření (to zavře CELÝ HolyOS kromě /api/auth/*)
+// a účet, který do herní administrace nesmí. Hláška proto nehádá — ukáže,
+// co řekl server, a přidá radu podle toho, co to doopravdy je.
+function hlaskaZ(status, j) {
+  var text = (j && j.error) ? String(j.error) : 'Server odpověděl ' + status + '.';
+  if (j && j.code === '2FA_REQUIRED') {
+    return text + '\n\nPřihlášený jsi. Blokuje to povinné dvoufaktorové ověření —'
+      + '\ndokud si ho nezapneš v Zabezpečení účtu, nepustí tě nikam v HolyOSu'
+      + '\nkromě přihlašování. Není to chyba téhle stránky.';
   }
-  return r;
+  if (status === 403) {
+    return text + '\n\nPřihlášený jsi, ale pod účtem, který do herní administrace nesmí.'
+      + '\nPustí sem jen Tomáše nebo Jana Holého.';
+  }
+  return NEPRIHLASEN + '\n\nServer řekl: ' + text;
+}
+function zkontroluj(r) {
+  if (r.status !== 401 && r.status !== 403) return r;
+  return r.json().catch(function () { return {}; }).then(function (j) {
+    throw new Error(hlaskaZ(r.status, j));
+  });
 }
 $('b-nahled').onclick = function () {
   var h = hrac(); if (!h) return;
