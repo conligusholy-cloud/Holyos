@@ -24,6 +24,18 @@ function ok(co, podminka, detail) {
 }
 const LIMITY = require(path.join(KOREN, 'services/game/limity'));
 const ucet = fs.readFileSync(path.join(KOREN, 'routes/game-account.routes.js'), 'utf8');
+const cs = JSON.parse(fs.readFileSync(path.join(KOREN, 'services/game/texty/cs.json'), 'utf8'));
+const hra = fs.readFileSync(path.join(KOREN, 'public/compounder/game/game.js'), 'utf8');
+function telo(zdroj, jmeno) {
+  const i = zdroj.indexOf('function ' + jmeno + '(');
+  if (i < 0) throw new Error('funkce ' + jmeno + ' v souboru není');
+  let h = 0;
+  for (let j = zdroj.indexOf('{', i); j < zdroj.length; j++) {
+    if (zdroj[j] === '{') h++;
+    else if (zdroj[j] === '}') { h--; if (!h) return zdroj.slice(i, j + 1); }
+  }
+  throw new Error('konec se nenašel');
+}
 
 // Tělo routy /account/state ze souboru, ať se nezkouší opis, ale to, co běží.
 function routa() {
@@ -175,6 +187,30 @@ function spust(opt) {
   v = await spust({ state: null, rev: 40155 });
   ok('prázdný stav se odmítne', v.odpoved.status === 400 && v.zapsano === 0);
 
-  console.log(chyb ? '\n' + chyb + ' nesedí' : '\nvšechno sedí');
+    // ── 10. Když se stav nevejde, hráč to musí vědět hned ────────────────────
+  // Není to výpadek, který přejde: dokud hráč něco nesmaže nebo my nezvedneme
+  // strop, neuloží se mu hra ani jednou. Hráč ConteDeJure se to dozvěděl až
+  // po třech minutách ticha z hlídače a mezitím hrál do prázdna.
+  {
+    const sync = telo(hra, 'syncState');
+    ok('odmítnutí pro velikost se hlásí hráči hned',
+      /if \(!STROP_RECENO\) \{/.test(sync)
+      && /toast\(esc\(vzkaz\), 'err', true\)/.test(sync));
+    ok('a zůstane ve zvonku', /zapisUpoz\(esc\(vzkaz\), 'err'\)/.test(sync));
+    ok('ale jen jednou, ne při každém pokusu', /STROP_RECENO = true;/.test(sync));
+    ok('velikost se měří tak, jak se doopravdy posílá',
+      /JSON\.stringify\(stavKUlozeni\(S\)\)\.length/.test(sync),
+      '— jinak by hláška tvrdila jiné číslo, než co server odmítl');
+    ok('strop si hra nehádá, bere ho z odpovědi', /r\.j\.strop_kb/.test(sync));
+    ok('server strop v odpovědi posílá', /strop_kb: Math\.round\(STAV_MAX \/ 1024\)/.test(ucet));
+    const t = String(cs['hra.stav_moc_velky_hned'] || '');
+    ok('text existuje a řekne obě čísla', /\{p1\}/.test(t) && /\{p2\}/.test(t));
+    ok('a řekne, co to pro hráče znamená', /vr[aá]t[ií]/.test(t) && /ulo[žz]en/.test(t));
+    ok('413 není mezi dočasnými odpověďmi',
+      /var SYNC_DOCASNE = \[500, 502, 503, 504\];/.test(hra),
+      '— jinak by se mlčelo tři pokusy');
+  }
+
+console.log(chyb ? '\n' + chyb + ' nesedí' : '\nvšechno sedí');
   process.exit(chyb ? 1 : 0);
 })();

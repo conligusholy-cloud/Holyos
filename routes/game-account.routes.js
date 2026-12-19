@@ -1631,8 +1631,13 @@ router.post('/account/jazyk', requirePlayer, async (req, res, next) => {
 router.post('/account/ping', requirePlayer, (req, res) => {
   // vidim říká, jestli má hráč hru na očích, nebo ji jen drží ve schované
   // záložce. Na burze se podle toho pozná, kdo odpoví hned.
-  require('../services/game/presence').ping(req.player.id, (req.body || {}).vidim !== false);
-  res.json({ ok: true });
+  const b = req.body || {};
+  require('../services/game/presence').ping(req.player.id, b.vidim !== false);
+  // A tohle říká, jestli tahle otevřená hra je ta, která se počítá. Dvě hry
+  // téhož účtu se slít nedají — která prohraje, přijde o svou práci. Tep je
+  // jediné místo, kde se to dá poznat dřív, než se o to poperou při ukládání.
+  const z = require('../services/game/zamek').tep(req.player.id, b.relace, !!b.prvni);
+  res.json({ ok: true, drzis: z.drzis, od: z.od });
 });
 // POST /account/chyba { chyby: [{typ,text,detail,kdy}] } — tiché hlášení chyb z klienta (jen pro admin hry)
 router.post('/account/chyba', requirePlayer, async (req, res) => {
@@ -1693,7 +1698,9 @@ router.put('/account/state', requirePlayer, async (req, res, next) => {
       console.warn('[game] hráč #' + req.player.id + ' má stav ' + Math.round(velikost / 1024)
         + ' kB bez měst, strop ' + Math.round(STAV_MAX / 1024) + ' kB — neuloženo');
       return res.status(413).json({ error: stx(req)('server.stav_moc_velky_kb',
-        { p1: Math.round(velikost / 1024), p2: Math.round(STAV_MAX / 1024) }) });
+        { p1: Math.round(velikost / 1024), p2: Math.round(STAV_MAX / 1024) }),
+      // Strop posíláme číslem, ať ho hra nemusí znát ani hádat.
+      kb: Math.round(velikost / 1024), strop_kb: Math.round(STAV_MAX / 1024) });
     }
     // Zaplacený balíček nesmí zmizet: co je vyzvednuté, musí být i v zástavě.
     const podlaha = await zastavaPodlaha(req.player.id);

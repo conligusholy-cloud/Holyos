@@ -2018,7 +2018,15 @@ function stavKUlozeni(st) {
   });
   return ven;
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(stavKUlozeni(S))); } catch (e) { /* plná paměť — hra běží dál */ } }
+// Hra otevřená i jinde se zmrazí: nepočítá, neukládá, neposílá. Deklarace
+// stojí vysoko schválně — čte ji save(), tick() i syncState().
+var ZMRAZENO = false;
+function save() {
+  // Zmrazená hra se nesmí zapsat ani do prohlížeče: při příštím načtení by
+  // její starý stav mohl přebít ten, který mezitím vznikl na druhém místě.
+  if (ZMRAZENO) return;
+  try { localStorage.setItem(KEY, JSON.stringify(stavKUlozeni(S))); } catch (e) { /* plná paměť — hra běží dál */ }
+}
 // Doplňuje, co starší uložené hře chybí. Projde tím i síť ze serveru — ta
 // mohla naposled běžet na starém klientovi a jinak by se migrace přeskočily.
 function dosypStav(o) {
@@ -2485,6 +2493,9 @@ function dopocitejHistorii(o) {
   return h;
 }
 function tick() {
+  // Zmrazená hra (otevřená i jinde) nepočítá. Ani lastTick se neposouvá —
+  // podle něj se po načtení pozná, že náš stav je starší než serverový.
+  if (ZMRAZENO) return;
   var now = Date.now();
   var dt = now - S.lastTick;
   if (dt < 0) { S.lastTick = now; refreshUnits(); return; }  // přetočené hodiny v telefonu
@@ -18353,6 +18364,9 @@ function areasPodpis() {
   catch (e) { return null; }
 }
 var SYNC_DOCASNE = [500, 502, 503, 504];
+// Že se stav nevejde, se hráči řekne jednou za načtení hry. Při pokusu každých
+// pět vteřin by to byla jen další věc, kterou odklikává bez čtení.
+var STROP_RECENO = false;
 // Chyby ukládání a hry se hráči neukazují — jdou tiše na server do adminu hry
 // (záložka Chyby). Stejná chyba se z jednoho zařízení hlásí nejvýš jednou za 10 minut;
 // co se nepovede odeslat (výpadek sítě), čeká ve frontě a odejde s dalším hlášením.
@@ -18392,6 +18406,9 @@ window.addEventListener('unhandledrejection', function (e) {
 var PREVZATO_AT = 0;
 function syncState(force) {
   if (wiped || !ME || !S) return Promise.resolve();
+  // Zmrazená hra neukládá. Jinak by se perla o verzi s tou, která hraje —
+  // a právě tomu má zámek zabránit.
+  if (ZMRAZENO) return Promise.resolve();
   if (syncBusy) {
     if (Date.now() - syncBusyAt < SYNC_ZASEK_MS) return Promise.resolve();
     syncBusy = false;   // předchozí uložení se nevrátilo, zkusíme znovu
@@ -18469,7 +18486,20 @@ function syncState(force) {
       // důvod — je potřeba ho vidět, jinak se dlouhé neukládání nedá vysvětlit.
       SYNC_CHYBA = (r.j && r.j.error) ? r.j.error : (tx('veta.server_odpovedel', { p1: r.status }));
       if (r.status === 413) {
-        SYNC_CHYBA = tx('veta.stav_hry_je_na_server_moc', { p1: Math.round(JSON.stringify(S).length / 1024) });
+        var kb = Math.round(JSON.stringify(stavKUlozeni(S)).length / 1024);
+        SYNC_CHYBA = tx('veta.stav_hry_je_na_server_moc', { p1: kb });
+        // Tohle není výpadek, který přejde — dokud hráč něco nesmaže nebo
+        // my nezvedneme strop, neuloží se mu hra ani jednou. Dosud se to
+        // dozvěděl až po třech minutách ticha z hlídače; hráč ConteDeJure
+        // takhle hrál hodiny do stavu, který se nikam nezapsal. Říká se to
+        // proto hned a zůstává to ve zvonku. Jednou, ne při každém pokusu.
+        if (!STROP_RECENO) {
+          STROP_RECENO = true;
+          var vzkaz = tx('hra.stav_moc_velky_hned',
+            { p1: kb, p2: (r.j && r.j.strop_kb) || '?' });
+          zapisUpoz(esc(vzkaz), 'err');
+          toast(esc(vzkaz), 'err', true);
+        }
       }
       // Dočasná odpověď serveru (restart při nasazení) se hlásí až při
       // třetím selhání za sebou. Všechno ostatní — 400, 409, 413 — je
@@ -20160,9 +20190,79 @@ setInterval(function () {
 // Tep přihlášeného hráče každou půlminutu — i ze schované záložky, jinak by
 // hráč, který zrovna sleduje dražbu, vypadal na burze jako dávno pryč.
 // vidim rozlišuje, jestli má hru na očích, nebo ji jen drží otevřenou.
+// ─── Zámek: hra otevřená na dvou místech ─────────────────────────────────────
+// Simulace běží v prohlížeči, takže dvě otevřené hry téhož účtu si počítají
+// každá svoje a při ukládání se perou o verzi. Jedna vyhraje, druhá si stáhne
+// cizí stav a o svoji práci přijde — slít se nedají. Hráč ConteDeJure takhle
+// přišel o koupené pračky a pět a půl hodiny hraní.
+//
+// Server proto drží, která z otevřených her se počítá. Nováček držení vždycky
+// přebere: hráč otevírá hru tam, kde chce hrát. Ta druhá se na svém dalším
+// tepu dozví, že nehraje, a ZMRAZÍ se — přestane počítat i ukládat, takže
+// v ní není co ztratit.
+var RELACE = Math.random().toString(36).slice(2) + Date.now().toString(36);
+var TEP_PRVNI = true;
+function zamekBox() {
+  var el = $('zamek');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'zamek';
+  el.className = 'hidden';
+  el.innerHTML = '<div class="box">'
+    + '<h3>' + esc(tx('zamek.nadpis')) + '</h3>'
+    + '<p>' + esc(tx('zamek.popis')) + '</p>'
+    + '<p>' + esc(tx('zamek.zmrazeno')) + '</p>'
+    + '<button class="prim" id="zamek-tady">' + esc(tx('zamek.hrat_tady')) + '</button>'
+    + '<p class="fine">' + esc(tx('zamek.hrat_tady_fine')) + '</p>'
+    + '<button class="sec" id="zamek-nech">' + esc(tx('zamek.zavrit')) + '</button>'
+    + '</div>';
+  document.body.appendChild(el);
+  var t = el.querySelector('#zamek-tady');
+  if (t) t.onclick = function () { prevezmiHru(); };
+  var n = el.querySelector('#zamek-nech');
+  if (n) n.onclick = function () { el.classList.add('hidden'); };
+  return el;
+}
+function zmrazHru() {
+  if (ZMRAZENO) return;
+  ZMRAZENO = true;
+  zamekBox().classList.remove('hidden');
+}
+// Rozmrazit se nedá na místě: zmrazená hra má stav z doby, než ji ten druhý
+// přebral, a ten druhý mezitím hrál. Pokračovat odsud by znamenalo přepsat
+// jeho práci tou naší starou — tedy přesně to, čemu celý zámek brání.
+// Načte se proto celá hra znovu; stav si vezme ze serveru, protože náš
+// zmrazený je starší (zmrazená hra netiká, takže si lastTick neposouvá).
+function rozmrazHru() {
+  if (!ZMRAZENO) return;
+  ZMRAZENO = false;
+  location.reload();
+}
+// „Hrát tady": držení si vezme tahle hra a načte se znovu. Ta druhá se na
+// svém dalším tepu dozví, že nehraje, a zmrazí se.
+function prevezmiHru() {
+  var b = $('zamek-tady');
+  if (b) b.disabled = true;
+  TEP_PRVNI = true;
+  ZMRAZENO = false;        // ať tep neskončí hned zase zmrazením
+  tep().then(function () { location.reload(); })
+    .catch(function () {
+      if (b) b.disabled = false;
+      ZMRAZENO = true;
+      toast(esc(tx('hra.server_neodpovida')), 'err');
+    });
+}
 function tep() {
-  if (!ME || wiped) return;
-  apiJson('/account/ping', { vidim: !document.hidden }, 'POST').catch(function () {});
+  if (!ME || wiped) return Promise.resolve();
+  var prvni = TEP_PRVNI;
+  TEP_PRVNI = false;
+  return apiJson('/account/ping', { vidim: !document.hidden, relace: RELACE, prvni: prvni }, 'POST')
+    .then(function (r) {
+      // Starý server o zámku neví a `drzis` neposílá. Mlčení se nesmí brát
+      // jako „nehraješ" — hra by se zmrazila kvůli nasazení.
+      if (!r.ok || !r.j || typeof r.j.drzis !== 'boolean') return;
+      if (r.j.drzis) rozmrazHru(); else zmrazHru();
+    }).catch(function () { /* výpadek sítě zámek neřeší */ });
 }
 setInterval(tep, 30000);
 nastavTitulek();

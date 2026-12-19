@@ -1333,3 +1333,20 @@ button.kv:active{background:rgba(124,92,255,.12)}
 .akcie-graf .g-znacky line{stroke:currentColor;stroke-width:1.6;opacity:.75;
   stroke-linecap:round}
 .akcie-graf.graf-maly{height:46px;margin:2px 0}
+
+/* Zámek: hra otevřená na dvou místech. Překryv přes celou obrazovku, který
+   nejde odklikat — hráč musí jednu z těch her vybrat, jinak by o práci
+   přicházel dál a nevěděl proč. */
+#zamek{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;
+  justify-content:center;padding:20px;background:rgba(4,7,15,.92);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#zamek.hidden{display:none}
+#zamek .box{max-width:420px;width:100%;background:var(--card,#0d1220);
+  border:1px solid var(--bd,#1e2940);border-radius:16px;padding:18px}
+#zamek h3{margin:0 0 8px;font-size:18px}
+#zamek p{margin:0 0 10px;font-size:14px;line-height:1.45;color:var(--tx2,#97a3bd)}
+#zamek .fine{font-size:12px;color:var(--tx3,#6b7793);margin:6px 0 0}
+#zamek button{width:100%;border:0;border-radius:12px;padding:13px;font:inherit;
+  font-weight:700;cursor:pointer;margin-top:10px}
+#zamek .prim{background:var(--vio,#7c5cff);color:#fff}
+#zamek .sec{background:#1a2338;color:var(--tx,#e8edf7)}
