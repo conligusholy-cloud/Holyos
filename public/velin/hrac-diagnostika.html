@@ -51,8 +51,18 @@ function hrac() {
 // je k ničemu — poradíme, co s tím.
 var NEPRIHLASEN = 'Nejsi přihlášený v HolyOSu (nebo ti vypršelo sezení).\n\n'
   + 'Otevři v téhle záložce app.holyos.cz, přihlas se a vrať se sem.';
+// 401 a 403 jsou dvě různé věci a splácnout je do jedné hlášky znamená
+// hledat chybu tam, kde není: 401 = není cookie (nepřihlášený), 403 = jsi
+// přihlášený, ale tenhle účet do herní administrace nesmí.
 function zkontroluj(r) {
-  if (r.status === 401 || r.status === 403) throw new Error(NEPRIHLASEN);
+  if (r.status === 401) throw new Error(NEPRIHLASEN);
+  if (r.status === 403) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      throw new Error((j && j.error ? j.error : 'Do této sekce nemáš přístup.')
+        + '\n\nJsi přihlášený, ale pod účtem, který do herní administrace nesmí.'
+        + '\nPustí sem jen Tomáše nebo Jana Holého.');
+    });
+  }
   return r;
 }
 $('b-nahled').onclick = function () {

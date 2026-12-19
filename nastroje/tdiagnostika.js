@@ -182,7 +182,15 @@ const HRAC = (zmeny) => Object.assign({
       stranka.indexOf('window.open(') < 0
       && (stranka.match(/credentials: 'same-origin'/g) || []).length >= 2);
     ok('a nepřihlášenému se místo JSONu poradí',
-      /401/.test(stranka) && /app\.holyos\.cz/.test(stranka));
+      /r\.status === 401\) throw new Error\(NEPRIHLASEN\)/.test(stranka)
+      && /app\.holyos\.cz/.test(stranka));
+    // 401 a 403 jsou dvě různé věci. Splácnuté do jedné hlášky poslaly
+    // Tomáše dvakrát se přihlašovat, přestože přihlášený byl.
+    ok('403 se nehlásí jako nepřihlášení',
+      /r\.status === 403/.test(stranka)
+      && stranka.indexOf('r.status === 401 || r.status === 403') < 0);
+    ok('a řekne se, že účet do herní administrace nesmí',
+      /nesm[íi]/.test(stranka) && /Holého/.test(stranka));
   }
 
   // ── 9. Neexistující hráč ──────────────────────────────────────────────────
