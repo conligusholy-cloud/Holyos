@@ -41,13 +41,15 @@ async function routa() {
   const zacatek = trade.indexOf('async (req, res) => {', i);
   const src = odZavorky(trade, trade.indexOf('{', zacatek + 'async (req, res) =>'.length) - 0);
   const ted = Date.now();
-  const stav = { navrhy: [], hlasy: {}, clen: null, dotazy: 0, where: null };
+  // Členství je pole: hráč může být ve víc fondech a okno musí ukázat návrhy
+  // ze všech. Dokud se bral jen ten „zrovna otevřený", o ostatních nevěděl.
+  const stav = { navrhy: [], hlasy: {}, clenstvi: [], dotazy: 0, where: null };
   const ctx = {
     prisma: {
       gameFondNavrh: { findMany: async (a) => { stav.dotazy++; stav.where = a.where; return stav.navrhy; } },
       gameFondHlas: { findUnique: async (a) => stav.hlasy[a.where.navrh_id_clen_id.navrh_id] || null },
     },
-    mojeAliance: async () => stav.clen,
+    mojeAliance_vse: async () => stav.clenstvi,
     stavNavrhu: async () => ({ pro: 0.57, chybi: 0.19 }),
     console,
   };
@@ -59,12 +61,12 @@ async function routa() {
     return odpoved;
   };
 
-  stav.clen = null;
+  stav.clenstvi = [];
   let r = await spust();
   ma(r && r.ok && r.navrhy.length === 0, 'kdo není ve fondu, nedostane nic');
   ma(stav.dotazy === 0, 'a server se na návrhy ani neptá', 'jeden dotaz a konec');
 
-  stav.clen = { aliance_id: 3, player_id: 7 };
+  stav.clenstvi = [{ aliance_id: 3 }];
   stav.navrhy = [
     { id: 11, druh: 'clen_sazba', detail: { sazba: 0.15 }, prah: 0.75, do: new Date(ted + 3600000) },
     { id: 12, druh: 'dividenda', detail: {}, prah: 0.5, do: new Date(ted + 3600000) },
@@ -79,6 +81,16 @@ async function routa() {
   ma(ids.indexOf(13) < 0, 'návrh po lhůtě se neposílá');
   ma(r.navrhy[0].pro === 0.57 && r.navrhy[0].chybi === 0.19, 'posílá se i stav hlasování');
   ma(r.navrhy[0].prah === 0.75, 'a práh, aby člen věděl, kolik je potřeba');
+
+  // Víc fondů: hráč ConteDeJure měl návrhy ve dvou a o těch z druhého se
+  // nedozvěděl — a když se k nim dostal jinudy, hlasování mu padalo.
+  stav.clenstvi = [{ aliance_id: 3 }, { aliance_id: 9 }];
+  stav.hlasy = {};
+  await spust();
+  ma(stav.where && stav.where.aliance_id && Array.isArray(stav.where.aliance_id.in),
+    'ptá se na návrhy ze všech mých fondů');
+  ma(stav.where.aliance_id.in.indexOf(3) >= 0 && stav.where.aliance_id.in.indexOf(9) >= 0,
+    'a jsou v tom oba', '— ' + JSON.stringify(stav.where.aliance_id));
 }
 
 // ─── Hra: okno vyskočí, ale neotravuje ──────────────────────────────────────

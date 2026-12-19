@@ -1642,6 +1642,26 @@ async function mojeAliance(playerId, alianceId) {
   return prisma.gameAlianceClen.findFirst({
     where: { player_id: playerId, stav: 'clen' }, orderBy: { id: 'asc' } });
 }
+// Návrh, o kterém smím rozhodovat — a moje členství ve fondu, KTERÉMU ten
+// návrh patří.
+//
+// Dřív se fond bral z mojeAliance(), tedy z toho, ve kterém je hráč „zrovna".
+// Od chvíle, kdy jde být členem víc fondů, vrací ta funkce bez výslovného id
+// ten NEJSTARŠÍ — takže hlasování o návrhu z kteréhokoli jiného fondu padalo
+// na „Takový návrh tu není". Hráč ConteDeJure to hlásil takhle: „Dám proti
+// a nic se nestane, vyskočí chyba."
+//
+// Správné pořadí je obrácené: najdi návrh, podívej se, čí je, a teprve pak se
+// ptej, jestli je hráč členem TOHO fondu. Nic se tím nepovoluje navíc — kdo
+// ve fondu není, dostane tutéž odpověď jako dřív.
+async function navrhMuj(playerId, navrhId) {
+  const n = await prisma.gameFondNavrh.findUnique({
+    where: { id: parseInt(navrhId, 10) || 0 } });
+  if (!n) return { n: null, moje: null };
+  const moje = await prisma.gameAlianceClen.findFirst({
+    where: { player_id: playerId, aliance_id: n.aliance_id, stav: 'clen' } });
+  return { n, moje: moje || null };
+}
 // Všechna moje členství, od nejstaršího. Hra si z toho staví přepínač fondů.
 async function mojeAliance_vse(playerId) {
   return prisma.gameAlianceClen.findMany({
@@ -2019,10 +2039,14 @@ router.get('/trade/aliance/fond/navrhy', hrac, api(async (req, res) => {
 // hry, takže se musí rychle a lacino rozhodnout, že se hráče netýká. Kdo není
 // v žádném fondu, odejde po jednom dotazu.
 router.get('/trade/aliance/hlasovani', hrac, api(async (req, res) => {
-  const moje = await mojeAliance(req.player.id, (req.query || {}).aliance_id);
-  if (!moje) return res.json({ ok: true, navrhy: [] });
+  // Ze VŠECH fondů, kde jsem členem. Dokud se bral jen ten „zrovna otevřený",
+  // hráč o návrzích z ostatních fondů vůbec nevěděl — a když se k nim dostal
+  // jinudy, hlasování mu padalo.
+  const moje = await mojeAliance_vse(req.player.id);
+  if (!moje.length) return res.json({ ok: true, navrhy: [] });
   const rows = await prisma.gameFondNavrh.findMany({
-    where: { aliance_id: moje.aliance_id, stav: 'bezi' }, orderBy: { id: 'desc' }, take: 10 });
+    where: { aliance_id: { in: moje.map((x) => x.aliance_id) }, stav: 'bezi' },
+    orderBy: { id: 'desc' }, take: 10 });
   const ted = new Date();
   const out = [];
   for (const n of rows) {
@@ -2386,13 +2410,8 @@ router.post('/trade/aliance/fond/navrh', hrac, api(async (req, res) => {
 
 // POST /trade/aliance/fond/navrh/:id/hlas { volba } → pro, nebo proti
 router.post('/trade/aliance/fond/navrh/:id/hlas', hrac, api(async (req, res) => {
-  const moje = await mojeAliance(req.player.id, (req.body || {}).aliance_id);
-  if (!moje) return res.status(404).json({ error: stx(req)('server.v_zadne_alianci_nejsi') });
-  const n = await prisma.gameFondNavrh.findUnique({
-    where: { id: parseInt(req.params.id, 10) || 0 } });
-  if (!n || n.aliance_id !== moje.aliance_id) {
-    return res.status(404).json({ error: stx(req)('server.navrh_neni') });
-  }
+  const { n, moje } = await navrhMuj(req.player.id, req.params.id);
+  if (!n || !moje) return res.status(404).json({ error: stx(req)('server.navrh_neni') });
   if (n.stav !== 'bezi' || new Date(n.do) <= new Date()) {
     return res.status(409).json({ error: stx(req)('server.navrh_dobehl') });
   }
@@ -2435,13 +2454,8 @@ router.post('/trade/aliance/fond/navrh/:id/hlas', hrac, api(async (req, res) => 
 // hlasováním, ne mazáním. Co už se vyhlásilo, se neruší: nabídka běží ve
 // hře a podílníci se podle ní rozhodují.
 router.post('/trade/aliance/fond/navrh/:id/zrusit', hrac, api(async (req, res) => {
-  const moje = await mojeAliance(req.player.id, (req.body || {}).aliance_id);
-  if (!moje) return res.status(404).json({ error: stx(req)('server.v_zadne_alianci_nejsi') });
-  const n = await prisma.gameFondNavrh.findUnique({
-    where: { id: parseInt(req.params.id, 10) || 0 } });
-  if (!n || n.aliance_id !== moje.aliance_id) {
-    return res.status(404).json({ error: stx(req)('server.navrh_neni') });
-  }
+  const { n, moje } = await navrhMuj(req.player.id, req.params.id);
+  if (!n || !moje) return res.status(404).json({ error: stx(req)('server.navrh_neni') });
   if (n.autor_id !== req.player.id) {
     return res.status(403).json({ error: stx(req)('server.navrh_neni_tvuj') });
   }
@@ -2668,11 +2682,8 @@ router.post('/trade/fond/odkup-zpet', hrac, api(async (req, res) => {
 // o něčem jiném a nechat je ležet by znamenalo schválit podmínky, které
 // nikdo neviděl.
 router.post('/trade/aliance/fond/navrh/:id/protinavrh', hrac, api(async (req, res) => {
-  const moje = await mojeAliance(req.player.id, (req.body || {}).aliance_id);
-  if (!moje) return res.status(404).json({ error: stx(req)('server.v_zadne_alianci_nejsi') });
-  const n = await prisma.gameFondNavrh.findUnique({
-    where: { id: parseInt(req.params.id, 10) || 0 } });
-  if (!n || n.aliance_id !== moje.aliance_id || (n.druh !== 'nabidka' && n.druh !== 'odkup_zpet')) {
+  const { n, moje } = await navrhMuj(req.player.id, req.params.id);
+  if (!n || !moje || (n.druh !== 'nabidka' && n.druh !== 'odkup_zpet')) {
     return res.status(404).json({ error: stx(req)('server.navrh_neni') });
   }
   if (n.stav !== 'bezi') return res.status(409).json({ error: stx(req)('server.navrh_dobehl') });
@@ -2771,11 +2782,8 @@ router.post('/trade/fond/nabidka/:id/stahnout', hrac, api(async (req, res) => {
 // firmu: cena za procento a lhůta, a každý podílník se rozhoduje sám za
 // sebe. Tak to v téhle hře chodí u všech podílů a fond v tom není výjimka.
 router.post('/trade/aliance/fond/navrh/:id/provest', hrac, api(async (req, res) => {
-  const moje = await mojeAliance(req.player.id, (req.body || {}).aliance_id);
-  if (!moje) return res.status(404).json({ error: stx(req)('server.v_zadne_alianci_nejsi') });
-  const n = await prisma.gameFondNavrh.findUnique({
-    where: { id: parseInt(req.params.id, 10) || 0 } });
-  if (!n || n.aliance_id !== moje.aliance_id || !DRUHY[n.druh]) {
+  const { n, moje } = await navrhMuj(req.player.id, req.params.id);
+  if (!n || !moje || !DRUHY[n.druh]) {
     return res.status(404).json({ error: stx(req)('server.navrh_neni') });
   }
   if (n.stav === 'proveden') return res.status(409).json({ error: stx(req)('server.navrh_uz_proveden') });

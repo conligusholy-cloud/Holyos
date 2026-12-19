@@ -49,8 +49,18 @@ const puvodni = fs.readFileSync(path.join(KOREN,
   const bezParametru = (rt.match(/mojeAliance\(req\.player\.id\)/g) || []).length;
   ok('žádná cesta se neptá na „můj fond" bez fondu', bezParametru === 0,
     '— nalezeno ' + bezParametru + '; trefila by se do toho, který vrátí databáze první');
+  // Fond se dá určit dvěma způsoby a oba jsou v pořádku: hra ho pošle, nebo
+  // se vezme z věci, o které se rozhoduje. Druhý způsob je dokonce lepší —
+  // hra id fondu u návrhů neposílá vůbec a hlasování kvůli tomu padalo na
+  // „Takový návrh tu není".
   const sParametrem = (rt.match(/mojeAliance\(req\.player\.id, /g) || []).length;
-  ok('a všechny ho předávají', sParametrem >= 12, '— ' + sParametrem + ' cest');
+  const zNavrhu = (rt.match(/navrhMuj\(req\.player\.id, req\.params\.id\)/g) || []).length;
+  ok('a všechny ho předávají', sParametrem + zNavrhu >= 12,
+    '— ' + sParametrem + ' z parametru, ' + zNavrhu + ' z návrhu');
+  ok('u návrhu se fond bere z něj samého',
+    /where: \{ player_id: playerId, aliance_id: n\.aliance_id, stav: 'clen' \}/.test(rt),
+    '— jinak by se hlasovalo jen ve fondu, do kterého hráč vstoupil první');
+  ok('a týká se to všech čtyř cest nad návrhem', zNavrhu === 4, '— ' + zNavrhu);
   ok('GET si ho bere z dotazu, POST z těla',
     /mojeAliance\(req\.player\.id, \(req\.query \|\| \{\}\)\.aliance_id\)/.test(rt)
       && /mojeAliance\(req\.player\.id, \(req\.body \|\| \{\}\)\.aliance_id\)/.test(rt));
