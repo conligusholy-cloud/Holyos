@@ -1523,6 +1523,11 @@ router.post('/players/:id/grant', api(async (req, res) => {
   const kind = String((req.body || {}).kind || '');
   const qty = Math.max(1, Math.min(50, parseInt((req.body || {}).qty, 10) || 1));
   if (!acct._defaults[kind]) return res.status(400).json({ error: 'Taková položka není.' });
+  // Zrušenou položku nemá smysl darovat: hráč by dostal kus, který se nedá
+  // použít, a vypadalo by to jako další porucha.
+  if (acct._defaults[kind].zruseno) {
+    return res.status(410).json({ error: 'Tahle položka je zrušená — darovat ji nejde.' });
+  }
   const p = await prisma.gamePlayer.findUnique({ where: { id }, select: { id: true, nick: true } });
   if (!p) return res.status(404).json({ error: 'Hráč nenalezen.' });
   await prisma.gameCard.createMany({ data: Array.from({ length: qty }, () => ({ player_id: id, kind })) });

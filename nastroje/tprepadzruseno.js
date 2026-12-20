@@ -81,6 +81,21 @@ const cs = JSON.parse(fs.readFileSync(path.join(KOREN, 'services/game/texty/cs.j
     '— jinak by se obsah pořád poskládal');
 }
 
+// ── 4b. Nedá se to ani darovat ──────────────────────────────────────────────
+// V administraci jde přidat položku zdarma. Darovat zrušený kus by znamenalo
+// dát hráči něco, co se nedá použít — a to vypadá jako další porucha.
+{
+  const admin = fs.readFileSync(path.join(KOREN, 'routes/game-admin.routes.js'), 'utf8');
+  ok('dárek zrušené položky se odmítne',
+    /if \(acct\._defaults\[kind\]\.zruseno\) \{[\s\S]{0,140}?status\(410\)/.test(admin));
+  const i = admin.indexOf("router.post('/players/:id/grant'");
+  const hlava = admin.slice(i, i + 1200);
+  const iZrus = hlava.indexOf('.zruseno');
+  const iKarta = hlava.indexOf('gameCard.createMany');
+  ok('a jde to dřív, než se karta založí', iZrus >= 0 && iKarta >= 0 && iZrus < iKarta,
+    'kontrola: ' + iZrus + ', zápis: ' + iKarta);
+}
+
 // ── 5. Hráč musí vědět, co místo toho ───────────────────────────────────────
 {
   const t = String(cs['server.prepad_zruseno'] || '');
