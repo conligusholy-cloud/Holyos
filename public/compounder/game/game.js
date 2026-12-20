@@ -9479,12 +9479,10 @@ function paintMista() {
       + tx('veta.rozmistit_tlacitko', { p1: Math.min(skladKusu(), mistaKRozmisteni().length) })
       + '</button>'
     : '');
-  // Přebrání konkurence patří do záložky, kde na ni hráč kouká. Nabízí se jen
-  // tam, kde je koho přebírat — prázdné tlačítko by jen zabíralo místo.
-  var tlacitkoPrepad = (MISTA_FILTR === 'cizi' && pocty.cizi
-    ? '<button class="btn sec" id="mista-prepad" style="width:100%;margin:0 0 10px">'
-      + esc(tx('veta.prepad_tlacitko')) + '</button>'
-    : '');
+  // Bleskové převzetí je ze hry pryč (20. 12. 2026) — byla to jediná věc,
+  // která brala něco cizímu hráči bez možnosti bránit se. Místa se dál dají
+  // získat přeplacením nájmu, tam má majitel výpovědní dobu.
+  var tlacitkoPrepad = '';
   var tlacitkoDole = (list.length > videt.length
     ? tx('hra.button_class_btn_sec_id_mista', { p1: Math.min(MISTA_STRANKA, list.length - videt.length) })
     : '');
@@ -19323,6 +19321,10 @@ function obhlidkyPacksHtml() {
 // jen cena: musí být vidět, co udělá a kde se to použije — kdo si ji koupí
 // a nenajde, kam kliknout, zaplatil za nic.
 function prepadPackHtml() {
+  // Zrušeno 20. 12. 2026. Server položku do ceníku neposílá, tohle je druhá
+  // pojistka pro hru načtenou ze staré verze.
+  return '';
+  /* eslint-disable no-unreachable */
   if (!PREPAD_CAT) return '';
   var mam = ownedOf('prepad');
   return '<div class="card"><h3>\u26A1 ' + esc(polNazev(PREPAD_CAT)) + '</h3>'
@@ -19340,6 +19342,7 @@ function prepadPackHtml() {
           + '<button class="btn sm">' + cenaReal(PREPAD_CAT.price_czk) + '</button></div>'
         : '<p class="fine">' + esc(tx('hra.prodej_se_teprve_spousti_2')) + '</p>')
     + '</div>';
+  /* eslint-enable no-unreachable */
 }
 function linkaPacksHtml() {
   if (!LINKA_CAT || !LINKA_CAT.length) return '';

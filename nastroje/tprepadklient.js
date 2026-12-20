@@ -190,11 +190,14 @@ const sp = (id, model, pozemek) => ({ spot_id: id, name: id, model: model || 'fl
     '— není to nic placeného, co by se mělo pamatovat napříč sezeními');
 
   // ── Panel a obchod ─────────────────────────────────────────────────────────
-  ok('tlačítko je v záložce Konkurence',
-    /MISTA_FILTR === 'cizi' && pocty\.cizi/.test(hra));
-  ok('balíček je i v obchodě', /function prepadPackHtml\(\)/.test(hra)
-    && /prepadPackHtml\(\)/.test(hra.slice(hra.indexOf('box.innerHTML += ramecPacksHtml'))));
-  ok('a jde ho tam koupit', /\.concat\(PREPAD_CAT \? \[PREPAD_CAT\] : \[\]\)/.test(hra));
+  // Bleskové převzetí je ze hry pryč (20. 12. 2026). Výpočty níž se pořád
+  // hlídají — kód zůstal a dal by se oživit — ale cesty, kudy se k němu hráč
+  // dostal, zmizet musely. Že jsou doopravdy pryč, hlídá tprepadzruseno.js.
+  ok('tlačítko v záložce Konkurence už není',
+    /var tlacitkoPrepad = '';/.test(hra),
+    '— tlačítko, které vrátí „už se to nedělá", je horší než žádné');
+  ok('a balíček v obchodě taky ne',
+    /function prepadPackHtml\(\) \{[\s\S]{0,300}?return '';/.test(hra));
   ok('vyzvednutí karet ho nespálí',
     !/OBHLIDKY_CAT \|\| \[\]\)\s*\n?\s*\.concat\(PREPAD_CAT[\s\S]{0,200}dluzne/.test(hra),
     '— prepad se spotřebuje až tou hromadnou akcí');

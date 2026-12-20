@@ -173,8 +173,18 @@ const OBHLIDKY_KINDS = Object.keys(OBHLIDKY);
 //
 // Jeden kus = jedna hromadná akce, ať je na kolik míst chce. Spotřebuje se
 // v okamžiku, kdy se přepadení provede.
+// ZRUŠENO 20. 12. 2026. Byla to jediná věc ve hře, která brala něco cizímu
+// hráči bez toho, aby se mohl bránit — žádná výpovědní doba, žádné přisazení.
+// Hráči, kterým takhle zmizely stovky míst, přestávali hrát; jeden si za to
+// koupil zrychlené dodání, aby mohl odpovědět, a pak žádal peníze zpátky.
+// Místa se dál dají získat přeplacením nájmu: tam majitel výpovědní dobu má
+// a může přihodit.
+//
+// Položka v katalogu ZŮSTÁVÁ, jen se neprodává a nedá použít. Smazat ji
+// nejde: pod tímhle klíčem visí zaplacené karty a vystavené faktury a ty se
+// v administraci i v historii musí dál umět pojmenovat.
 const PREPAD = {
-  prepad: { kind: 'prepad', price: 4900, bezBalicku: true },
+  prepad: { kind: 'prepad', price: 4900, bezBalicku: true, zruseno: true },
 };
 // Nejvíc míst na jeden kus. Není to brzda na sílu útoku — tou je SKLAD: na
 // každé místo musí být volný stroj, a tolik strojů, kolik má hráč, tolik
@@ -462,11 +472,12 @@ async function obhlidkyPublic(prev) {
     sleva: zaklad > 0 ? Math.max(0, Math.round((1 - x.za_misto / zaklad) * 100)) : 0 }));
 }
 
-// Bleskové převzetí do ceníku. Jeden kus = jedna hromadná akce.
+// Bleskové převzetí do ceníku. Zrušené položky se neprodávají, takže ven
+// nejde nic a hra o nich ani neví, že existovaly.
 async function prepadPublic(prev) {
   const out = [];
   for (const k of PREPAD_KINDS) {
-    const c = await item(k); if (!c) continue;
+    const c = await item(k); if (!c || c.zruseno) continue;
     out.push({ kind: c.kind, name: c.name, short: c.short, price_czk: prev.zobraz(c.price) });
   }
   return out;
@@ -2074,6 +2085,11 @@ router.post('/cards/use', requirePlayer, async (req, res, next) => {
   try {
     const kind = s((req.body || {}).kind, 24);
     if (!ALL[kind] && kind !== CASH_CUSTOM) return res.status(400).json({ error: stx(req)('server.takova_karta_neni') });
+    // Zrušená položka se nesmí dát koupit ani tomu, kdo si pamatuje klíč nebo
+    // má ve hře starý ceník.
+    if (ALL[kind] && ALL[kind].zruseno) {
+      return res.status(410).json({ error: stx(req)('server.prepad_zruseno') });
+    }
     // Balíček rámce není spotřební karta — je to trvalé odemčení, nespaluje se.
     if (RAMEC[kind]) return res.status(409).json({ error: stx(req)('server.balicek_ramce_se_nepouziva_plati_trvale') });
     // Bleskové převzetí se tudy nespaluje: spotřebuje ho až ta hromadná akce.
@@ -2976,6 +2992,12 @@ router.post('/spots/skore', requirePlayer, async (req, res, next) => {
 // že útočník opravdu zaplatil, že nabízí dost a že nebere vlastní pozemky.
 router.post('/spots/prepad', requirePlayer, async (req, res, next) => {
   try {
+    // ZRUŠENO 20. 12. 2026. Routa zůstává, protože hra otevřená ze starého
+    // načtení na ni pořád umí sáhnout — ať dostane větu, které hráč rozumí,
+    // místo chyby. Zaplacený a nepoužitý kus se tím stává bezcenným; bylo to
+    // vědomé rozhodnutí, ne přehlédnutí.
+    return res.status(410).json({ error: stx(req)('server.prepad_zruseno') });
+    // eslint-disable-next-line no-unreachable
     const b = req.body || {};
     const cil = parseInt(b.cil_id, 10);
     const pct = Math.max(0, Math.min(500, Math.round(Number(b.pct) || 0)));

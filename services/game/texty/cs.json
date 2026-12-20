@@ -3534,6 +3534,7 @@
   "server.prepad_nemas_stroje": "Na žádné z těch míst nemáš volný stroj správného modelu. Kus se nespotřeboval.",
   "server.prepad_neni_co_vzit": "Z vybraných míst nejde vzít ani jedno — stojí na vlastních pozemcích.",
   "server.prepad_se_pouzije_pri_prepadu": "Bleskové převzetí se spotřebuje až tou hromadnou akcí, ne tady.",
+  "server.prepad_zruseno": "Bleskové převzetí se ve hře už nedělá. Místa se dál dají získat přeplacením nájmu — tam má majitel výpovědní dobu a může přisadit.",
   "server.prevod_sam_sobe": "Převést podíl sám sobě nejde.",
   "server.prihodit_aspon_posledni": "Přihodit musíš aspoň {penize:penize} — tolik dal poslední.",
   "server.prihodit_musis_aspon": "Přihodit musíš aspoň ",
