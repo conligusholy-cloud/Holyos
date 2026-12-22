@@ -10,7 +10,9 @@ const ikony = (l) => `<div class="ik" style="--n:${l.length}">${l.map(([i, b, s]
 const zlataKarta = (radek1, radek2) => `<div class="zk"><span class="mk"><i>E</i><b></b><em>C</em></span><span class="wm">ELVIOS CORP</span><i class="s">${radek1}<br>${radek2}</i></div>`;
 const ambice = ({ nad, h2, p, foto, akce }) => `<div class="pas2 sir"><div class="tx"><div class="nad">${nad}</div><h2>${h2}</h2><p>${p}</p>${akce ? `<div class="akce" style="margin-top:20px">${akce}</div>` : ''}</div><div class="f" style="background-image:url(${F(foto)})"></div></div>`;
 // Spodek stránky: vlevo obsah, vpravo zlatý roh s logem a sloganem (přesah do zeleného pásu)
-const dno = (vlevo, r1, r2) => `<div class="dno sir"><div class="ob">${vlevo || ''}</div><div class="zk2"><span class="mk"><i>E</i><b></b><em>C</em></span><span class="wm">ELVIOS CORP</span><i class="s">${r1}<br>${r2}</i></div></div>`;
+// Bez vlastního obsahu vlevo dáme krátkou výzvu, ať vedle zlaté karty nezůstává prázdné místo.
+const DNO_CTA = `<div class="dcta"><div class="nad zl">Investorská zóna</div><h3>Chcete být informováni o dalším vývoji?</h3><p>Registrace je bezplatná a nezávazná. Získáte přístup k informacím o připravovaných emisích, vždy s popisem rizik.</p><div class="akce">${btn('/registrace', 'Registrovat se', '', 'arrow')}${btn('/kontakt', 'Kontaktovat nás', 'o')}</div></div>`;
+const dno = (vlevo, r1, r2) => `<div class="dno sir"><div class="ob">${vlevo || DNO_CTA}</div><div class="zk2"><span class="mk"><i>E</i><b></b><em>C</em></span><span class="wm">ELVIOS CORP</span><i class="s">${r1}<br>${r2}</i></div></div>`;
 // Fotka přes celou polovinu stránky (k okraji), text ve druhé polovině
 const bleed = (foto, html, vpravo, id) => `<div class="bleed sir${vpravo ? ' r' : ''}"${id ? ` id="${id}"` : ''}><div class="f" style="background-image:url(${F(foto)})"></div><div class="t">${html}</div></div>`;
 const vizPozn = '<p class="pozn viz">Fotografie na tomto webu jsou ilustrační vizualizace. Nejde o dokumentaci realizovaných projektů ani provozovaných poboček.</p>';
