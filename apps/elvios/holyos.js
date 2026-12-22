@@ -19,9 +19,10 @@ const NOUZOVY = {
 async function api(method, p, body) {
   if (!SECRET) throw new Error('ELVIOS_SSO_SECRET není nastaven');
   const token = jwt.sign({ aud: 'holyos-api', iss: 'elvios' }, SECRET, { expiresIn: '1m' });
+  const telo = body ? JSON.stringify(body) : undefined;
   const r = await fetch(HOLYOS_URL + '/api/auth/elvios' + p, {
     method, headers: Object.assign({ Authorization: 'Bearer ' + token, Accept: 'application/json' }, body ? { 'Content-Type': 'application/json' } : {}),
-    body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000),
+    body: telo, signal: AbortSignal.timeout(telo && telo.length > 1e6 ? 90000 : 15000),
   });
   const j = await r.json().catch(() => null);
   if (!r.ok) { const e = new Error((j && j.error) || ('HolyOS vrátil ' + r.status)); e.status = r.status; throw e; }

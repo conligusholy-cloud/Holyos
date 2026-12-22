@@ -356,18 +356,18 @@
       try { await api('DELETE', '/zajemci/' + encodeURIComponent(tr.dataset.id)); nactiZaj(); } catch (err) { alert(err.message); }
     });
     // ── Nabídky lokalit ──
-    var LS = { nova: 'Nová', resi_se: 'Řeší se', zajimava: 'Zajímavá', odmitnuta: 'Odmítnutá', uzavrena: 'Uzavřená' }, NZ = { venkovni: 'Venkovní', vnitrni: 'Vnitřní', oboji: 'Obojí', prodej: 'Prodej', pronajem: 'Pronájem' };
+    var LS = { nova: 'Nová', resi_se: 'Řeší se', zajimava: 'Zajímavá', odmitnuta: 'Odmítnutá', uzavrena: 'Uzavřená' }, NZ = { venkovni: 'Venkovní', vnitrni: 'Vnitřní', oboji: 'Obojí', prodej: 'Prodej', pronajem: 'Pronájem', pozemek: 'Pozemek', objekt: 'Komerční objekt', prostor: 'Prostor v objektu' };
     async function nactiLok() {
       try {
         var l = (await api('GET', '/lokality')).lokality || [];
         $('lokality').innerHTML = l.map(function (x) {
           return '<div class="karta" data-id="' + esc(x.id) + '"><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><h3 style="margin:0;flex:1">' + esc(x.adresa) + '</h3><select class="ls">' + Object.keys(LS).map(function (k) { return '<option value="' + k + '"' + (k === x.stav ? ' selected' : '') + '>' + LS[k] + '</option>'; }).join('') + '</select></div>'
-            + '<p style="margin:8px 0">' + NZ[x.typ_prostoru] + ' prostor · ' + NZ[x.typ_nabidky] + ' · míst: ' + esc(x.pocet_mist) + ' · cena: <b>' + esc(x.cena) + '</b><br>' + esc(x.jmeno) + ' · <a href="mailto:' + esc(x.email) + '">' + esc(x.email) + '</a>' + (x.telefon ? ' · ' + esc(x.telefon) : '') + ' · ' + dt(x.kdy) + '</p>'
+            + '<p style="margin:8px 0">' + ((x.typy || []).length ? x.typy.map(function (t) { return NZ[t]; }).join(', ') : (NZ[x.typ_prostoru] || '') + ' prostor') + ' · ' + NZ[x.typ_nabidky] + (x.pocet_mist ? ' · míst: ' + esc(x.pocet_mist) : '') + ' · cena: <b>' + esc(x.cena || 'neuvedena') + '</b><br>' + esc(x.jmeno) + ' · <a href="mailto:' + esc(x.email) + '">' + esc(x.email) + '</a>' + (x.telefon ? ' · ' + esc(x.telefon) : '') + ' · ' + dt(x.kdy) + '</p>'
             + '<div class="fotky" style="display:flex;gap:8px;flex-wrap:wrap">' + (x.fotky || []).map(function (f) { return '<img data-fid="' + esc(f.id) + '" alt="' + esc(f.jmeno) + '" style="width:140px;height:100px;object-fit:cover;border-radius:8px;background:#eee;cursor:zoom-in">'; }).join('') + '</div>'
             + '<input class="lp" placeholder="Poznámka" value="' + esc(x.poznamka || '') + '" style="width:100%;margin-top:10px"></div>';
         }).join('') || '<p class="muted">Zatím žádné nabídky.</p>';
         document.querySelectorAll('#lokality img[data-fid]').forEach(async function (img) {
-          try { var r = await fetch('/api/elvios/lokality/foto/' + encodeURIComponent(img.dataset.fid), { credentials: 'include' }); if (r.ok) { var u = URL.createObjectURL(await r.blob()); img.src = u; img.onclick = function () { window.open(u, '_blank'); }; } } catch (e) { /* nic */ }
+          try { var r = await fetch('/api/elvios/lokality/foto/' + encodeURIComponent(img.dataset.fid), { credentials: 'include' }); if (r.ok) { var bl = await r.blob(), u = URL.createObjectURL(bl); if (/pdf/.test(bl.type)) { var a = document.createElement('a'); a.href = u; a.target = '_blank'; a.textContent = '📄 ' + (img.alt || 'PDF'); a.style.cssText = 'display:inline-flex;align-items:center;padding:0 14px;height:100px;border-radius:8px;background:#f5ecd6;font-weight:700'; img.replaceWith(a); } else { img.src = u; img.onclick = function () { window.open(u, '_blank'); }; } } } catch (e) { /* nic */ }
         });
       } catch (e) { $('lokality').innerHTML = '<p>' + esc(e.message) + '</p>'; }
     }

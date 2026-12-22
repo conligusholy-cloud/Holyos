@@ -156,7 +156,11 @@ function emise(d) {
 function model(d) {
   const i = d.investice || {}, p = i.projekt || {};
   const pr = p.cil ? Math.min(100, Math.round((p.ziskano || 0) / p.cil * 100)) : 0;
-  return layout(d, 'model', 'Investiční model', `<div class="ka"><h2 style="font-family:Montserrat,sans-serif">${esc(i.nadpis || 'Investiční model')}</h2><div class="cara"></div>
+  // Cílová dividendová politika a cílové zhodnocení — jen pro registrované (na veřejném webu nejsou)
+  const cile = `<div class="zel2" style="margin-bottom:20px"><div style="grid-template-columns:1fr"><div class="t"><h3>Atraktivní výnos pro akcionáře</h3><div class="box-z" style="font-size:34px">až 90 %</div><p>z rozdělitelného zisku* — pravidelné sdílení hospodářských výsledků formou dividend.</p></div></div>
+<div style="grid-template-columns:1fr"><div class="t"><h3>Významný růst hodnoty</h3><div class="box-z" style="font-size:34px">18×</div><p>cílové zhodnocení hodnoty akcie v investičním horizontu 12–15 let**</p></div></div></div>
+<p class="pozn" style="margin:-8px 0 20px">* Cílová dividendová politika až 90 % z rozdělitelného zisku, v závislosti na výsledcích společnosti, investičních potřebách a rozhodnutí valné hromady.<br>** Cílové zhodnocení představuje strategický cíl společnosti a není zárukou budoucího výnosu. Investování do akcií je spojeno s rizikem ztráty investovaného kapitálu.</p>`;
+  return layout(d, 'model', 'Investiční model', cile + `<div class="ka"><h2 style="font-family:Montserrat,sans-serif">${esc(i.nadpis || 'Investiční model')}</h2><div class="cara"></div>
 <ul class="fajf">${(i.body || []).map((x) => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul>
 ${(i.statistiky || []).length ? `<div class="cis c3" style="margin-top:20px">${i.statistiky.map((x) => `<div><b>${esc(x.hodnota)}</b><span>${esc(x.popis)}</span></div>`).join('')}</div>` : ''}</div>
 <div class="g2" style="margin-top:20px">${p.nazev ? `<div class="ka"><h3>${esc(p.nazev)}${p.misto ? ' — ' + esc(p.misto) : ''}</h3><div class="bar" style="margin:14px 0 8px"><i style="width:${pr}%"></i></div><p style="display:flex;justify-content:space-between;margin:0"><span>Získáno <b>${kc(p.ziskano)}</b></span><span>Cíl <b>${kc(p.cil)}</b></span></p>${p.otevreni ? `<p style="color:var(--ink2);margin-top:10px">Plánované otevření: ${datum(p.otevreni)}</p>` : ''}</div>` : ''}

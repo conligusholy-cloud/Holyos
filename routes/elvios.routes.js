@@ -238,7 +238,7 @@ adminRouter.get('/dokumenty/:id/soubor', async (req, res, next) => {
 
 // ── Most pro server webu (servisní JWT) ───────────────────────────────────
 const serviceRouter = express.Router();
-const jsonMaly = express.json({ limit: '200kb' }), jsonFotky = express.json({ limit: '12mb' });
+const jsonMaly = express.json({ limit: '200kb' }), jsonFotky = express.json({ limit: '40mb' });
 serviceRouter.use((req, res, next) => (req.path === '/poptavka/lokalita' ? jsonFotky : jsonMaly)(req, res, next));
 serviceRouter.use((req, res, next) => {
   const secret = process.env.ELVIOS_SSO_SECRET; const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
@@ -580,24 +580,25 @@ serviceRouter.post('/zajemce/:zid/zrusit', async (req, res, next) => {
 const KEY_LOK = 'elvios_lokality';
 async function nactiLok() { const v = await settings.getSetting(KEY_LOK, { type: 'json', defaultValue: [] }).catch(() => []); return Array.isArray(v) ? v : []; }
 const ulozLok = (l) => settings.setSetting(KEY_LOK, l.slice(-3000), { type: 'json', scope: 'elvios', description: 'Elvios Corp a.s. — nabídky lokalit z webu' });
-const NAZ = { venkovni: 'Venkovní', vnitrni: 'Vnitřní', oboji: 'Obojí', prodej: 'Prodej', pronajem: 'Pronájem' };
+const NAZ = { venkovni: 'Venkovní', vnitrni: 'Vnitřní', oboji: 'Obojí', prodej: 'Prodej', pronajem: 'Pronájem', pozemek: 'Pozemek', objekt: 'Komerční objekt', prostor: 'Prostor v objektu' };
 serviceRouter.post('/poptavka/lokalita', async (req, res, next) => {
   try {
     const b = req.body || {}, email = s(b.email, 160).toLowerCase();
-    const x = { id: nid('l'), kdy: new Date().toISOString(), stav: 'nova', typ_prostoru: ['venkovni', 'vnitrni', 'oboji'].includes(b.typ_prostoru) ? b.typ_prostoru : 'venkovni',
+    const typy = pole(b.typy).filter((t) => ['pozemek', 'objekt', 'prostor'].includes(t));
+    const x = { id: nid('l'), kdy: new Date().toISOString(), stav: 'nova', typy, typ_prostoru: ['venkovni', 'vnitrni', 'oboji'].includes(b.typ_prostoru) ? b.typ_prostoru : '',
       typ_nabidky: b.typ_nabidky === 'pronajem' ? 'pronajem' : 'prodej', pocet_mist: s(b.pocet_mist, 30), adresa: s(b.adresa, 300), cena: s(b.cena, 120),
       jmeno: s(b.jmeno, 120), email, telefon: s(b.telefon, 40), fotky: [], poznamka: '' };
-    if (!x.adresa || !x.cena || !x.pocet_mist || !x.jmeno) return res.status(400).json({ error: 'Vyplňte prosím všechna povinná pole.' });
+    if (!x.adresa || !x.jmeno || (!typy.length && !x.typ_prostoru)) return res.status(400).json({ error: 'Vyplňte prosím všechna povinná pole.' });
     if (!emailOk(email)) return res.status(400).json({ error: 'Zadejte platný e-mail.' });
     if (omez('lok:' + email, 5, 3600e3) || omez('lok:ip:' + s(b.ip, 60), 10, 3600e3)) return res.status(429).json({ error: 'Příliš mnoho nabídek za krátkou dobu. Zkuste to prosím později.' });
     for (const f of pole(b.fotky).slice(0, 6)) {
-      const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(f && f.data || ''));
-      if (!m || m[2].length > 4.5e6) continue;
+      const m = /^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+/=]+)$/.exec(String(f && f.data || ''));
+      if (!m || m[2].length > 11.5e6) continue;
       const id = nid('f'); await settings.setSetting(SOUBOR(id), { jmeno: s(f.jmeno, 200) || 'foto.jpg', typ: m[1], data: m[2] }, { type: 'json', scope: 'elvios', description: 'Elvios — fotka nabízené lokality' });
       x.fotky.push({ id, jmeno: s(f.jmeno, 200) || 'foto.jpg', velikost: Math.round(m[2].length * 0.75) });
     }
     const l = await nactiLok(); l.push(x); await ulozLok(l);
-    upozorniSpolecnost('Nabídka lokality: ' + x.adresa, `Přes web elvios-corp.com přišla nabídka lokality.\n\nTyp prostoru: ${NAZ[x.typ_prostoru]}\nTyp nabídky: ${NAZ[x.typ_nabidky]}\nPočet míst: ${x.pocet_mist}\nAdresa: ${x.adresa}\nPožadovaná cena / nájem: ${x.cena}\n\nKontakt: ${x.jmeno}, ${x.email}${x.telefon ? ', ' + x.telefon : ''}\nFotky: ${x.fotky.length}\n\nDetail a fotky: HolyOS → Soukromé → Elvios Corp → Lokality.`, x.email);
+    upozorniSpolecnost('Nabídka lokality: ' + x.adresa, `Přes web elvios-corp.com přišla nabídka nemovitosti / lokality.\n\nTyp: ${x.typy.length ? x.typy.map((t) => NAZ[t]).join(', ') : NAZ[x.typ_prostoru]}\nForma: ${NAZ[x.typ_nabidky]}\n${x.pocet_mist ? 'Počet míst: ' + x.pocet_mist + '\n' : ''}Adresa: ${x.adresa}\nCena: ${x.cena || 'neuvedena'}\n\nKontakt: ${x.jmeno}, ${x.email}${x.telefon ? ', ' + x.telefon : ''}\nPřílohy: ${x.fotky.length}\n\nDetail a fotky: HolyOS → Soukromé → Elvios Corp → Lokality.`, x.email);
     posliMail(x.email, 'Děkujeme za nabídku lokality — Elvios Corp a.s.', `Dobrý den,\n\nděkujeme za nabídku lokality (${x.adresa}). Prověříme ji a ozveme se vám.`, '', '');
     res.json({ ok: true });
   } catch (e) { next(e); }

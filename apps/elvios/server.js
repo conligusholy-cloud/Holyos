@@ -8,6 +8,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const H = require('./holyos');
 const S = require('./stranky');
+Object.assign(S, require('./stranky2')); // stránky verze 2 (předlohy 12/2026)
 const P = require('./portal');
 const C = require('./cekarna');
 
@@ -49,11 +50,11 @@ const prihlasen = (req) => !!(akcionar(req) || zajemce(req));
 const posli = (res, html, soukrome) => res.set('Content-Type', 'text/html; charset=utf-8').set('Cache-Control', soukrome ? 'private, no-store' : 'public, max-age=60').send(html);
 const w = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
 
-const STR = { '/': 'domu', '/o-spolecnosti': 'oSpolecnosti', '/vize': 'vize', '/proc-pradelny': 'procPradelny', '/reseni': 'reseni', '/investori': 'investori', '/udrzitelnost': 'udrzitelnost', '/media': 'media', '/zasady': 'zasady' };
+const STR = { '/': 'domu', '/o-spolecnosti': 'oSpolecnosti', '/vize': 'vize', '/proc-pradelny': 'procPradelny', '/reseni': 'reseni', '/investori': 'investori', '/udrzitelnost': 'udrzitelnost', '/media': 'media', '/zasady': 'zasady', '/oblasti': 'oblasti' };
 Object.entries(STR).forEach(([cesta, fn]) => app.get(cesta, w(async (req, res) => posli(res, S[fn](await H.obsah(), prihlasen(req)), true))));
 ['/oznameni', '/dokumenty'].forEach((c) => app.get(c, (req, res) => res.redirect(301, '/media')));
 app.get('/kontakt', w(async (req, res) => posli(res, S.kontakt(await H.obsah(), prihlasen(req), req.query.ok ? { ok: true, text: 'Děkujeme, nabídku lokality jsme přijali. Ozveme se vám.' } : null), true)));
-app.post('/kontakt/lokalita', express.json({ limit: '12mb' }), w(async (req, res) => {
+app.post('/kontakt/lokalita', express.json({ limit: '40mb' }), w(async (req, res) => {
   const b = req.body || {};
   if (b.web) return res.json({ ok: true }); // past na roboty
   if (b.souhlas !== '1') return res.status(400).json({ error: 'Potvrďte prosím souhlas se zpracováním údajů.' });
