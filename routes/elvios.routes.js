@@ -245,10 +245,44 @@ serviceRouter.use((req, res, next) => {
   if (!secret || !m) return res.status(401).json({ error: 'Neautorizováno' });
   try { jwt.verify(m[1], secret, { audience: 'holyos-api', issuer: 'elvios' }); return next(); } catch (e) { return res.status(401).json({ error: 'Neplatný token' }); }
 });
+// ── Fotky webu: náhrada výchozích fotek (výřezy z předloh) vlastními v plném rozlišení ──
+const KEY_FOTKY = 'elvios_fotky', FOTO = (n) => 'elvios_foto_' + n;
+const FOTKY_SLOTY = [
+  ['v2-hero-home', 'Home – hlavní fotka'], ['v2-h-pradelny', 'Home – karta Prádelenské služby'], ['v2-h-tech', 'Home – karta Technologie'], ['v2-h-infra', 'Home – karta Infrastruktura'], ['v2-h-nemov', 'Home – karta Komerční nemovitosti'], ['v2-h-rucniky', 'Home – Proč prádelenské odvětví'], ['v2-h-list', 'Home – Udržitelnost'], ['v2-h-laptop', 'Home – Investorský portál'],
+  ['v2-hero-spol', 'O společnosti – hlavní fotka'], ['v2-technik', 'O společnosti – Kdo jsme'], ['v2-rucniky', 'O společnosti – Čisté prádlo'], ['v2-pracky-ambice', 'O společnosti – Naše ambice'],
+  ['v2-hero-vize', 'Vize – hlavní fotka'], ['v2-rucniky2', 'Vize – Naše vize'], ['v2-hala', 'Vize – Strategie růstu'], ['v2-mapa', 'Vize – Naše ambice (mapa)'],
+  ['v2-hero-proc', 'Proč odvětví – hlavní fotka'], ['v2-vy-pradelny', 'Proč odvětví – Samoobslužné prádelny'], ['v2-vy-domacnosti', 'Proč odvětví – Domácnosti'], ['v2-vy-hotely', 'Proč odvětví – Hotely'], ['v2-vy-zdrav', 'Proč odvětví – Zdravotnictví'], ['v2-vy-prumysl', 'Proč odvětví – Průmysl'], ['v2-rucnik-list', 'Proč odvětví – Naše přesvědčení'],
+  ['v2-hero-oblasti', 'Oblasti – hlavní fotka'], ['v2-ob-samo', 'Oblasti – Samoobslužné prádelny'], ['v2-ob-prumysl', 'Oblasti – Komerční a průmyslové'], ['v2-ob-nemovitosti', 'Oblasti – Nemovitosti a pozemky'], ['v2-ob-tech', 'Oblasti – Technologie'], ['v2-rucniky-bavlna', 'Oblasti – Naše ambice'],
+  ['v2-hero-inv', 'Pro investory – hlavní fotka'], ['v2-rucnik-inv', 'Pro investory – Dividendová politika'], ['v2-laptop', 'Pro investory – Váš další krok'],
+  ['v2-hero-udrz', 'Udržitelnost – hlavní fotka'], ['v2-udrz-budova', 'Udržitelnost – Naše ambice'],
+  ['v2-hero-media', 'Média – hlavní fotka'], ['v2-news-budova', 'Média – hlavní aktualita'], ['v2-news-pracky', 'Média – aktualita 2'], ['v2-news-list', 'Média – aktualita 3'], ['v2-news-graf', 'Média – aktualita 4'], ['v2-mikrofon', 'Média – Kontakt pro média'],
+  ['v2-hero-kontakt', 'Kontakt – hlavní fotka'], ['v2-kont-rucniky', 'Kontakt – závěrečný pás'],
+  ['pradlomat-parkoviste-foto', 'Outdoor prádlomat na parkovišti'], ['indoor', 'Naše řešení – Indoor'], ['hero-reseni', 'Naše řešení – hlavní fotka'],
+];
+async function nactiFotky() { const v = await settings.getSetting(KEY_FOTKY, { type: 'json', defaultValue: {} }).catch(() => ({})); return v && typeof v === 'object' ? v : {}; }
+const fotoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1 } });
+adminRouter.get('/fotky', async (req, res, next) => { try { res.set('Cache-Control', 'no-store').json({ sloty: FOTKY_SLOTY, nahrane: await nactiFotky(), web: PUBLIC_URL() }); } catch (e) { next(e); } });
+adminRouter.put('/fotky/:jmeno', fotoUpload.single('soubor'), async (req, res, next) => {
+  try {
+    const n = s(req.params.jmeno, 60); if (!FOTKY_SLOTY.some(([k]) => k === n)) return res.status(400).json({ error: 'Neznámé místo pro fotku.' });
+    const f = req.file; if (!f || !/^image\/(jpeg|png|webp)$/.test(f.mimetype)) return res.status(400).json({ error: 'Nahrajte JPG, PNG nebo WEBP.' });
+    await settings.setSetting(FOTO(n), { typ: f.mimetype, data: f.buffer.toString('base64') }, { type: 'json', scope: 'elvios', description: 'Elvios — fotka webu ' + n });
+    const l = await nactiFotky(); l[n] = { v: Date.now().toString(36), velikost: f.size, typ: f.mimetype };
+    await settings.setSetting(KEY_FOTKY, l, { type: 'json', scope: 'elvios', description: 'Elvios — nahrané fotky webu' });
+    res.json({ ok: true, nahrane: l });
+  } catch (e) { next(e); }
+});
+adminRouter.delete('/fotky/:jmeno', async (req, res, next) => {
+  try { const l = await nactiFotky(); delete l[s(req.params.jmeno, 60)]; await settings.setSetting(KEY_FOTKY, l, { type: 'json', scope: 'elvios', description: 'Elvios — nahrané fotky webu' }); res.json({ ok: true, nahrane: l }); } catch (e) { next(e); }
+});
+
 const proVerejnost = (o) => ({ spolecnost: o.spolecnost, texty: o.texty, organy: o.organy,
   oznameni: o.oznameni.filter((x) => x.pro === 'verejne'), dokumenty: o.dokumenty.filter((x) => x.pro === 'verejne') });
 
-serviceRouter.get('/obsah', async (req, res, next) => { try { res.json({ obsah: proVerejnost(await nacti()) }); } catch (e) { next(e); } });
+serviceRouter.get('/obsah', async (req, res, next) => { try { res.json({ obsah: Object.assign(proVerejnost(await nacti()), { fotky: Object.fromEntries(Object.entries(await nactiFotky()).map(([k, x]) => [k, x.v])) }) }); } catch (e) { next(e); } });
+serviceRouter.get('/foto/:jmeno', async (req, res, next) => {
+  try { const f = await settings.getSetting(FOTO(s(req.params.jmeno, 60)), { type: 'json', defaultValue: null }).catch(() => null); if (!f || !f.data) return res.status(404).json({ error: 'Nenalezeno' }); res.json(f); } catch (e) { next(e); }
+});
 
 // Přihlášení akcionáře odkazem v e-mailu (bez hesla). Odpověď je vždy stejná — nikdo nezjistí, kdo je akcionář.
 const posledniOdeslani = new Map();

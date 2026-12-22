@@ -20,7 +20,7 @@ body{background:#f6f2e8}.zl-app{display:grid;grid-template-columns:250px 1fr;min
 .top .u b{font-size:15.5px}.top .u a{font-size:13.5px;color:var(--ink2)}
 .obsah{padding:26px 30px 50px;max-width:1340px}
 .uvod{display:grid;grid-template-columns:1fr 1.05fr;background:#fff;border-radius:var(--r);overflow:hidden;box-shadow:var(--sh);min-height:250px}
-.uvod .tx{padding:30px 34px}.uvod h1{font-size:clamp(28px,3vw,42px);font-family:Montserrat,sans-serif;font-weight:700;color:var(--ink)}.uvod h1 em{color:var(--gold)}
+.uvod .tx{padding:30px 34px}.uvod h1{font-size:clamp(28px,3vw,42px);font-family:Outfit,sans-serif;font-weight:700;color:var(--ink)}.uvod h1 em{color:var(--gold)}
 .uvod .f{background:center/cover no-repeat;clip-path:polygon(12% 0,100% 0,100% 100%,0 100%)}
 .krok{display:flex;align-items:stretch;gap:10px;margin-top:6px}.krok>.a{align-self:center;color:var(--gold);flex:0 0 auto}.krok>.a .ico{width:22px;height:22px}
 .krok a.k{text-decoration:none;color:inherit;cursor:pointer;transition:transform .15s,box-shadow .15s}.krok a.k:hover{transform:translateY(-2px);box-shadow:0 10px 24px -12px rgba(11,61,44,.35)}
@@ -31,7 +31,7 @@ body{background:#f6f2e8}.zl-app{display:grid;grid-template-columns:250px 1fr;min
 .krok .k.ok{background:#eef6f0;border-color:#cfe3d5}.krok .k.ok .n{background:var(--g);color:#fff}.krok .k.ok .ico{color:var(--g)}.krok .k.ok .st{background:transparent;color:var(--g);font-weight:700}
 .krok .k.ted{background:#fdf6e4;border:1.5px solid var(--gold2);box-shadow:0 6px 18px -10px rgba(184,150,62,.6)}.krok .k.ted .n{background:var(--gold);color:#fff}.krok .k.ted .ico{color:var(--gold)}.krok .k.ted .st{background:linear-gradient(180deg,#f3d48a,#d9b25c);font-weight:700;color:#132}
 .rez{display:grid;grid-template-columns:1fr 330px;gap:20px;margin-top:20px}
-.rez .b{background:var(--g);color:#fff;border-radius:var(--r);display:flex;align-items:center;gap:18px;padding:20px 24px}.rez .b>.ico{width:46px;height:46px;color:var(--gold2);stroke-width:1.3}.rez .b .btn .ico{width:20px;height:20px;color:#132}.rez .b h2{color:#fff;font-family:Montserrat,sans-serif;font-size:23px;margin:0}.rez .b p{margin:2px 0 0;color:rgba(255,255,255,.85)}
+.rez .b{background:var(--g);color:#fff;border-radius:var(--r);display:flex;align-items:center;gap:18px;padding:20px 24px}.rez .b>.ico{width:46px;height:46px;color:var(--gold2);stroke-width:1.3}.rez .b .btn .ico{width:20px;height:20px;color:#132}.rez .b h2{color:#fff;font-family:Outfit,sans-serif;font-size:23px;margin:0}.rez .b p{margin:2px 0 0;color:rgba(255,255,255,.85)}
 .rez .c{background:#fff;border-radius:var(--r);box-shadow:var(--sh);display:flex;gap:14px;align-items:center;padding:18px 20px}.rez .c .ico{width:40px;height:40px;color:var(--gold)}.rez .c b{font-size:18px;color:var(--g)}
 .rez .b .btn{flex:0 0 auto}
 .souh{display:grid;grid-template-columns:1fr 1.15fr;gap:20px;margin-top:20px}
@@ -42,7 +42,7 @@ body{background:#f6f2e8}.zl-app{display:grid;grid-template-columns:250px 1fr;min
 .schody>div.akt{background:linear-gradient(180deg,#f3d48a,#d9b25c)}.schody>div.done{background:var(--g);color:#fff}.schody>div i{position:absolute;top:-24px;left:0;right:0;text-align:center;font-style:normal;font-size:13.5px;color:var(--ink);font-weight:700;white-space:nowrap}
 .schody-osa{display:flex;gap:10px}.schody-osa span{flex:1;text-align:center;font-size:13px;color:var(--ink2);line-height:1.3}
 .prin{display:flex;align-items:stretch;background:#fff;border-radius:var(--r);box-shadow:var(--sh);margin-top:20px;padding:18px 10px}.prin>div{flex:1;text-align:center;padding:4px 12px;border-left:1px solid var(--line);font-size:15px}.prin>div:first-child{flex:1.3;border-left:0;text-align:left;display:flex;gap:14px;align-items:center}
-.prin .ico{width:34px;height:34px;color:var(--gold);stroke-width:1.4;margin:0 auto 6px}.prin>div:first-child .ico{width:44px;height:44px;margin:0}.prin h3{font-family:Montserrat,sans-serif;font-size:20px;margin:0;color:var(--ink)}
+.prin .ico{width:34px;height:34px;color:var(--gold);stroke-width:1.4;margin:0 auto 6px}.prin>div:first-child .ico{width:44px;height:44px;margin:0}.prin h3{font-family:Outfit,sans-serif;font-size:20px;margin:0;color:var(--ink)}
 .upoz{font-size:13px;color:var(--ink2);margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
 @media(max-width:700px){.tab.em thead{display:none}.tab.em tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:14px 0;border-bottom:1px solid var(--line)}.tab.em td{border:0;padding:2px 0;font-size:14.5px}.tab.em td:first-child{grid-column:1/-1;font-size:17px}.tab.em td[data-l]:before{content:attr(data-l);display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink2)}}
 .tab{width:100%;border-collapse:collapse;font-size:15px}.tab th,.tab td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:left}.tab th{font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2)}
@@ -100,7 +100,7 @@ function prehled(d) {
     : `<div class="c">${ic('clock')}<div><span>Otevření emise</span><br><b>Termín oznámíme e-mailem</b></div></div>`;
   return layout(d, '', 'Čekárna', `<div class="uvod"><div class="tx"><h1>Vítejte v čekárně pro spolumajitele <em>ELVIOS CORP a.s.</em></h1>
 <p style="font-size:17px">Jste mezi prvními, kdo mají možnost nezávazně si rezervovat akcie před otevřením emise a stát se spolumajitelem rostoucí evropské sítě samoobslužných prádelen.</p></div><div class="f" style="background-image:url(${F('cekarna')})"></div></div>
-<div class="ka" style="margin-top:20px"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:16px">${ic('rocket').replace('class="ico"', 'class="ico" style="width:40px;height:40px;color:var(--gold)"')}<h2 style="margin:0;font-family:Montserrat,sans-serif">Váš onboarding</h2><span style="flex:1;height:1.5px;background:var(--gold2);min-width:40px"></span><span style="color:var(--ink2)">Postup k rezervaci akcií a vstupu do spolumajitelské zóny</span></div>
+<div class="ka" style="margin-top:20px"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:16px">${ic('rocket').replace('class="ico"', 'class="ico" style="width:40px;height:40px;color:var(--gold)"')}<h2 style="margin:0;font-family:Outfit,sans-serif">Váš onboarding</h2><span style="flex:1;height:1.5px;background:var(--gold2);min-width:40px"></span><span style="color:var(--ink2)">Postup k rezervaci akcií a vstupu do spolumajitelské zóny</span></div>
 <div class="krok">${kroky}</div></div>
 <div class="rez"><div class="b">${ic('layers')}<div style="flex:1"><h2>${z.rezervace ? 'Vaše rezervace: ' + ks(z.rezervace.pocet) + ' akcií' : 'Rezervujte si akcie ještě dnes'}</h2><p>${z.rezervace ? 'Rezervaci můžete kdykoli upravit.' : 'Zajistěte si přednostní zájem o akcie v ' + esc(em ? em.nazev : '1. emisi') + '.'}</p></div>${c.rezervace_zapnuta ? `<a class="btn zl" href="/zona/rezervace">${ic('clock')}${z.rezervace ? 'Upravit rezervaci' : 'Rezervovat akcie'}${ic('arrow')}</a>` : ''}</div>${odpocet}</div>
 ${souhrnRez(d)}${schodyEmisi(d)}
@@ -111,11 +111,11 @@ const kdyRel = (d) => { const m = Math.round((Date.now() - new Date(d)) / 6e4); 
 function souhrnRez(d) {
   const r = d.rezervace_souhrn; if (!r) return '';
   const pr = r.pocet_emise ? Math.round(r.pocet_akcii / r.pocet_emise * 100) : 0;
-  return `<div class="souh"><div class="ka"><h3 style="font-family:Montserrat,sans-serif;display:flex;gap:10px;align-items:center">${ic('pie')}Aktuálně rezervováno${r.emise ? ' — ' + esc(r.emise) : ''}</h3>
+  return `<div class="souh"><div class="ka"><h3 style="font-family:Outfit,sans-serif;display:flex;gap:10px;align-items:center">${ic('pie')}Aktuálně rezervováno${r.emise ? ' — ' + esc(r.emise) : ''}</h3>
 <div class="velke"><div><b>${ks(r.pocet_akcii)}</b><span>akcií${r.pocet_emise ? ' z ' + ks(r.pocet_emise) : ''}</span></div><div><b>${kc(r.castka)}</b><span>orientační objem</span></div><div><b>${ks(r.zajemcu)}</b><span>zájemců s rezervací</span></div></div>
 ${r.pocet_emise ? `<div class="bar"><i style="width:${Math.min(100, pr)}%"></i></div><p style="display:flex;justify-content:space-between;gap:10px;margin:8px 0 0;font-size:14px;color:var(--ink2)"><span>${r.pocet_akcii > r.pocet_emise ? `<b style="color:var(--g)">Zájem převyšuje emisi ${(r.pocet_akcii / r.pocet_emise).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })}×</b>` : `zájem o ${pr} % emise`}</span><span>emise: ${ks(r.pocet_emise)} akcií</span></p>` : ''}
 <div class="box2" style="margin-top:14px;background:#fdf6e4">${ic('info')}<span style="font-size:14.5px">Rezervace jsou nezávazné a <b>bez limitu</b>. Akcie se po spuštění plateb přidělují podle pořadí plateb — <b>kdo dříve zaplatí, ten je získá</b> za podmínek dané emise. Když se emise vyprodá, další akcie lze koupit v následující emisi za její (vyšší) cenu.</span></div></div>
-<div class="ka"><h3 style="font-family:Montserrat,sans-serif;display:flex;gap:10px;align-items:center">${ic('clock')}Historie rezervací</h3>
+<div class="ka"><h3 style="font-family:Outfit,sans-serif;display:flex;gap:10px;align-items:center">${ic('clock')}Historie rezervací</h3>
 ${r.posledni.length ? `<ul class="hist">${r.posledni.map((x) => `<li${x.ja ? ' class="ja"' : ''}><span class="av2">${esc((x.jmeno.match(/\p{L}/gu) || []).slice(0, 2).join('').toUpperCase() || '•')}</span><div><b>${esc(x.jmeno)}${x.ja ? ' (vy)' : ''}</b> rezervoval(a) ${ks(x.pocet)} akcií<small>${kdyRel(x.kdy)}</small></div><span class="c">${kc(x.castka)}</span></li>`).join('')}</ul>` : '<p style="color:var(--ink2)">Zatím žádné rezervace. Buďte první.</p>'}</div></div>`;
 }
 const STAV_EM = { pripravovana: 'Připravuje se', probiha: 'Probíhá', ukoncena: 'Ukončena' };
@@ -124,7 +124,7 @@ function schodyEmisi(d) {
   const max = Math.max(...l.map((x) => x.cena || 0)) || 1, min = Math.min(...l.map((x) => x.cena || 0));
   const akt = (d.cekarna || {}).emise_id;
   const narust = min && max > min ? Math.round((max / min - 1) * 100) : 0;
-  return `<div class="ka" style="margin-top:20px"><h3 style="font-family:Montserrat,sans-serif;display:flex;gap:10px;align-items:center">${ic('chartup')}Plán emisí — cena akcie postupně roste</h3>
+  return `<div class="ka" style="margin-top:20px"><h3 style="font-family:Outfit,sans-serif;display:flex;gap:10px;align-items:center">${ic('chartup')}Plán emisí — cena akcie postupně roste</h3>
 <p style="margin:4px 0 0">Každá další emise je plánovaná za vyšší cenu za akcii${narust ? ` — od první k poslední emisi o ${narust} %` : ''}. Akcie se v každé emisi přidělují podle pořadí plateb; jakmile se emise vyprodá, další nákup je možný až v následující emisi za vyšší cenu. Kdo vstoupí dřív, získá akcie za nižší cenu.</p>
 <div class="schody">${l.map((x) => `<div class="${x.id === akt ? 'akt' : x.stav === 'ukoncena' ? 'done' : ''}" style="height:${Math.max(18, Math.round((x.cena || 0) / max * 100))}%"><i>${kc(x.cena)}</i>${x.id === akt ? 'teď' : ''}</div>`).join('')}</div>
 <div class="schody-osa">${l.map((x) => `<span><b style="color:var(--ink)">${esc(x.nazev)}</b><br>${ks(x.pocet)} akcií<br>${esc(STAV_EM[x.stav] || '')}</span>`).join('')}</div>
@@ -133,7 +133,7 @@ function schodyEmisi(d) {
 
 function rezervace(d) {
   const z = d.zajemce, c = d.cekarna || {}, em = emiseCekarny(d), r = z.rezervace || {};
-  return layout(d, '', 'Rezervace akcií', `<div class="g2 gx" style="--c:1.2fr 1fr;align-items:start"><div class="ka"><h2 style="font-family:Montserrat,sans-serif">Nezávazná rezervace akcií</h2><div class="cara"></div>
+  return layout(d, '', 'Rezervace akcií', `<div class="g2 gx" style="--c:1.2fr 1fr;align-items:start"><div class="ka"><h2 style="font-family:Outfit,sans-serif">Nezávazná rezervace akcií</h2><div class="cara"></div>
 ${!c.rezervace_zapnuta ? '<p>Rezervace teď nejsou otevřené. Dáme vám vědět e-mailem.</p>' : `<form method="post" action="/zona/rezervace">
 <p>Emise: <b>${esc(em ? em.nazev : '—')}</b>${em && em.cena ? ` · cena 1 akcie <b>${kc(em.cena)}</b>` : ''}</p>
 <label class="f">Počet akcií *</label><input class="in" type="number" name="pocet" id="poc" min="${c.min_akcii}" ${c.max_akcii ? `max="${c.max_akcii}"` : ''} step="1" required value="${esc(r.pocet || '')}">
@@ -147,7 +147,7 @@ ${em && em.cena ? `<p style="margin:8px 0 0">Orientační výše investice: <b i
 function emise(d) {
   const a = d.akcie || {}, c = d.cekarna || {};
   const rad = (d.emise || []).map((x) => `<tr><td><b>${esc(x.nazev)}</b>${x.id === c.emise_id ? ' <span class="stv pripravovana">pro rezervace</span>' : ''}</td><td data-l="Období">${x.od ? datum(x.od) : '—'}${x.do ? ' – ' + datum(x.do) : ''}</td><td data-l="Cena akcie">${kc(x.cena)}</td><td data-l="Počet">${ks(x.pocet)} ks</td><td data-l="Objem">${kc(x.cena * x.pocet)}</td><td data-l="Stav"><span class="stv ${esc(x.stav)}">${({ pripravovana: 'Připravuje se', probiha: 'Probíhá', ukoncena: 'Ukončena' })[x.stav] || ''}</span></td></tr>`).join('');
-  return layout(d, 'emise', 'O emisi', `<div class="ka"><h2 style="font-family:Montserrat,sans-serif">Plán emisí akcií</h2><div class="cara"></div>
+  return layout(d, 'emise', 'O emisi', `<div class="ka"><h2 style="font-family:Outfit,sans-serif">Plán emisí akcií</h2><div class="cara"></div>
 <div style="overflow-x:auto"><table class="tab em"><thead><tr><th>Emise</th><th>Období</th><th>Cena akcie</th><th>Počet</th><th>Objem</th><th>Stav</th></tr></thead><tbody>${rad || '<tr><td colspan="6">Plán emisí doplníme.</td></tr>'}</tbody></table></div></div>
 <div class="g2" style="margin-top:20px"><div class="ka"><h3>Investorské akcie</h3><ul class="fajf"><li>${ic('check')}Investorské akcie B — jmenovitá hodnota ${kc(a.jmenovita_b)}</li><li>${ic('check')}Akcie nesou podíl na zisku určeném k výplatě (podle rozhodnutí valné hromady)</li></ul></div>
 <div class="ka"><h3>Jak se emise připravuje</h3><p>Podmínky každé emise (cena, počet akcií, termíny a rizika) zveřejníme v dokumentech emise. Rezervace v investorské zóně je jen nezávazný projev zájmu, ze kterého nevzniká povinnost akcie upsat.</p></div></div>`);
@@ -160,7 +160,7 @@ function model(d) {
   const cile = `<div class="zel2" style="margin-bottom:20px"><div style="grid-template-columns:1fr"><div class="t"><h3>Atraktivní výnos pro akcionáře</h3><div class="box-z" style="font-size:34px">až 90 %</div><p>z rozdělitelného zisku* — pravidelné sdílení hospodářských výsledků formou dividend.</p></div></div>
 <div style="grid-template-columns:1fr"><div class="t"><h3>Významný růst hodnoty</h3><div class="box-z" style="font-size:34px">18×</div><p>cílové zhodnocení hodnoty akcie v investičním horizontu 12–15 let**</p></div></div></div>
 <p class="pozn" style="margin:-8px 0 20px">* Cílová dividendová politika až 90 % z rozdělitelného zisku, v závislosti na výsledcích společnosti, investičních potřebách a rozhodnutí valné hromady.<br>** Cílové zhodnocení představuje strategický cíl společnosti a není zárukou budoucího výnosu. Investování do akcií je spojeno s rizikem ztráty investovaného kapitálu.</p>`;
-  return layout(d, 'model', 'Investiční model', cile + `<div class="ka"><h2 style="font-family:Montserrat,sans-serif">${esc(i.nadpis || 'Investiční model')}</h2><div class="cara"></div>
+  return layout(d, 'model', 'Investiční model', cile + `<div class="ka"><h2 style="font-family:Outfit,sans-serif">${esc(i.nadpis || 'Investiční model')}</h2><div class="cara"></div>
 <ul class="fajf">${(i.body || []).map((x) => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul>
 ${(i.statistiky || []).length ? `<div class="cis c3" style="margin-top:20px">${i.statistiky.map((x) => `<div><b>${esc(x.hodnota)}</b><span>${esc(x.popis)}</span></div>`).join('')}</div>` : ''}</div>
 <div class="g2" style="margin-top:20px">${p.nazev ? `<div class="ka"><h3>${esc(p.nazev)}${p.misto ? ' — ' + esc(p.misto) : ''}</h3><div class="bar" style="margin:14px 0 8px"><i style="width:${pr}%"></i></div><p style="display:flex;justify-content:space-between;margin:0"><span>Získáno <b>${kc(p.ziskano)}</b></span><span>Cíl <b>${kc(p.cil)}</b></span></p>${p.otevreni ? `<p style="color:var(--ink2);margin-top:10px">Plánované otevření: ${datum(p.otevreni)}</p>` : ''}</div>` : ''}
@@ -169,8 +169,8 @@ ${(i.ipo || []).length ? `<div class="ka" style="margin-top:20px"><h3>Cesta na b
 }
 
 function aktuality(d) {
-  return layout(d, 'aktuality', 'Aktuality', `<div class="g2" style="align-items:start"><div class="ka"><h2 style="font-family:Montserrat,sans-serif">Aktuality</h2><div class="cara"></div>${S.oznameniHtml(S.seradit(d.oznameni || []))}</div>
-<div class="ka"><h2 style="font-family:Montserrat,sans-serif">Dokumenty</h2><div class="cara"></div>${S.dokumentyHtml(S.seradit(d.dokumenty || []))}</div></div>`);
+  return layout(d, 'aktuality', 'Aktuality', `<div class="g2" style="align-items:start"><div class="ka"><h2 style="font-family:Outfit,sans-serif">Aktuality</h2><div class="cara"></div>${S.oznameniHtml(S.seradit(d.oznameni || []))}</div>
+<div class="ka"><h2 style="font-family:Outfit,sans-serif">Dokumenty</h2><div class="cara"></div>${S.dokumentyHtml(S.seradit(d.dokumenty || []))}</div></div>`);
 }
 
 const FAQ = [['Je registrace zavazující?', 'Ne. Registrace i rezervace jsou zdarma a nezávazné. Nevzniká z nich povinnost akcie upsat ani zaplatit.'],
@@ -179,18 +179,18 @@ const FAQ = [['Je registrace zavazující?', 'Ne. Registrace i rezervace jsou zd
   ['Proč musím ověřit totožnost?', 'Ověření totožnosti vyžadují předpisy proti praní peněz. Provedeme ho po vaší rezervaci, ještě před potvrzením podmínek emise.'],
   ['Jaká jsou rizika investice?', 'Hodnota akcií může klesat i stoupat. Výše dividend závisí na hospodářském výsledku společnosti a rozhodnutí valné hromady. Plány společnosti nejsou zárukou budoucích výsledků. Investujte jen prostředky, jejichž ztrátu si můžete dovolit.'],
   ['Jak zruším účet?', 'V sekci Můj profil můžete účet kdykoli zrušit. Vaše údaje tím odstraníme z evidence zájemců.']];
-const faq = (d) => layout(d, 'faq', 'Časté dotazy', `<div class="ka"><h2 style="font-family:Montserrat,sans-serif">Časté dotazy</h2><div class="cara"></div>${FAQ.map(([q, a]) => `<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>`);
+const faq = (d) => layout(d, 'faq', 'Časté dotazy', `<div class="ka"><h2 style="font-family:Outfit,sans-serif">Časté dotazy</h2><div class="cara"></div>${FAQ.map(([q, a]) => `<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>`);
 
 function profil(d) {
   const z = d.zajemce;
-  return layout(d, 'profil', 'Můj profil', `<div class="g2" style="align-items:start"><div class="ka"><h2 style="font-family:Montserrat,sans-serif">Můj profil</h2><div class="cara"></div>
+  return layout(d, 'profil', 'Můj profil', `<div class="g2" style="align-items:start"><div class="ka"><h2 style="font-family:Outfit,sans-serif">Můj profil</h2><div class="cara"></div>
 <p><b>Jméno:</b> ${esc(z.jmeno + ' ' + z.prijmeni)}<br><b>E-mail:</b> ${esc(z.email)}<br><b>Orientační výše investice:</b> ${esc(z.castka || '—')}<br><b>Registrace:</b> ${datum(z.vytvoreno)}</p>
 <form method="post" action="/zona/profil"><label class="chk"><input type="checkbox" name="info" value="1"${z.info ? ' checked' : ''}><span>Chci dostávat informace o připravované emisi a vývoji společnosti.</span></label><button class="btn o sm" type="submit">Uložit</button></form>
 <p style="color:var(--ink2);font-size:14.5px;margin-top:18px">Změnu jména nebo e-mailu vám provedeme na požádání — napište na podporu pro investory.</p></div>
 <div class="ka"><h3>Zrušení účtu</h3><p>Zrušením účtu smažeme vaše údaje z evidence zájemců včetně případné rezervace. Tento krok nelze vrátit.</p>
 <form method="post" action="/zona/zrusit" onsubmit="return confirm('Opravdu zrušit účet a smazat údaje? Tento krok nelze vrátit.')"><button class="btn o sm" type="submit" style="color:#8a1c1c;border-color:#e3b4b4">Zrušit účet</button></form></div></div>`);
 }
-const bezpecnost = (d) => layout(d, 'bezpecnost', 'Zabezpečení', `<div class="ka" style="max-width:560px"><h2 style="font-family:Montserrat,sans-serif">Změna hesla</h2><div class="cara"></div>
+const bezpecnost = (d) => layout(d, 'bezpecnost', 'Zabezpečení', `<div class="ka" style="max-width:560px"><h2 style="font-family:Outfit,sans-serif">Změna hesla</h2><div class="cara"></div>
 <form method="post" action="/zona/heslo"><label class="f">Současné heslo</label><input class="in" type="password" name="stare" required maxlength="200" autocomplete="current-password">
 <label class="f">Nové heslo <small>(min. 8 znaků)</small></label><input class="in" type="password" name="nove" required minlength="8" maxlength="200" autocomplete="new-password">
 <label class="f">Nové heslo znovu</label><input class="in" type="password" name="nove2" required minlength="8" maxlength="200" autocomplete="new-password">
@@ -199,7 +199,7 @@ const bezpecnost = (d) => layout(d, 'bezpecnost', 'Zabezpečení', `<div class="
 function overeni(d) {
   const z = d.zajemce, o = z.overeni_zadost;
   const hotovo = ['overen', 'potvrzeno', 'akcionar'].includes(z.stav);
-  return layout(d, '', 'Ověření totožnosti', `<div class="gx" style="--c:1.2fr 1fr;align-items:start"><div class="ka"><div class="nad zl">Krok 3 z 5</div><h2 style="font-family:Montserrat,sans-serif">Ověření totožnosti</h2><div class="cara"></div>
+  return layout(d, '', 'Ověření totožnosti', `<div class="gx" style="--c:1.2fr 1fr;align-items:start"><div class="ka"><div class="nad zl">Krok 3 z 5</div><h2 style="font-family:Outfit,sans-serif">Ověření totožnosti</h2><div class="cara"></div>
 ${hotovo ? `<div class="box2">${ic('check')}<span><b>Vaše totožnost je ověřená.</b> Děkujeme.</span></div>` : !z.rezervace ? `<p>Ověření totožnosti následuje po rezervaci akcií.</p><a class="btn zl" href="/zona/rezervace">Nejdřív rezervovat akcie${ic('arrow')}</a>` : `
 <p>Před potvrzením rezervace musíme podle zákona proti praní peněz ověřit, kdo jste. Vyberte, jak vám to bude nejpohodlnější — ozveme se vám a ověření společně dokončíme.</p>
 ${o ? `<div class="box2" style="margin-bottom:16px">${ic('clock')}<span><b>Žádost o ověření jsme přijali</b> (${datum(o.kdy)}, ${esc(ZPUSOBY[o.zpusob] || '')}). Ozveme se vám. Údaje můžete níže změnit.</span></div>` : ''}
@@ -214,7 +214,7 @@ const ZPUSOBY = { bankid: 'Bankovní identita (BankID)', video: 'Videohovor', os
 const ZPUSOBY_P = { bankid: 'Nejrychlejší — přihlášením do vaší banky.', video: 'Krátký hovor, při kterém ukážete doklad totožnosti.', osobne: 'Setkání s naším zástupcem.' };
 function potvrzeni(d) {
   const z = d.zajemce, ok = ['potvrzeno', 'akcionar'].includes(z.stav);
-  return layout(d, '', 'Potvrzení rezervace', `<div class="ka" style="max-width:760px"><div class="nad zl">Krok 4 z 5</div><h2 style="font-family:Montserrat,sans-serif">Potvrzení rezervace</h2><div class="cara"></div>
+  return layout(d, '', 'Potvrzení rezervace', `<div class="ka" style="max-width:760px"><div class="nad zl">Krok 4 z 5</div><h2 style="font-family:Outfit,sans-serif">Potvrzení rezervace</h2><div class="cara"></div>
 ${ok ? `<div class="box2">${ic('check')}<span><b>Rezervace je potvrzená.</b> Další kroky vám pošleme e-mailem.</span></div>` : `<p>Jakmile budou zveřejněné podmínky emise, pošleme vám je e-mailem k elektronickému potvrzení. Před potvrzením se s nimi budete moci v klidu seznámit.</p>
 ${z.rezervace ? `<p>Vaše rezervace: <b>${ks(z.rezervace.pocet)} akcií</b> (${esc(z.rezervace.emise || '')}).</p>` : ''}<a class="btn o" href="/zona/emise">Informace o emisi${ic('arrow')}</a>`}</div>`);
 }

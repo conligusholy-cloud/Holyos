@@ -47,7 +47,11 @@ function zajemce(req) {
 }
 const nastavZaj = (res, zid) => res.append('Set-Cookie', cookieStr(ZCOOKIE, zid ? jwt.sign({ zid }, SESS_SECRET, { audience: 'elvios-zona', expiresIn: '30d' }) : '', zid ? 30 * 86400 : 0));
 const prihlasen = (req) => !!(akcionar(req) || zajemce(req));
-const posli = (res, html, soukrome) => res.set('Content-Type', 'text/html; charset=utf-8').set('Cache-Control', soukrome ? 'private, no-store' : 'public, max-age=60').send(html);
+// Fotky nahrané v HolyOS nahradí výchozí soubory; v HTML dostanou ?v=verze (obejití cache prohlížeče)
+let FOTKY = {};
+const obsahPuvodni = H.obsah; H.obsah = async () => { const o = await obsahPuvodni(); FOTKY = (o && o.fotky) || {}; return o; };
+function sFotkami(html) { return Object.keys(FOTKY).length ? String(html).replace(/\/img\/foto\/([\w-]+)\.jpg/g, (m, n) => (FOTKY[n] ? m + '?v=' + FOTKY[n] : m)) : html; }
+const posli = (res, html, soukrome) => res.set('Content-Type', 'text/html; charset=utf-8').set('Cache-Control', soukrome ? 'private, no-store' : 'public, max-age=60').send(sFotkami(html));
 const w = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
 
 const STR = { '/': 'domu', '/o-spolecnosti': 'oSpolecnosti', '/vize': 'vize', '/proc-pradelny': 'procPradelny', '/reseni': 'reseni', '/investori': 'investori', '/udrzitelnost': 'udrzitelnost', '/media': 'media', '/zasady': 'zasady', '/oblasti': 'oblasti' };
@@ -194,6 +198,14 @@ app.get('/soubor/:id', w(async (req, res) => {
   }
 }));
 
+const fotoCache = new Map();
+app.get('/img/foto/:jmeno.jpg', async (req, res, next) => {
+  const n = req.params.jmeno; try { await H.obsah(); } catch (e) { /* nevadí */ }
+  if (!FOTKY[n]) return next();
+  let f = fotoCache.get(n);
+  if (!f || f.v !== FOTKY[n]) { try { const j = await H.api('GET', '/foto/' + encodeURIComponent(n)); f = { v: FOTKY[n], typ: j.typ, buf: Buffer.from(j.data, 'base64') }; fotoCache.set(n, f); } catch (e) { return next(); } }
+  res.set('Content-Type', f.typ || 'image/jpeg').set('Cache-Control', 'public, max-age=604800').send(f.buf);
+});
 app.use('/img', express.static(path.join(__dirname, 'public'), { maxAge: '7d' }));
 app.get(['/favicon.ico', '/favicon.svg'], (req, res) => res.redirect(301, '/img/favicon.png'));
 app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /akcionar\nDisallow: /zona\nDisallow: /soubor/\nDisallow: /investor/\nAllow: /\nSitemap: ' + PUBLIC_URL + '/sitemap.xml\n'));

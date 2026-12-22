@@ -55,6 +55,7 @@
       <button class="tab-btn" data-t="akc" type="button">👥 Akcionáři</button>
       <button class="tab-btn" data-t="zaj" type="button">🧑‍💼 Zájemci</button>
       <button class="tab-btn" data-t="lok" type="button">📍 Nabídky lokalit</button>
+      <button class="tab-btn" data-t="fot" type="button">🖼️ Fotky webu</button>
     </div>
 
     <div class="content" id="t-spol">
@@ -172,6 +173,11 @@
       <p class="muted">Lidé registrovaní na webu (Investorská zóna). Stav posouvá onboarding v jejich čekárně: registrován → rezervace → ověřená totožnost → potvrzená rezervace → akcionář.</p>
       <div id="zaj-souhrn" class="soucet" style="margin-bottom:10px"></div>
       <div style="overflow-x:auto"><table class="t"><thead><tr><th>Jméno</th><th>E-mail</th><th>Registrace</th><th>Orient. investice</th><th>Rezervace</th><th>Info</th><th>Stav</th><th>Poznámka</th><th></th></tr></thead><tbody id="zajemci"></tbody></table></div>
+    </div>
+
+    <div class="content" id="t-fot" style="display:none">
+      <p class="muted">Výchozí fotky webu jsou výřezy z grafických předloh (nižší rozlišení). Nahrajte sem originály v plném rozlišení (JPG/PNG/WEBP, ideálně 2000 px na šířku) — na webu se projeví do minuty. „Vrátit výchozí" obnoví původní výřez.</p>
+      <div id="fotky" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px"></div>
     </div>
 
     <div class="content" id="t-lok" style="display:none">
@@ -326,8 +332,8 @@
     function kresliVse() { kresliSpol(); kresliOzn(); kresliDok(); Object.keys(SEZ).forEach(kresliSez); }
     document.querySelectorAll('.tab-btn').forEach(function (b) { b.addEventListener('click', function () {
       document.querySelectorAll('.tab-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
-      ['spol', 'ozn', 'dok', 'ucet', 'akc', 'zaj', 'lok'].forEach(function (t) { $('t-' + t).style.display = t === b.dataset.t ? '' : 'none'; });
-      if (b.dataset.t === 'zaj') nactiZaj(); if (b.dataset.t === 'lok') nactiLok();
+      ['spol', 'ozn', 'dok', 'ucet', 'akc', 'zaj', 'lok', 'fot'].forEach(function (t) { $('t-' + t).style.display = t === b.dataset.t ? '' : 'none'; });
+      if (b.dataset.t === 'zaj') nactiZaj(); if (b.dataset.t === 'lok') nactiLok(); if (b.dataset.t === 'fot') nactiFotky();
     }); });
     // ── Zájemci ──
     var ZS = { registrovan: 'Registrován', rezervace: 'Rezervace', overen: 'Ověřená totožnost', potvrzeno: 'Potvrzená rezervace', akcionar: 'Akcionář' };
@@ -375,6 +381,26 @@
       var k = e.target.closest('[data-id]'); if (!k) return;
       var b = e.target.classList.contains('ls') ? { stav: e.target.value } : e.target.classList.contains('lp') ? { poznamka: e.target.value } : null; if (!b) return;
       try { await api('PUT', '/lokality/' + encodeURIComponent(k.dataset.id), b); stav('Uloženo', 'ok'); } catch (err) { alert(err.message); }
+    });
+    // ── Fotky webu ──
+    async function nactiFotky() {
+      try {
+        var r = await api('GET', '/fotky'), web = r.web || 'https://www.elvios-corp.com';
+        $('fotky').innerHTML = r.sloty.map(function (x) {
+          var n = x[0], up = r.nahrane[n];
+          return '<div class="karta" style="margin:0;padding:10px" data-n="' + esc(n) + '"><div style="aspect-ratio:16/10;border-radius:8px;background:#eee center/cover url(' + web + '/img/foto/' + encodeURIComponent(n) + '.jpg' + (up ? '?v=' + up.v : '') + ')"></div>'
+            + '<b style="display:block;margin:8px 0 2px;font-size:13.5px">' + esc(x[1]) + '</b><small class="muted">' + (up ? '✅ vlastní fotka · ' + Math.round(up.velikost / 1024) + ' kB' : 'výchozí výřez') + '</small>'
+            + '<div style="display:flex;gap:6px;margin-top:8px"><label class="g" style="cursor:pointer;padding:6px 10px;border-radius:8px;border:1px solid #ccc;font-size:13px">Nahrát<input type="file" accept="image/jpeg,image/png,image/webp" hidden></label>' + (up ? '<button type="button" class="vrat" style="font-size:13px">Vrátit výchozí</button>' : '') + '</div></div>';
+        }).join('');
+      } catch (e) { $('fotky').innerHTML = '<p>' + esc(e.message) + '</p>'; }
+    }
+    $('fotky').addEventListener('change', async function (e) {
+      if (e.target.type !== 'file' || !e.target.files[0]) return; var k = e.target.closest('[data-n]'), fd = new FormData(); fd.append('soubor', e.target.files[0]);
+      stav('Nahrávám fotku…'); try { await api('PUT', '/fotky/' + encodeURIComponent(k.dataset.n), null, fd); stav('Fotka nahrána — na webu do minuty', 'ok'); nactiFotky(); } catch (err) { stav(err.message, 'err'); }
+    });
+    $('fotky').addEventListener('click', async function (e) {
+      if (!e.target.classList.contains('vrat')) return; var k = e.target.closest('[data-n]');
+      try { await api('DELETE', '/fotky/' + encodeURIComponent(k.dataset.n)); nactiFotky(); } catch (err) { alert(err.message); }
     });
     window.addEventListener('beforeunload', function (e) { if (SPINAVE) { e.preventDefault(); e.returnValue = ''; } });
     (async function () {
