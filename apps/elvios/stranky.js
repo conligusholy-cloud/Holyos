@@ -126,7 +126,7 @@ nav.men a.on:after{content:"";position:absolute;left:14%;right:14%;bottom:2px;he
 .nad{color:var(--ink);letter-spacing:.26em;text-transform:uppercase;font-size:13px;font-weight:600;display:flex;align-items:center;gap:16px;margin-bottom:16px;font-family:Outfit,sans-serif}
 .nad:after{content:"";width:70px;height:1.5px;background:var(--gold)}
 .nad.zl{color:var(--gold)}
-.hero h1{margin-bottom:.2em}.hero .pod{font-family:"Playfair Display",Georgia,serif;font-weight:600;color:var(--gold);font-size:clamp(21px,2.2vw,30px);line-height:1.2;margin:0 0 18px}
+.hero h1{margin-bottom:.2em}.hero .pod{font-family:Outfit,sans-serif;font-weight:500;color:var(--gold);font-size:clamp(21px,2.2vw,30px);line-height:1.2;margin:0 0 18px}
 .hero .pod.t{color:var(--g)}
 .hero p.lead{font-size:18px;color:var(--ink);max-width:560px;margin:0 0 26px}
 .akce{display:flex;gap:14px;flex-wrap:wrap}
