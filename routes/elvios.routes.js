@@ -272,6 +272,23 @@ adminRouter.put('/fotky/:jmeno', fotoUpload.single('soubor'), async (req, res, n
     res.json({ ok: true, nahrane: l });
   } catch (e) { next(e); }
 });
+// Import fotky z odkazu (zvětšené obrázky z Canvy) — jen z domén Canvy, max 25 MB
+adminRouter.post('/fotky/:jmeno/z-url', async (req, res, next) => {
+  try {
+    const n = s(req.params.jmeno, 60); if (!FOTKY_SLOTY.some(([k]) => k === n)) return res.status(400).json({ error: 'Neznámé místo pro fotku.' });
+    const url = s(req.body && req.body.url, 3000);
+    if (!/^https:\/\/(media|export-download)\.canva\.com\//.test(url)) return res.status(400).json({ error: 'Povolený je jen odkaz z Canvy.' });
+    const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
+    if (!r.ok) return res.status(400).json({ error: 'Stažení se nepodařilo (' + r.status + ').' });
+    const typ = String(r.headers.get('content-type') || '').split(';')[0];
+    if (!/^image\/(jpeg|png|webp)$/.test(typ)) return res.status(400).json({ error: 'Odkaz nevede na obrázek.' });
+    const buf = Buffer.from(await r.arrayBuffer()); if (buf.length > 25 * 1024 * 1024) return res.status(400).json({ error: 'Obrázek je větší než 25 MB.' });
+    await settings.setSetting(FOTO(n), { typ, data: buf.toString('base64') }, { type: 'json', scope: 'elvios', description: 'Elvios — fotka webu ' + n });
+    const l = await nactiFotky(); l[n] = { v: Date.now().toString(36), velikost: buf.length, typ, zdroj: 'canva' };
+    await settings.setSetting(KEY_FOTKY, l, { type: 'json', scope: 'elvios', description: 'Elvios — nahrané fotky webu' });
+    res.json({ ok: true, velikost: buf.length });
+  } catch (e) { next(e); }
+});
 adminRouter.delete('/fotky/:jmeno', async (req, res, next) => {
   try { const l = await nactiFotky(); delete l[s(req.params.jmeno, 60)]; await settings.setSetting(KEY_FOTKY, l, { type: 'json', scope: 'elvios', description: 'Elvios — nahrané fotky webu' }); res.json({ ok: true, nahrane: l }); } catch (e) { next(e); }
 });

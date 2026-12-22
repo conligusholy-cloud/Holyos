@@ -203,7 +203,14 @@ app.get('/img/foto/:jmeno.jpg', async (req, res, next) => {
   const n = req.params.jmeno; try { await H.obsah(); } catch (e) { /* nevadí */ }
   if (!FOTKY[n]) return next();
   let f = fotoCache.get(n);
-  if (!f || f.v !== FOTKY[n]) { try { const j = await H.api('GET', '/foto/' + encodeURIComponent(n)); f = { v: FOTKY[n], typ: j.typ, buf: Buffer.from(j.data, 'base64') }; fotoCache.set(n, f); } catch (e) { return next(); } }
+  if (!f || f.v !== FOTKY[n]) {
+    try {
+      const j = await H.api('GET', '/foto/' + encodeURIComponent(n)); let buf = Buffer.from(j.data, 'base64'), typ = j.typ;
+      // velké originály (zvětšené 4×) zmenšíme na max. 2400 px a uložíme jako kvalitní JPEG
+      try { const sharp = require('sharp'); buf = await sharp(buf).rotate().resize({ width: 2400, height: 2400, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 86, progressive: true, mozjpeg: true }).toBuffer(); typ = 'image/jpeg'; } catch (e) { /* bez sharp pošleme originál */ }
+      f = { v: FOTKY[n], typ, buf }; fotoCache.set(n, f);
+    } catch (e) { return next(); }
+  }
   res.set('Content-Type', f.typ || 'image/jpeg').set('Cache-Control', 'public, max-age=604800').send(f.buf);
 });
 app.use('/img', express.static(path.join(__dirname, 'public'), { maxAge: '7d' }));
