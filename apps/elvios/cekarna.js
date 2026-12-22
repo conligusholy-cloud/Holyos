@@ -8,7 +8,7 @@ const ks = (n) => (Number(n) || 0).toLocaleString('cs-CZ').replace(/\s/g, ' ');
 
 const CSS2 = `
 body{background:#f6f2e8}.zl-app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
-.side{background:linear-gradient(180deg,#0d4532,#0b3d2c 40%,#072a1e);color:#fff;padding:26px 16px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.side{background:linear-gradient(180deg,#0d4532,#003D29 40%,#072a1e);color:#fff;padding:26px 16px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
 .side .logo{flex-direction:column;gap:8px;align-items:center;margin-bottom:28px}.side .mk{font-size:46px}.side .mk i{color:#fff}.side .wm{color:#fff;font-size:12.5px}
 .side nav a{display:flex;align-items:center;gap:13px;color:rgba(255,255,255,.88);text-decoration:none;padding:11px 14px;border-radius:12px;font-size:15.5px;margin-bottom:4px}
 .side nav a:hover{background:rgba(255,255,255,.07);color:#fff}.side nav a.on{background:linear-gradient(180deg,#f3d48a,#d9b25c);color:#132;font-weight:700}
