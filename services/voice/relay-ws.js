@@ -236,10 +236,35 @@ function wantsHuman(text) {
 }
 
 // Rozpozná, že AI ve své odpovědi slíbila přepojení na živého člověka.
+//
+// POZOR, tohle je kritické místo: když se slib nerozpozná, relace neskončí,
+// Twilio nedostane <Dial> a zákazník zůstane viset na lince s větou typu
+// „nezavěšujte, váš hovor bude spojen" — a operátorovi nikdy nezazvoní telefon.
+// Přesně to se stalo 22. 12. 2026: AI slíbila spojení v TRPNÉM rodě („bude
+// spojen"), původní vzor uměl jen činné tvary v první osobě, takže linka
+// vypadala jako zaseknutá. Proto se sem přidávají i trpné a opisné tvary
+// a na konci je ještě široká pojistka.
 function aiPromisesTransfer(text) {
   const t = String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   if (!t) return false;
-  return /(prepoj[ií]m|prepoj[ií]|prepojuji|prepojim vas|preda[mv]\w* vas|predam vas|spoj[ií]m vas|spojuji vas|prepojim vas na koleg\w*|prepojim vas na obchodnik\w*)/.test(t);
+
+  // 1) Činné tvary: „přepojím vás", „spojím vás", „předám vás", „přepojuji".
+  if (/(prepoj[ií]m|prepoj[ií]|prepojuji|prepojuj|preda[mv]\w*|predam|predavam|spoj[ií]m|spojuji|prepojit vas|spojit vas)/.test(t)) return true;
+
+  // 2) Trpné a budoucí tvary: „budete přepojen", „váš hovor bude spojen",
+  //    „bude přepojen na kolegu", „hovor přepojujeme".
+  if (/(bude|budete|budes|bud\w*)\s+(ihned\s+|hned\s+|nyni\s+|za chvili\s+)?(prepojen\w*|spojen\w*|preda\w*)/.test(t)) return true;
+  if (/(hovor|vas hovor|volani)\s+\w*\s*(prepoj\w*|spoj\w*)/.test(t)) return true;
+
+  // 3) Pojistka na tvary, které nikdo nepředvídal: věta drží zákazníka na lince
+  //    („nezavěšujte", „vydržte", „zůstaňte na lince", „moment") A zároveň mluví
+  //    o spojení/předání nebo o živém člověku. Radši přepojit navíc, než nechat
+  //    zákazníka viset — nepřepojený hovor je horší chyba než přepojený brzy.
+  const drziNaLince = /(nezaves\w*|nezavesujte|vydrzte|vydrz|zustante na lince|zustan na lince|moment|momentik|chvilku strpeni|chvili strpeni|strpeni)/.test(t);
+  const oSpojeni = /(spoj\w*|prepoj\w*|preda\w*|koleg\w*|operator\w*|technik\w*|zivy\w*|ziveho clovek\w*)/.test(t);
+  if (drziNaLince && oSpojeni) return true;
+
+  return false;
 }
 
 // Rozpozná, že AI ve své odpovědi slíbila odeslat SMS s odkazem na formulář.
