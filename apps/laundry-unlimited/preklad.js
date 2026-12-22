@@ -82,7 +82,7 @@ function mapJs(js, fn) {
 
 // ── Slovníky + fronta ───────────────────────────────────────────────────────
 const SLOVNIK = {}; PARY.forEach((p) => { SLOVNIK[p] = Object.create(null); });
-const fronta = {}; PARY.forEach((p) => { fronta[p] = new Set(); });
+const fronta = {}, prednost = {}; PARY.forEach((p) => { fronta[p] = new Set(); prednost[p] = new Set(); });
 const neuspech = new Map();
 let HOLYOS_URL = '', SECRET = '', timer = null, bezi = false;
 
@@ -93,15 +93,21 @@ function preloz(html, par, js) {
   let out;
   if (js) out = mapJs(html, fn);
   else { out = walk(html, (t) => mapText(t, fn), (tag) => mapTag(tag, fn), (s) => mapJs(s, fn)); out = mapMeta(out, fn); }
-  if (chybi.length) zarad(par, chybi);
+  if (chybi.length) zarad(par, chybi, true); // co někdo právě vidí, jde do překladu přednostně
   return out;
 }
 const preskoc = (k) => /@|https?:\/\/|\+?\d[\d ]{7,}\d/.test(k) || k.length < 2;
-function zarad(par, klice) {
+function zarad(par, klice, hned) {
   if (!SECRET || !fronta[par]) return;
-  for (const k of klice) { if (preskoc(k) || SLOVNIK[par][k]) continue; const f = neuspech.get(par + k); if (f && Date.now() - f < 30 * 60e3) continue; fronta[par].add(k); }
-  if (!timer && [...Object.values(fronta)].some((s) => s.size)) timer = setTimeout(odesli, 3000);
+  for (const k of klice) {
+    if (preskoc(k) || SLOVNIK[par][k]) continue;
+    const f = neuspech.get(par + k); if (f && Date.now() - f < 5 * 60e3) continue;
+    if (hned) { prednost[par].add(k); fronta[par].delete(k); } else if (!prednost[par].has(k)) fronta[par].add(k);
+  }
+  naplanuj(3000);
 }
+const zbyva = () => PARY.some((p) => fronta[p].size || prednost[p].size);
+function naplanuj(ms) { if (!timer && zbyva()) timer = setTimeout(odesli, ms); }
 const tok = () => jwt.sign({ aud: 'holyos-api', iss: 'laundry-unlimited' }, SECRET, { expiresIn: '2m' });
 async function volej(method, p, body) {
   const r = await fetch(HOLYOS_URL + '/api/auth/lu/i18n' + p, { method, headers: Object.assign({ Authorization: 'Bearer ' + tok() }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(120000) });
@@ -110,21 +116,23 @@ async function volej(method, p, body) {
   return j;
 }
 function pridej(par, mapa) { let n = 0; for (const [k, v] of Object.entries(mapa || {})) if (v && !SLOVNIK[par][k]) { SLOVNIK[par][k] = String(v); n++; } return n; }
+// Jazykové páry běží souběžně; v každém nejdřív texty, které někdo právě zobrazil.
+async function jedenPar(par) {
+  while (prednost[par].size || fronta[par].size) {
+    const zdroj = prednost[par].size ? prednost[par] : fronta[par];
+    const davka = [...zdroj].slice(0, 30); davka.forEach((k) => zdroj.delete(k));
+    try {
+      const j = await volej('POST', '/translate', { pair: par, keys: davka });
+      const n = pridej(par, j.translations); if (n) console.log('[lu-i18n] ' + par + ': +' + n);
+      davka.forEach((k) => { if (!(j.translations || {})[k]) neuspech.set(par + k, Date.now()); });
+    } catch (e) { console.warn('[lu-i18n] ' + par + ':', e.message); davka.forEach((k) => neuspech.set(par + k, Date.now())); return; }
+  }
+}
 async function odesli() {
-  timer = null; if (bezi) { timer = setTimeout(odesli, 3000); return; }
+  timer = null; if (bezi) { naplanuj(3000); return; }
   bezi = true;
-  try {
-    for (const par of PARY) {
-      while (fronta[par].size) {
-        const davka = [...fronta[par]].slice(0, 30); davka.forEach((k) => fronta[par].delete(k));
-        try {
-          const j = await volej('POST', '/translate', { pair: par, keys: davka });
-          const n = pridej(par, j.translations); if (n) console.log('[lu-i18n] ' + par + ': +' + n);
-          davka.forEach((k) => { if (!(j.translations || {})[k]) neuspech.set(par + k, Date.now()); });
-        } catch (e) { console.warn('[lu-i18n] ' + par + ':', e.message); davka.forEach((k) => neuspech.set(par + k, Date.now())); break; }
-      }
-    }
-  } finally { bezi = false; }
+  try { await Promise.all(PARY.map(jedenPar)); }
+  finally { bezi = false; naplanuj(60000); }
 }
 async function synchronizuj() {
   if (!SECRET) return;

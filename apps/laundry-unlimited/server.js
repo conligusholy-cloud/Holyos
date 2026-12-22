@@ -557,6 +557,8 @@ app.use((req, res, next) => {
           if (cil && cil !== 'cs') {
             body = PREKLAD.preloz(body, 'cs>' + cil, js);
             if (html) body = body.replace(/<html lang="cs"/i, '<html lang="' + cil + '"');
+            // Portál: lišta s menu je anglicky (pro DE/PT) — doložíme i překlad z angličtiny.
+            if (html && res.locals.prekladCs && (cil === 'de' || cil === 'pt')) body = PREKLAD.preloz(body, 'en>' + cil);
           }
           if (html && /^\/admin/.test(req.path)) body = body.replace('<a data-al="' + (cil || 'cs') + '"', '<a class="on" data-al="' + (cil || 'cs') + '"');
           if ((!cil || cil === 'cs') && html && !js) {
