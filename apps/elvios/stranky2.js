@@ -8,7 +8,11 @@ const hero = S.hero, btn = S.btn;
 const sekH = (t, velky) => `<div class="sek-h${velky ? ' velky' : ''}"><span>${t}</span></div>`;
 const ikony = (l) => `<div class="ik" style="--n:${l.length}">${l.map(([i, b, s]) => `<div>${ic(i)}<b>${b}</b>${s ? `<span>${s}</span>` : ''}</div>`).join('')}</div>`;
 const zlataKarta = (radek1, radek2) => `<div class="zk"><span class="mk"><i>E</i><b></b><em>C</em></span><span class="wm">ELVIOS CORP</span><i class="s">${radek1}<br>${radek2}</i></div>`;
-const ambice = ({ nad, h2, p, foto, akce }) => `<div class="ambice"><div class="tx"><div class="nad">${nad}</div><h2>${h2}</h2><p>${p}</p>${akce ? `<div class="akce" style="margin-top:20px">${akce}</div>` : ''}</div><div class="f" style="background-image:url(${F(foto)})"></div></div>`;
+const ambice = ({ nad, h2, p, foto, akce }) => `<div class="pas2 sir"><div class="tx"><div class="nad">${nad}</div><h2>${h2}</h2><p>${p}</p>${akce ? `<div class="akce" style="margin-top:20px">${akce}</div>` : ''}</div><div class="f" style="background-image:url(${F(foto)})"></div></div>`;
+// Spodek stránky: vlevo obsah, vpravo zlatý roh s logem a sloganem (přesah do zeleného pásu)
+const dno = (vlevo, r1, r2) => `<div class="dno sir"><div class="ob">${vlevo || ''}</div><div class="zk2"><span class="mk"><i>E</i><b></b><em>C</em></span><span class="wm">ELVIOS CORP</span><i class="s">${r1}<br>${r2}</i></div></div>`;
+// Fotka přes celou polovinu stránky (k okraji), text ve druhé polovině
+const bleed = (foto, html, vpravo, id) => `<div class="bleed sir${vpravo ? ' r' : ''}"${id ? ` id="${id}"` : ''}><div class="f" style="background-image:url(${F(foto)})"></div><div class="t">${html}</div></div>`;
 const sek = (obsah, styl) => `<section${styl ? ` style="${styl}"` : ''}><div class="wrap">${obsah}</div></section>`;
 
 // ── O společnosti ───────────────────────────────────────────────────────────
@@ -17,17 +21,16 @@ function oSpolecnosti(o, pr) {
   const telo = hero({ foto: 'v2-hero-spol', nad: 'O společnosti', h1: 'Investujeme do budoucnosti prádelenského odvětví.',
     lead: 'Propojujeme kapitál, technologie a obchodní příležitosti s cílem vytvářet dlouhodobou hodnotu v odvětví služeb, které má stabilní a rostoucí význam.',
     akce: btn('/vize', 'Naše vize', '', 'arrow') + btn('/investori', 'Pro investory', 'o') })
-  + sek(`<div class="split full"><div class="f" style="background-image:url(${F('v2-technik')})"></div><div><div class="nad zl">Kdo jsme</div><h2>ELVIOS CORP a.s.</h2>
+  + sek(bleed('v2-technik', `<div class="nad zl">Kdo jsme</div><h2>ELVIOS CORP a.s.</h2>
 <p class="lead2">Je společnost zaměřená na investice a dlouhodobý rozvoj podnikatelských aktivit v prádelenském odvětví.</p>
-<p>Naší strategií je identifikovat perspektivní příležitosti, investovat do reálných aktiv a rozvíjet efektivní modely s potenciálem udržitelného růstu.</p></div></div>`, 'padding-top:20px')
+<p>Naší strategií je identifikovat perspektivní příležitosti, investovat do reálných aktiv a rozvíjet efektivní modely s potenciálem udržitelného růstu.</p>`), 'padding-top:20px')
   + sek(`${sekH('Investujeme do toho, co lidé potřebují každý den.', true)}
-<div class="split"><div><h3 style="font-size:24px">Čisté prádlo je jednou ze základních lidských potřeb moderního života.</h3>
-<p>Potřeba praní provází jednotlivce, domácnosti i podniky napříč generacemi, ekonomikami a geografickými hranicemi.</p><p>Právě v této každodenní potřebě vidíme dlouhodobou podnikatelskou příležitost.</p></div>
-<div class="f" style="background-image:url(${F('v2-rucniky')})"></div></div>
+${bleed('v2-rucniky', `<h3 style="font-size:24px">Čisté prádlo je jednou ze základních lidských potřeb moderního života.</h3>
+<p>Potřeba praní provází jednotlivce, domácnosti i podniky napříč generacemi, ekonomikami a geografickými hranicemi.</p><p>Právě v této každodenní potřebě vidíme dlouhodobou podnikatelskou příležitost.</p>`, true)}
 <div style="margin-top:40px">${ikony([['shirt', 'Základní lidská potřeba', 'Čisté prádlo jako součást každodenního života.'], ['cycle', 'Opakující se poptávka', 'Potřeba praní se pravidelně vrací.'], ['globe', 'Globální využití', 'Napříč zeměmi, kulturami a generacemi.'], ['chartup', 'Dlouhodobý potenciál', 'Prostor pro modernizaci a technologický rozvoj.']])}</div>`, 'padding-top:10px')
   + sek(ambice({ nad: 'Naše ambice', h2: 'Růst bez geografických hranic.', p: 'Naší vizí je vybudovat mezinárodně působící společnost s diverzifikovaným portfoliem aktiv a podnikatelských aktivit v prádelenském odvětví.', foto: 'v2-pracky-ambice' })
-    + `<div class="zaver"><div class="pol">${ic('leaf')}<div><b>Odpovědnost a transparentnost</b><span>Zakládáme si na odpovědném řízení společnosti, transparentním přístupu k akcionářům a efektivním využívání kapitálu.</span></div></div>
-<div class="pol">${ic('users')}<div><b>Společná budoucnost</b><span>Vytváříme základy pro dlouhodobý rozvoj prádelenského odvětví a otevíráme prostor pro nové podnikatelské a investiční příležitosti.</span></div></div>${zlataKarta('Investing in everyday needs.', 'Building value for generations.')}</div>`, 'padding-top:10px')
+    + dno(`<div class="g2" style="gap:30px"><div class="pol" style="display:flex;gap:16px">${ic('leaf')}<div><b>Odpovědnost a transparentnost</b><span>Zakládáme si na odpovědném řízení společnosti, transparentním přístupu k akcionářům a efektivním využívání kapitálu.</span></div></div>
+<div class="pol" style="display:flex;gap:16px">${ic('users')}<div><b>Společná budoucnost</b><span>Vytváříme základy pro dlouhodobý rozvoj prádelenského odvětví a otevíráme prostor pro nové podnikatelské a investiční příležitosti.</span></div></div></div>`, 'Investing in everyday needs.', 'Building value for generations.'), 'padding-top:10px;padding-bottom:0')
   + (org.length ? sek(`<div class="ka"><div class="nad zl">Orgány společnosti</div><h2>Vedení</h2><div class="cara"></div><div class="g3">${org.map((x) => `<div><b style="font-size:17px">${esc(x.jmeno)}</b><br><span style="color:var(--ink2)">${esc(x.funkce)}${x.od ? ' · od ' + esc(x.od) : ''}</span></div>`).join('')}</div>
 <p style="margin:18px 0 0;color:var(--ink2);font-size:14.5px">${esc(sp.nazev || 'Elvios Corp a.s.')}${sp.ico ? ' · IČO ' + esc(sp.ico) : ''}${sp.sidlo ? ' · ' + esc(sp.sidlo) : ''}${sp.spisova_znacka ? ' · ' + esc(sp.spisova_znacka) : ''}</p></div>`, 'padding-top:0') : '');
   return layout({ o, cesta: '/o-spolecnosti', titulek: 'O společnosti', popis: 'ELVIOS CORP a.s. investuje do budoucnosti prádelenského odvětví — kapitál, technologie a reálná aktiva.', telo, prihlasen: pr, obrazek: 'v2-hero-spol' });
@@ -38,15 +41,14 @@ function vize(o, pr) {
   const telo = hero({ foto: 'v2-hero-vize', nad: 'Vize a strategie', h1: 'Naší vizí je měnit budoucnost prádelenského odvětví.',
     lead: 'Investujeme do základních lidských potřeb s ambicí vytvářet dlouhodobou hodnotu napříč generacemi.',
     akce: btn('#vize', 'Naše vize', '', 'arrow') + btn('/investori', 'Pro investory', 'o') })
-  + sek(`<div class="split full" id="vize"><div class="f" style="background-image:url(${F('v2-rucniky2')})"></div><div><div class="nad zl">Naše vize</div><h2>ELVIOS CORP</h2>
+  + sek(bleed('v2-rucniky2', `<div class="nad zl">Naše vize</div><h2>ELVIOS CORP</h2>
 <p class="lead2">Vybudovat mezinárodně působící společnost, která se prostřednictvím kapitálu, moderních technologií a odpovědného podnikání podílí na rozvoji prádelenského odvětví.</p>
-<p>Věříme, že i tradiční odvětví s každodenním významem nabízí prostor pro inovace, modernizaci a dlouhodobý růst.</p></div></div>`, 'padding-top:20px')
+<p>Věříme, že i tradiční odvětví s každodenním významem nabízí prostor pro inovace, modernizaci a dlouhodobý růst.</p>`, false, 'vize'), 'padding-top:20px')
   + sek(`${sekH('Naše strategické pilíře')}${ikony([['layers', 'Investice do reálných aktiv', 'Budujeme hodnotu prostřednictvím hmotného majetku s dlouhodobým využitím.'], ['cog', 'Technologie a inovace', 'Podporujeme modernizaci prádelenského odvětví, automatizaci a provozní efektivitu.'], ['globe', 'Mezinárodní rozvoj', 'Vyhledáváme perspektivní obchodní příležitosti na evropských i světových trzích.'], ['chartup', 'Odpovědná práce s kapitálem', 'Důraz na ekonomickou udržitelnost, řízení rizik a dlouhodobou tvorbu hodnoty.']])}`, 'padding-top:10px')
-  + sek(`<div class="split"><div><div class="nad zl">Strategie dlouhodobého růstu</div><h2>Systematický rozvoj s dlouhodobou perspektivou.</h2>
-<ul class="fajf">${['Budování pevných základů společnosti.', 'Rozšiřování portfolia prádelenských aktiv.', 'Diverzifikace podnikatelských aktivit.', 'Mezinárodní expanze.', 'Dlouhodobá tvorba hodnoty pro akcionáře.'].map((x) => `<li>${ic('check')}${x}</li>`).join('')}</ul></div>
-<div class="f" style="background-image:url(${F('v2-hala')})"></div></div>`, 'padding-top:10px')
+  + sek(bleed('v2-hala', `<div class="nad zl">Strategie dlouhodobého růstu</div><h2>Systematický rozvoj s dlouhodobou perspektivou.</h2>
+<ul class="fajf">${['Budování pevných základů společnosti.', 'Rozšiřování portfolia prádelenských aktiv.', 'Diverzifikace podnikatelských aktivit.', 'Mezinárodní expanze.', 'Dlouhodobá tvorba hodnoty pro akcionáře.'].map((x) => `<li>${ic('check')}${x}</li>`).join('')}</ul>`, true), 'padding-top:10px')
   + sek(ambice({ nad: 'Naše ambice', h2: 'Více než růst.<br>Dlouhodobá hodnota.', p: 'Naším cílem není pouze růst. Chceme budovat respektovanou mezinárodní společnost, která přispívá k modernizaci prádelenského odvětví a vytváří hodnotu pro současné i budoucí generace.', foto: 'v2-mapa' })
-    + `<div class="zaver ikony"><div style="align-self:center">${ikony([['users', 'Stabilní odvětví'], ['leaf', 'Reálná aktiva'], ['cycle', 'Dlouhodobý růst'], ['shield', 'Hodnota pro generace']])}</div>${zlataKarta('Building the future.', 'Creating lasting value.')}</div>`, 'padding-top:10px');
+    + dno(ikony([['users', 'Stabilní odvětví'], ['leaf', 'Reálná aktiva'], ['cycle', 'Dlouhodobý růst'], ['shield', 'Hodnota pro generace']]), 'Building the future.', 'Creating lasting value.'), 'padding-top:10px;padding-bottom:0');
   return layout({ o, cesta: '/vize', titulek: 'Vize a strategie', popis: 'Vize a strategické pilíře ELVIOS CORP: reálná aktiva, technologie, mezinárodní rozvoj a odpovědná práce s kapitálem.', telo, prihlasen: pr, obrazek: 'v2-hero-vize' });
 }
 
@@ -65,7 +67,7 @@ ${graf('sparkle', 'Evropský trh samoobslužných prádelen', [5.21, '2024', '']
 <p class="pozn" style="text-align:right">Zdroj: Grand View Research (Laundry Services Market, Self-Service Laundry Market), 2024–2033. Odhady trhu, nejde o údaje o výsledcích společnosti.</p>`, 'padding-top:0')
   + sek(`${sekH('Široké využití napříč odvětvími')}<div class="vyuz">${[['v2-vy-pradelny', 'washer', 'Samoobslužné prádelny'], ['v2-vy-domacnosti', 'house', 'Domácnosti'], ['v2-vy-hotely', 'cloche', 'Hotely a ubytování'], ['v2-vy-zdrav', 'cross', 'Zdravotnictví a sociální služby'], ['v2-vy-prumysl', 'factory', 'Průmysl a služby']].map(([f, i, n]) => `<div><div class="f" style="background-image:url(${F(f)})"></div><div class="t">${ic(i)}<span>${n}</span></div></div>`).join('')}</div>`, 'padding-top:10px')
   + sek(ambice({ nad: 'Naše přesvědčení', h2: 'Stabilní odvětví s budoucností.', p: 'Prádelenské odvětví spojuje každodenní potřebu, moderní technologie a dlouhodobý ekonomický potenciál. Proto v něm vidíme atraktivní příležitost pro investice a udržitelný rozvoj.', foto: 'v2-rucnik-list' })
-    + `<div class="zaver ikony"><div></div>${zlataKarta('Building the future.', 'Creating lasting value.')}</div>`, 'padding-top:10px');
+    + dno('', 'Building the future.', 'Creating lasting value.'), 'padding-top:10px;padding-bottom:0');
   return layout({ o, cesta: '/proc-pradelny', titulek: 'Proč prádelenské odvětví', popis: 'Prádelenské odvětví stojí na základní lidské potřebě. Trh roste globálně i v Evropě.', telo, prihlasen: pr, obrazek: 'v2-hero-proc' });
 }
 
@@ -81,7 +83,7 @@ function oblasti(o, pr) {
   + sek(`${sekH('Naše investiční oblasti')}<div class="g2">${K.map(([f, i, n, t, h]) => `<a class="karta-ob" href="${h}"><div class="f" style="background-image:url(${F(f)})"></div><div class="t">${ic(i)}<div><h3>${n}</h3><p>${t}</p></div><span class="sip">${ic('arrow')}</span></div></a>`).join('')}</div>
 <div style="margin-top:40px">${ikony([['leaf', 'Reálná aktiva'], ['users', 'Široké využití'], ['cycle', 'Diverzifikace'], ['chartup', 'Dlouhodobá hodnota']])}</div>`, 'padding-top:10px')
   + sek(ambice({ nad: 'Naše ambice', h2: 'Dlouhodobý růst a stabilní hodnota.', p: 'Propojujeme prádelenské služby, moderní technologie a nemovitostní aktiva do vyváženého investičního portfolia s cílem vytvářet stabilní a udržitelnou hodnotu pro naše akcionáře.', foto: 'v2-rucniky-bavlna' })
-    + `<div class="zaver ikony"><div></div>${zlataKarta('Building the future.', 'Creating lasting value.')}</div>`, 'padding-top:10px');
+    + dno('', 'Building the future.', 'Creating lasting value.'), 'padding-top:10px;padding-bottom:0');
   return layout({ o, cesta: '/oblasti', titulek: 'Oblasti našeho působení', popis: 'Samoobslužné prádelny, komerční a průmyslové prádelny, nemovitosti a technologie — investiční oblasti ELVIOS CORP.', telo, prihlasen: pr, obrazek: 'v2-hero-oblasti' });
 }
 
@@ -104,11 +106,11 @@ function udrzitelnost(o, pr) {
   const telo = hero({ foto: 'v2-hero-udrz', nad: 'Udržitelnost', h1: 'Odpovědné investice. <em>Udržitelná budoucnost.</em>',
     lead: 'Rozvíjíme prádelenské odvětví moderně, efektivně a s ohledem na lidi, zdroje i dlouhodobou hodnotu.',
     akce: btn('#esg', 'Náš přístup', '', 'arrow') + btn('/investori', 'Pro investory', 'o') })
-  + sek(`${sekH('Naše priority v oblasti udržitelnosti')}<div class="pri6">${[['drop', 'Efektivní využívání vody', 'Moderní technologie minimalizují spotřebu vody při zachování špičkových výsledků praní.'], ['bolt', 'Energetická účinnost', 'Úsporná zařízení a chytré řízení provozu snižují energetickou náročnost.'], ['cycle', 'Dlouhá životnost', 'Spolehlivá a odolná technologie s důrazem na servis, modernizaci a dlouhodobé využití.'], ['layers', 'Odpovědná péče o textil', 'Šetrné prací programy prodlužují životnost oděvů a textilií.'], ['users', 'Dostupnost služeb', 'Moderní a pohodlné praní pro širokou veřejnost, firmy i instituce.'], ['chartup', 'Dlouhodobá ekonomická udržitelnost', 'Stabilní podnikání, efektivní provoz a budování hodnoty pro investory i budoucí generace.']].map(([i, b, t]) => `<div>${ic(i)}<div><b>${b}</b><span>${t}</span></div></div>`).join('')}</div>`, 'padding-top:10px')
+  + sek(`${sekH('Naše priority v oblasti udržitelnosti')}<div class="pri6">${[['drop', 'Efektivní využívání vody', 'Moderní technologie minimalizují spotřebu vody při zachování špičkových výsledků praní.'], ['bolt', 'Energetická účinnost', 'Úsporná zařízení a chytré řízení provozu snižují energetickou náročnost.'], ['cycle', 'Dlouhá životnost', 'Spolehlivá a odolná technologie s důrazem na servis, modernizaci a dlouhodobé využití.'], ['layers', 'Odpovědná péče o textil', 'Šetrné prací programy prodlužují životnost oděvů a textilií.'], ['users', 'Dostupnost služeb', 'Moderní a pohodlné praní pro širokou veřejnost, firmy i instituce.'], ['chartup', 'Dlouhodobá ekonomická udržitelnost', 'Stabilní podnikání, efektivní provoz a budování hodnoty pro investory i budoucí generace.']].map(([i, b, t], k) => `<div>${ic(i)}<div><b>${b}</b><span>${t}</span></div></div>`).join('')}</div>`, 'padding-top:10px')
   + sek(`<div id="esg" class="split" style="grid-template-columns:auto 1fr;gap:30px;margin-bottom:24px"><h2 style="margin:0;padding-right:30px;border-right:1.5px solid var(--gold2)">Náš přístup ESG</h2><p style="margin:0;font-size:17px">Udržitelnost vnímáme komplexně – propojujeme environmentální odpovědnost, společenský přínos a dlouhodobě stabilní ekonomický rozvoj.</p></div>
 <div class="esg3">${[['leaf', 'E – Environmentální', ['Úsporné technologie a efektivní provoz', 'Šetrné využívání vody a energie', 'Snižování environmentální stopy']], ['users', 'S – Společenský', ['Dostupné služby pro každodenní život', 'Podpora lokálních komunit', 'Moderní a bezpečné prostředí']], ['shield', 'G – Řízení společnosti', ['Odpovědné řízení a transparentnost', 'Dlouhodobá tvorba hodnoty', 'Stabilita a řízený růst']]].map(([i, h, l]) => `<div><h3>${ic(i)}${h}</h3><ul class="fajf">${l.map((x) => `<li>${ic('check')}${x}</li>`).join('')}</ul></div>`).join('')}</div>`, 'padding-top:0')
   + sek(ambice({ nad: 'Naše ambice', h2: 'Udržitelný růst s reálným dopadem.', p: 'Investujeme do moderní infrastruktury a technologií, které přinášejí užitek lidem, životnímu prostředí i našim akcionářům.', foto: 'v2-udrz-budova', akce: btn('/vize', 'Více o naší vizi', 'bila', 'arrow') })
-    + `<div class="zaver ikony"><div></div>${zlataKarta('Building the future.', 'Creating lasting value.')}</div>`, 'padding-top:10px');
+    + dno('', 'Building the future.', 'Creating lasting value.'), 'padding-top:10px;padding-bottom:0');
   return layout({ o, cesta: '/udrzitelnost', titulek: 'Udržitelnost', popis: 'Odpovědné investice a udržitelná budoucnost prádelenského odvětví — přístup ESG společnosti ELVIOS CORP.', telo, prihlasen: pr, obrazek: 'v2-hero-udrz' });
 }
 
@@ -129,7 +131,7 @@ ${dalsi.length ? `<div class="news3">${dalsi.map((x, i) => `<div><div class="f" 
 <a class="karta-ob" href="mailto:${esc(sp.email || 'info@elvios-corp.com')}?subject=${encodeURIComponent('Mediální materiály')}"><div class="t">${ic('image')}<div><h3>Mediální materiály</h3><p>Logo, profil společnosti, fotografie a tiskové podklady na vyžádání.</p></div><span class="sip">${ic('arrow')}</span></div></a></div>
 <div class="ka" id="dokumenty" style="margin-top:24px"><h2 style="display:flex;gap:12px;align-items:center;font-size:24px">${ic('doc')}Dokumenty</h2><div class="cara"></div>${S.dokumentyHtml(dok)}</div>`, 'padding-top:10px')
   + sek(`<div id="kontakt-media">${ambice({ nad: 'Kontakt pro média', h2: 'Máte dotaz nebo zájem o rozhovor?', p: 'Kontaktujte nás e-mailem, rádi vám odpovíme.', foto: 'v2-mikrofon', akce: `<a class="btn bila" href="mailto:${esc(sp.email || 'info@elvios-corp.com')}">${ic('mail')}${esc(sp.email || 'info@elvios-corp.com')}${ic('arrow')}</a>` })}</div>
-<div class="zaver ikony"><div></div>${zlataKarta('Building the future.', 'Creating lasting value.')}</div>`, 'padding-top:10px');
+` + dno('', 'Building the future.', 'Creating lasting value.'), 'padding-top:10px;padding-bottom:0');
   return layout({ o, cesta: '/media', titulek: 'Média a aktuality', popis: 'Aktuality, tiskové zprávy a dokumenty společnosti ELVIOS CORP a.s.', telo, prihlasen: pr, obrazek: 'v2-hero-media' });
 }
 
@@ -163,6 +165,7 @@ function kontakt(o, pr, zprava) {
 <div style="display:flex;gap:16px;align-items:center">${ic('idcard').replace('class="ico"', 'class="ico" style="width:46px;height:46px;color:var(--gold);stroke-width:1.4"')}<div><b style="font-family:Montserrat,sans-serif;color:var(--g);font-size:18px">${esc(sp.nazev || 'ELVIOS CORP a.s.')}</b><br>${sp.ico ? 'IČO: ' + esc(sp.ico) : ''}${sp.sidlo ? '<br>' + esc(sp.sidlo) : ''}</div></div>
 <div><b style="font-family:Montserrat,sans-serif;color:var(--g);font-size:18px">Sledujte nás</b>${socialni(sp, true)}</div></div></div>
 <div class="ka" id="faq" style="margin-top:24px"><h2 style="font-size:24px">Časté dotazy</h2><div class="cara"></div>${[['Zavazuje mě registrace k investici?', 'Ne. Registrace v investorské zóně je zdarma a nezávazná. Slouží k tomu, abyste dostávali informace o připravovaných emisích.'], ['Kde najdu informace o emisi akcií?', 'Po registraci v investorské zóně. Tam zveřejňujeme podmínky, plán emisí a související rizika.'], ['Jaké lokality hledáte?', 'Pozemky, komerční objekty i prostory v objektech s dobrou dostupností a návštěvností — u retailových parků, čerpacích stanic, obchodních center a parkovišť.'], ['Jak rychle se ozvete?', 'Na nabídky a dotazy odpovídáme zpravidla do několika pracovních dnů.']].map(([q, a]) => `<details class="faq" style="border-bottom:1px solid var(--line);padding:12px 0"><summary style="font-weight:700;cursor:pointer">${q}</summary><p style="margin:8px 0 0">${a}</p></details>`).join('')}</div>`, 'padding-top:0')
+  + sek(ambice({ nad: 'ELVIOS CORP', h2: 'Building the future.<br>Creating lasting value.', p: 'Investujeme do každodenních lidských potřeb a budujeme hodnotu pro další generace.', foto: 'v2-kont-rucniky' }), 'padding-top:10px;padding-bottom:0')
   + `<script>${KONTAKT_JS}</script>`;
   return layout({ o, cesta: '/kontakt', titulek: 'Kontakt', popis: 'Kontaktujte ELVIOS CORP — investice, obchodní spolupráce, nabídka nemovitosti nebo lokality, média.', telo, prihlasen: pr, obrazek: 'v2-hero-kontakt' });
 }
