@@ -1507,6 +1507,7 @@ router.use('/lm/orlen', require('./lm-orlen.routes'));
 // Kde pereme — server webu kdepereme.cz si sem chodí pro obsah (servisní JWT KP_SSO_SECRET)
 router.use('/kp', require('./kdepereme.routes').serviceRouter);
 // Elvios Corp a.s. — server webu elvios-corp.com (servisní JWT ELVIOS_SSO_SECRET)
+router.use('/elvios-i18n', require('./elvios-i18n.routes')); // automatický překlad webu Elvios Corp CS→EN
 router.use('/elvios', require('./elvios.routes').serviceRouter);   // spolupráce Orlen — seznam partnerů, kteří by prádlomaty zainvestovali
 router.use('/lu/i18n', require('./lu-i18n.routes')); // automatický překlad Laundry Unlimited (web EN→DE/PT, admin CS→EN/DE/PT)
 router.use('/lm/i18n', require('./lm-i18n.routes')); // automatický překlad nových textů laundromats.eu (EN/PL) // Podpora Laundromats (chat) — servisní API pro laundromats.eu

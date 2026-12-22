@@ -27,7 +27,7 @@ const datumOk = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(s(v, 10)) ? s(v, 10) : '');
 const nid = (p) => p + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
 
 const VYCHOZI = {
-  spolecnost: { nazev: 'Elvios Corp a.s.', ico: '29791391', dic: '', sidlo: '', spisova_znacka: '', email: 'info@elvios-corp.com', telefon: '', web: 'www.elvios-corp.com',
+  spolecnost: { nazev: 'Elvios Corp a.s.', ico: '29791391', dic: '', sidlo: 'Primátorská 296/38, Libeň, 180 00 Praha 8', spisova_znacka: 'B 30808 vedená u Městského soudu v Praze', email: 'info@elvios-corp.com', telefon: '', web: 'www.elvios-corp.com',
     facebook: 'https://www.facebook.com/share/1CVLG2Ps4f/', instagram: 'https://www.instagram.com/elvioscorp', linkedin: 'https://www.linkedin.com/company/elvios-corp/' },
   texty: {
     hero_nadpis: 'Elvios Corp a.s.',
@@ -96,14 +96,16 @@ function ocisti(v) {
   const b = v && typeof v === 'object' ? v : {};
   const sp = b.spolecnost || {}, tx = b.texty || {};
   return {
-    spolecnost: { nazev: s(sp.nazev, 160) || VYCHOZI.spolecnost.nazev, ico: s(sp.ico, 20), dic: s(sp.dic, 20), sidlo: s(sp.sidlo, 300),
-      spisova_znacka: s(sp.spisova_znacka, 200), email: s(sp.email, 160) || VYCHOZI.spolecnost.email, telefon: s(sp.telefon, 60), web: s(sp.web, 160),
+    spolecnost: { nazev: s(sp.nazev, 160) || VYCHOZI.spolecnost.nazev, ico: s(sp.ico, 20) || VYCHOZI.spolecnost.ico, dic: s(sp.dic, 20), sidlo: s(sp.sidlo, 300) || VYCHOZI.spolecnost.sidlo,
+      spisova_znacka: s(sp.spisova_znacka, 200) || VYCHOZI.spolecnost.spisova_znacka, email: s(sp.email, 160) || VYCHOZI.spolecnost.email, telefon: s(sp.telefon, 60), web: s(sp.web, 160),
       ...Object.fromEntries(['facebook', 'instagram', 'linkedin'].map((k) => [k, k in sp ? (/^https:\/\//.test(s(sp[k], 300)) ? s(sp[k], 300) : '') : VYCHOZI.spolecnost[k]])) },
     texty: { hero_nadpis: s(tx.hero_nadpis, 160) || VYCHOZI.texty.hero_nadpis, hero_podnadpis: s(tx.hero_podnadpis, 400),
       o_nas: s(tx.o_nas, 6000), pro_akcionare: s(tx.pro_akcionare, 3000) },
+    vedeni_zverejnit: b.vedeni_zverejnit === 'ano' ? 'ano' : '',
     organy: pole(b.organy).slice(0, 30).map((o) => ({ jmeno: s(o.jmeno, 120), funkce: s(o.funkce, 120), od: s(o.od, 40) })).filter((o) => o.jmeno),
     oznameni: pole(b.oznameni).slice(0, 300).map((o) => ({ id: s(o.id, 40) || nid('o'), datum: s(o.datum, 20), nadpis: s(o.nadpis, 200), text: s(o.text, 10000),
-      pro: o.pro === 'akcionari' ? 'akcionari' : 'verejne' })).filter((o) => o.nadpis),
+      rubrika: ['aktualita', 'realizace', 'milnik', 'tiskova'].includes(o.rubrika) ? o.rubrika : 'aktualita',
+      pro: ['akcionari', 'koncept'].includes(o.pro) ? o.pro : 'verejne' })).filter((o) => o.nadpis),
     dokumenty: pole(b.dokumenty).slice(0, 300).map((d) => ({ id: s(d.id, 40), nazev: s(d.nazev, 200), kategorie: s(d.kategorie, 80), datum: s(d.datum, 20),
       pro: d.pro === 'akcionari' ? 'akcionari' : 'verejne', soubor: d.soubor && typeof d.soubor === 'object' ? { jmeno: s(d.soubor.jmeno, 200), typ: s(d.soubor.typ, 100), velikost: cislo(d.soubor.velikost) } : null }))
       .filter((d) => d.id && d.nazev),
@@ -293,7 +295,7 @@ adminRouter.delete('/fotky/:jmeno', async (req, res, next) => {
   try { const l = await nactiFotky(); delete l[s(req.params.jmeno, 60)]; await settings.setSetting(KEY_FOTKY, l, { type: 'json', scope: 'elvios', description: 'Elvios — nahrané fotky webu' }); res.json({ ok: true, nahrane: l }); } catch (e) { next(e); }
 });
 
-const proVerejnost = (o) => ({ spolecnost: o.spolecnost, texty: o.texty, organy: o.organy,
+const proVerejnost = (o) => ({ spolecnost: o.spolecnost, texty: o.texty, organy: o.vedeni_zverejnit === 'ano' ? o.organy : [], vedeni_zverejnit: o.vedeni_zverejnit,
   oznameni: o.oznameni.filter((x) => x.pro === 'verejne'), dokumenty: o.dokumenty.filter((x) => x.pro === 'verejne') });
 
 serviceRouter.get('/obsah', async (req, res, next) => { try { res.json({ obsah: Object.assign(proVerejnost(await nacti()), { fotky: Object.fromEntries(Object.entries(await nactiFotky()).map(([k, x]) => [k, x.v])) }) }); } catch (e) { next(e); } });
@@ -357,7 +359,7 @@ serviceRouter.get('/akcionar/:sid', async (req, res, next) => {
     const o = await nacti();
     res.json({ akcionar: { jmeno: a.jmeno, email: a.email, telefon: a.telefon, akcie_a: a.akcie_a, akcie_b: a.akcie_b,
         vstup_datum: a.vstup_datum, vstup_hodnota: a.vstup_hodnota, posledni_prihlaseni: a.posledni_prihlaseni },
-      oznameni: o.oznameni, dokumenty: o.dokumenty, spolecnost: o.spolecnost, akcie: o.akcie, vyvoj_ceny: o.vyvoj_ceny,
+      oznameni: o.oznameni.filter((x) => x.pro !== 'koncept'), dokumenty: o.dokumenty, spolecnost: o.spolecnost, akcie: o.akcie, vyvoj_ceny: o.vyvoj_ceny,
       dividendy: o.dividendy, valne_hromady: o.valne_hromady, emise: o.emise, podpora: o.podpora, investice: o.investice,
       trh: trhProAkcionare(await nactiTrh(), a, await nactiAkc()) });
   } catch (e) { next(e); }

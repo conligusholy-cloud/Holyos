@@ -82,6 +82,7 @@
         </div>
       </div>
       <div class="karta"><h3>Orgány společnosti</h3>
+        <div style="margin-bottom:10px"><span class="k">Zobrazit vedení na veřejném webu</span><select data-c="vedeni_zverejnit"><option value="">Ne — připraveno, čeká na schválení podkladů</option><option value="ano">Ano — zveřejnit</option></select></div>
         <div class="bar"><button class="g" type="button" id="org-pridat">+ Přidat osobu</button></div>
         <div id="organy"></div>
       </div>
@@ -254,7 +255,8 @@
     // Oznámení
     function kresliOzn() {
       $('oznameni').innerHTML = (O.oznameni || []).map(function (x, i) {
-        return '<div class="radek" data-i="' + i + '"><div class="mrizka m3"><div><span class="k">Nadpis</span><input data-f="nadpis" value="' + esc(x.nadpis) + '"></div><div><span class="k">Komu</span><select data-f="pro"><option value="verejne"' + (x.pro !== 'akcionari' ? ' selected' : '') + '>Veřejné</option><option value="akcionari"' + (x.pro === 'akcionari' ? ' selected' : '') + '>Jen pro akcionáře</option></select></div><div><span class="k">Datum</span><input type="date" data-f="datum" value="' + esc(x.datum) + '"></div></div>'
+        return '<div class="radek" data-i="' + i + '"><div class="mrizka m3"><div><span class="k">Nadpis</span><input data-f="nadpis" value="' + esc(x.nadpis) + '"></div><div><span class="k">Komu</span><select data-f="pro"><option value="verejne"' + (x.pro !== 'akcionari' ? ' selected' : '') + '>Veřejné</option><option value="akcionari"' + (x.pro === 'akcionari' ? ' selected' : '') + '>Jen pro akcionáře</option><option value="koncept"' + (x.pro === 'koncept' ? ' selected' : '') + '>Koncept – ke schválení (nezveřejněno)</option></select></div><div><span class="k">Datum</span><input type="date" data-f="datum" value="' + esc(x.datum) + '"></div></div>'
+          + '<div style="margin-top:8px;max-width:320px"><span class="k">Rubrika</span><select data-f="rubrika">' + [['aktualita', 'Aktualita společnosti'], ['realizace', 'Realizace'], ['milnik', 'Milník'], ['tiskova', 'Tisková zpráva']].map(function (r) { return '<option value="' + r[0] + '"' + ((x.rubrika || 'aktualita') === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></div>'
           + '<div style="margin-top:8px"><span class="k">Text</span><textarea data-f="text" style="min-height:90px">' + esc(x.text) + '</textarea></div><div style="margin-top:8px"><button class="smaz" type="button">Smazat</button></div></div>';
       }).join('') || '<p class="muted">Zatím žádná oznámení.</p>';
     }

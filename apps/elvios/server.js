@@ -11,6 +11,8 @@ const S = require('./stranky');
 Object.assign(S, require('./stranky2')); // stránky verze 2 (předlohy 12/2026)
 const P = require('./portal');
 const C = require('./cekarna');
+const PREKLAD = require('./preklad');
+const STAT = require('./statistika');
 
 const PORT = process.env.PORT || 8080;
 const PUBLIC_URL = String(process.env.PUBLIC_URL || 'https://www.elvios-corp.com').replace(/\/$/, '');
@@ -47,6 +49,9 @@ function zajemce(req) {
 }
 const nastavZaj = (res, zid) => res.append('Set-Cookie', cookieStr(ZCOOKIE, zid ? jwt.sign({ zid }, SESS_SECRET, { audience: 'elvios-zona', expiresIn: '30d' }) : '', zid ? 30 * 86400 : 0));
 const prihlasen = (req) => !!(akcionar(req) || zajemce(req));
+// Statistiky návštěv (bez cookies a IP): role návštěvníka podle přihlášení
+STAT.start();
+app.use(STAT.middleware((req) => (akcionar(req) ? 'akcionar' : zajemce(req) ? 'zajemce' : 'anonym'), KANON_HOST.replace(/^www\./, '')));
 // Fotky nahrané v HolyOS nahradí výchozí soubory; v HTML dostanou ?v=verze (obejití cache prohlížeče)
 let FOTKY = {};
 const obsahPuvodni = H.obsah; H.obsah = async () => { const o = await obsahPuvodni(); FOTKY = (o && o.fotky) || {}; return o; };
@@ -56,6 +61,21 @@ const w = (fn) => async (req, res, next) => { try { await fn(req, res); } catch 
 
 const STR = { '/': 'domu', '/o-spolecnosti': 'oSpolecnosti', '/vize': 'vize', '/proc-pradelny': 'procPradelny', '/reseni': 'reseni', '/investori': 'investori', '/udrzitelnost': 'udrzitelnost', '/media': 'media', '/zasady': 'zasady', '/oblasti': 'oblasti' };
 Object.entries(STR).forEach(([cesta, fn]) => app.get(cesta, w(async (req, res) => posli(res, S[fn](await H.obsah(), prihlasen(req)), true))));
+// ── Anglická verze veřejných stránek: /en/... = česká stránka přeložená slovníkem (preklad.js, HolyOS + Claude) ──
+const naEn = (html) => {
+  let h = PREKLAD.preloz(html, 'cs>en');
+  h = h.replace('<html lang="cs">', '<html lang="en">').replace('content="cs_CZ"', 'content="en_GB"').replace('class="jcs on"', 'class="jcs"').replace('class="jen"', 'class="jen on"');
+  h = h.replace(/(<link rel="canonical" href="https:\/\/www\.elvios-corp\.com)(\/[^"]*)"/, (m, a, c) => a + '/en' + (c === '/' ? '' : c) + '"')
+    .replace(/(<meta property="og:url" content="https:\/\/www\.elvios-corp\.com)(\/[^"]*)"/, (m, a, c) => a + '/en' + (c === '/' ? '' : c) + '"');
+  // interní odkazy na veřejné stránky → anglické verze
+  return h.replace(/href="(\/[a-z-]*)((?:#[^"]*)?)"/g, (m, c, hash) => (c === '/' || STR[c] || c === '/kontakt' || c === '/oblasti') ? `href="/en${c === '/' ? '' : c}${hash}"` : m);
+};
+const EN = Object.assign({}, STR, { '/kontakt': 'kontakt' });
+Object.entries(EN).forEach(([cesta, fn]) => app.get('/en' + (cesta === '/' ? '' : cesta), w(async (req, res) => posli(res, naEn(S[fn](await H.obsah(), prihlasen(req))), true))));
+app.get('/en/', (req, res) => res.redirect(301, '/en'));
+PREKLAD.start({ HOLYOS_URL: String(process.env.HOLYOS_URL || 'https://holyos.cz').replace(/\/$/, ''), SECRET: H.SECRET, zdroje: ['stranky.js', 'stranky2.js'].map((f) => path.join(__dirname, f)) });
+// předehřátí: po startu projdeme všechny stránky, ať se chybějící věty přeloží dřív, než je někdo otevře
+setTimeout(async () => { try { const o = await H.obsah(); Object.values(EN).forEach((fn) => { try { PREKLAD.preloz(S[fn](o, false), 'cs>en'); } catch (e) {} }); } catch (e) { console.warn('[elvios-i18n] předehřátí:', e.message); } }, 20000).unref();
 ['/oznameni', '/dokumenty'].forEach((c) => app.get(c, (req, res) => res.redirect(301, '/media')));
 app.get('/kontakt', w(async (req, res) => posli(res, S.kontakt(await H.obsah(), prihlasen(req), req.query.ok ? { ok: true, text: 'Děkujeme, nabídku lokality jsme přijali. Ozveme se vám.' } : null), true)));
 app.post('/kontakt/lokalita', express.json({ limit: '40mb' }), w(async (req, res) => {
@@ -216,7 +236,7 @@ app.get('/img/foto/:jmeno.jpg', async (req, res, next) => {
 app.use('/img', express.static(path.join(__dirname, 'public'), { maxAge: '7d' }));
 app.get(['/favicon.ico', '/favicon.svg'], (req, res) => res.redirect(301, '/img/favicon.png'));
 app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /akcionar\nDisallow: /zona\nDisallow: /soubor/\nDisallow: /investor/\nAllow: /\nSitemap: ' + PUBLIC_URL + '/sitemap.xml\n'));
-app.get('/sitemap.xml', (req, res) => res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + Object.keys(STR).concat(['/kontakt', '/registrace']).map((c) => '<url><loc>' + PUBLIC_URL + c + '</loc></url>').join('') + '</urlset>'));
+app.get('/sitemap.xml', (req, res) => res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + Object.keys(STR).concat(['/kontakt', '/registrace']).map((c) => '<url><loc>' + PUBLIC_URL + c + '</loc></url>').join('') + Object.keys(EN).map((c) => '<url><loc>' + PUBLIC_URL + '/en' + (c === '/' ? '' : c) + '</loc></url>').join('') + '</urlset>'));
 app.get('/api/health', async (req, res) => { try { await H.obsah(); } catch (e) { /* nevadí */ } res.json({ ok: true, holyos: H.stav() }); });
 
 app.use(w(async (req, res) => posli(res.status(404), S.chyba(await H.obsah(), 'Stránka nenalezena', 'Tahle stránka neexistuje.'), true)));
