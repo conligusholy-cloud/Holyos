@@ -88,7 +88,7 @@ function socialni(sp, svetle) {
 const CSS = `
 :root{--g:#0b3d2c;--g2:#0f5a3f;--g3:#072a1e;--gold:#b8963e;--gold2:#d4b56a;--gold3:#f3e3b5;--iv:#fbf8f1;--iv2:#f4efe3;--ink:#13261e;--ink2:#56645d;--line:#e8e0cd;--r:16px;--sh:0 10px 30px -14px rgba(11,61,44,.25),0 2px 6px -2px rgba(11,61,44,.08)}
 *{box-sizing:border-box}html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{margin:0;font-family:Lato,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--iv);line-height:1.6;font-size:16px}
+html,body{overflow-x:clip}body{margin:0;font-family:Lato,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--iv);line-height:1.6;font-size:16px}
 img{max-width:100%;display:block}a{color:var(--g)}a:hover{color:var(--gold)}
 h1,h2,h3{font-family:Montserrat,system-ui,sans-serif;font-weight:700;line-height:1.12;margin:0 0 .45em;color:var(--g);letter-spacing:-.02em}
 .serif{font-family:"Playfair Display",Georgia,serif;font-weight:700;line-height:1.12;color:var(--g)}
@@ -201,7 +201,7 @@ label.f{display:block;font-weight:700;font-size:14.5px;margin:14px 0 6px}label.f
 .form{max-width:460px}
 /* patička */
 footer{background:var(--g3);color:rgba(251,248,241,.72);padding:50px 0 28px;font-size:14.5px;margin-top:30px}footer a{color:var(--iv);text-decoration:none}footer a:hover{color:var(--gold2)}footer b{color:#fff}
-footer .mk i{color:#fff}.fg{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:30px}.fg a{display:block;padding:3px 0}
+footer .mk i{color:#fff}.fg{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:30px}.fg a,.fg .fr{display:block;padding:3px 0}.fg>div>b{display:block;margin-bottom:8px;font-family:Montserrat,sans-serif;font-size:15px;letter-spacing:.02em}
 .soc{display:flex;gap:10px;margin-top:16px}.soc a{width:40px;height:40px;border-radius:50%;border:1px solid rgba(212,181,106,.5);display:grid;place-items:center;color:var(--gold2);text-decoration:none;padding:0}.soc a:hover{background:var(--gold);color:var(--g)}
 .soc.sv a{border-color:var(--line);color:var(--g);background:#fff}.soc.sv a:hover{background:var(--g);color:var(--gold2)}
 .disc{border-top:1px solid rgba(212,181,106,.25);margin-top:30px;padding-top:18px;font-size:12.5px;color:rgba(251,248,241,.55)}.disc a{display:inline}
@@ -283,9 +283,9 @@ function layout({ o, cesta, titulek, popis, telo, prihlasen, obrazek }) {
 <main>${telo}</main>
 <footer><div class="wrap"><div class="fg">
 <div><span class="mk" style="font-size:36px"><i>E</i><b></b><em>C</em></span><div class="wm" style="color:#fff;margin:10px 0 6px">ELVIOS CORP</div><div>Budujeme evropskou síť moderních samoobslužných prádelen.</div>${socialni(sp)}</div>
-<div><b>Společnost</b><a href="/o-spolecnosti">O společnosti</a><a href="/vize">Vize a strategie</a><a href="/proc-pradelny">Proč právě prádelny?</a><a href="/reseni">Naše řešení</a><a href="/udrzitelnost">Udržitelnost</a></div>
+<div><b>Společnost</b><a href="/o-spolecnosti">O společnosti</a><a href="/vize">Vize a strategie</a><a href="/proc-pradelny">Proč prádelenské odvětví</a><a href="/oblasti">Oblasti našeho působení</a><a href="/reseni">Naše řešení</a><a href="/udrzitelnost">Udržitelnost</a></div>
 <div><b>Investoři</b><a href="/investori">Pro investory</a><a href="/registrace">Registrace</a><a href="/investor">Investorská zóna</a><a href="/media">Média a dokumenty</a></div>
-<div><b>Kontakt</b><b style="font-weight:400;color:inherit">${esc(nazev)}</b>${sp.sidlo ? esc(sp.sidlo) + '<br>' : ''}${sp.ico ? 'IČO ' + esc(sp.ico) + '<br>' : ''}${sp.email ? `<a href="mailto:${esc(sp.email)}">${esc(sp.email)}</a>` : ''}${sp.telefon ? esc(sp.telefon) : ''}</div></div>
+<div><b>Kontakt</b><span class="fr">${esc(nazev)}</span>${sp.sidlo ? `<span class="fr">${esc(sp.sidlo)}</span>` : ''}${sp.ico ? `<span class="fr">IČO ${esc(sp.ico)}</span>` : ''}${sp.email ? `<a href="mailto:${esc(sp.email)}">${esc(sp.email)}</a>` : ''}${sp.telefon ? `<span class="fr">${esc(sp.telefon)}</span>` : ''}</div></div>
 <div class="disc"><a href="/zasady">Ochrana osobních údajů a cookies</a> · © ${new Date().getFullYear()} ${esc(nazev)}<br>Informace na tomto webu mají pouze informativní charakter. Nejsou nabídkou, výzvou k úpisu ani doporučením ke koupi cenných papírů. Údaje o trhu a plány společnosti jsou orientační a nejsou příslibem budoucích výsledků.</div></div></footer>
 </body></html>`;
 }
