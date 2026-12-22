@@ -256,7 +256,7 @@ const FOTKY_SLOTY = [
   ['v2-hero-inv', 'Pro investory – hlavní fotka'], ['v2-rucnik-inv', 'Pro investory – Dividendová politika'], ['v2-laptop', 'Pro investory – Váš další krok'],
   ['v2-hero-udrz', 'Udržitelnost – hlavní fotka'], ['v2-udrz-budova', 'Udržitelnost – Naše ambice'],
   ['v2-hero-media', 'Média – hlavní fotka'], ['v2-news-budova', 'Média – hlavní aktualita'], ['v2-news-pracky', 'Média – aktualita 2'], ['v2-news-list', 'Média – aktualita 3'], ['v2-news-graf', 'Média – aktualita 4'], ['v2-mikrofon', 'Média – Kontakt pro média'],
-  ['v2-hero-kontakt', 'Kontakt – hlavní fotka'], ['v2-kont-rucniky', 'Kontakt – závěrečný pás'],
+  ['v2-hero-kontakt', 'Kontakt – hlavní fotka'], ['v2-kont-rucniky', 'Kontakt – závěrečný pás'], ['registrace', 'Registrace – pozadí'],
   ['pradlomat-parkoviste-foto', 'Outdoor prádlomat na parkovišti'], ['indoor', 'Naše řešení – Indoor'], ['hero-reseni', 'Naše řešení – hlavní fotka'],
 ];
 async function nactiFotky() { const v = await settings.getSetting(KEY_FOTKY, { type: 'json', defaultValue: {} }).catch(() => ({})); return v && typeof v === 'object' ? v : {}; }
@@ -277,7 +277,7 @@ adminRouter.post('/fotky/:jmeno/z-url', async (req, res, next) => {
   try {
     const n = s(req.params.jmeno, 60); if (!FOTKY_SLOTY.some(([k]) => k === n)) return res.status(400).json({ error: 'Neznámé místo pro fotku.' });
     const url = s(req.body && req.body.url, 3000);
-    if (!/^https:\/\/(media|export-download)\.canva\.com\//.test(url)) return res.status(400).json({ error: 'Povolený je jen odkaz z Canvy.' });
+    if (!/^https:\/\/((media|export-download)\.canva\.com\/|www\.elvios-corp\.com\/img\/foto\/orig\/)/.test(url)) return res.status(400).json({ error: 'Povolený je jen odkaz z Canvy nebo originál z webu Elvios.' });
     const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
     if (!r.ok) return res.status(400).json({ error: 'Stažení se nepodařilo (' + r.status + ').' });
     const typ = String(r.headers.get('content-type') || '').split(';')[0];
