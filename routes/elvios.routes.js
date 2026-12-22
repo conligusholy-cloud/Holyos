@@ -241,7 +241,8 @@ adminRouter.get('/dokumenty/:id/soubor', async (req, res, next) => {
 // ── Most pro server webu (servisní JWT) ───────────────────────────────────
 const serviceRouter = express.Router();
 const jsonMaly = express.json({ limit: '200kb' }), jsonFotky = express.json({ limit: '40mb' });
-serviceRouter.use((req, res, next) => (req.path === '/poptavka/lokalita' ? jsonFotky : jsonMaly)(req, res, next));
+const jsonStat = express.json({ limit: '2mb' });
+serviceRouter.use((req, res, next) => (req.path === '/poptavka/lokalita' ? jsonFotky : req.path === '/stat' ? jsonStat : jsonMaly)(req, res, next));
 serviceRouter.use((req, res, next) => {
   const secret = process.env.ELVIOS_SSO_SECRET; const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
   if (!secret || !m) return res.status(401).json({ error: 'Neautorizováno' });
@@ -676,6 +677,120 @@ adminRouter.put('/lokality/:id', async (req, res, next) => {
 adminRouter.get('/lokality/foto/:fid', async (req, res, next) => {
   try { const f = await settings.getSetting(SOUBOR(s(req.params.fid, 40)), { type: 'json', defaultValue: null }).catch(() => null);
     if (!f || !f.data) return res.status(404).end(); res.set('Content-Type', f.typ || 'image/jpeg').set('Cache-Control', 'private, max-age=3600').send(Buffer.from(f.data, 'base64')); } catch (e) { next(e); }
+});
+
+// ── Statistiky webu ──────────────────────────────────────────────────────
+// Server webu posílá dávky zobrazení stránek (apps/elvios/statistika.js), administrace z nich skládá přehled.
+serviceRouter.post('/stat', async (req, res, next) => {
+  try {
+    const { prisma } = require('../config/database');
+    const data = pole((req.body || {}).zobrazeni).slice(0, 500).map((z) => ({
+      at: new Date(z.at), path: s(z.path, 200) || '/', lang: z.lang === 'en' ? 'en' : 'cs', ref_host: s(z.ref_host, 120) || null,
+      utm_source: s(z.utm_source, 80) || null, utm_medium: s(z.utm_medium, 80) || null, utm_campaign: s(z.utm_campaign, 80) || null,
+      device: ['mobil', 'tablet', 'desktop'].includes(z.device) ? z.device : 'desktop', browser: s(z.browser, 20) || 'jiný', os: s(z.os, 20) || 'jiný',
+      visitor: s(z.visitor, 20) || 'x', role: ['anonym', 'zajemce', 'akcionar'].includes(z.role) ? z.role : 'anonym',
+      status: Number.isInteger(z.status) ? z.status : 200, is_bot: !!z.is_bot,
+    })).filter((z) => !isNaN(z.at.getTime()) && z.at.getTime() < Date.now() + 3600e3);
+    if (data.length) await prisma.elviosPageview.createMany({ data });
+    // údržba: starší než 400 dní se maže (občas, ne při každé dávce)
+    if (Math.random() < 0.01) await prisma.elviosPageview.deleteMany({ where: { at: { lt: new Date(Date.now() - 400 * 86400e3) } } }).catch(() => {});
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+const KANALY_HLEDANI = /(^|\.)(google|bing|seznam|duckduckgo|yahoo|ecosia|centrum|brave|yandex|baidu|startpage|qwant)\./i;
+const KANALY_SOCIAL = /(facebook|instagram|linkedin|lnkd\.in|twitter|^t\.co$|^x\.com$|youtube|youtu\.be|tiktok|reddit|pinterest|whatsapp|messenger)/i;
+function kanal(z) {
+  const med = String(z.utm_medium || '').toLowerCase(), src = String(z.utm_source || '').toLowerCase();
+  if (/mail/.test(med) || /mail|newsletter/.test(src)) return 'E-mail';
+  if (/cpc|ppc|paid|ads/.test(med)) return 'Placená reklama';
+  if (z.utm_source && /social|facebook|instagram|linkedin|twitter/.test(med + src)) return 'Sociální sítě';
+  if (!z.ref_host) return z.utm_source ? 'Kampaň (UTM)' : 'Přímý vstup';
+  if (KANALY_HLEDANI.test(z.ref_host + '.')) return 'Vyhledávače';
+  if (KANALY_SOCIAL.test(z.ref_host)) return 'Sociální sítě';
+  return 'Odkazy z jiných webů';
+}
+const praha = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23', weekday: 'short' });
+function cas(d) {
+  const p = {}; praha.formatToParts(d).forEach((x) => { p[x.type] = x.value; });
+  return { den: p.year + '-' + p.month + '-' + p.day, hod: parseInt(p.hour, 10), dow: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(p.weekday) };
+}
+const top = (m, n, klic) => Array.from(m.entries()).map(([k, v]) => Object.assign({ [klic || 'nazev']: k }, v)).sort((a, b) => (b.pocet || b.zobrazeni || 0) - (a.pocet || a.zobrazeni || 0)).slice(0, n);
+const pridej = (m, k, f) => { const x = m.get(k) || {}; f(x); m.set(k, x); };
+
+// Návštěvy (sessions): stejný návštěvník, mezera mezi zobrazeními do 30 minut
+function slozNavstevy(rows) {
+  const poVis = new Map();
+  rows.forEach((r) => { (poVis.get(r.visitor) || poVis.set(r.visitor, []).get(r.visitor)).push(r); });
+  const out = [];
+  poVis.forEach((arr) => {
+    arr.sort((a, b) => a.at - b.at);
+    let cur = null;
+    arr.forEach((r) => {
+      if (!cur || r.at - cur.konec > 30 * 60e3) { cur = { visitor: r.visitor, start: r.at, konec: r.at, hits: [], prvni: r }; out.push(cur); }
+      cur.konec = r.at; cur.hits.push(r);
+    });
+  });
+  return out;
+}
+function souhrn(rows) {
+  const nav = slozNavstevy(rows);
+  const delsi = nav.filter((n) => n.hits.length > 1);
+  return { zobrazeni: rows.length, navstevniku: new Set(rows.map((r) => r.visitor + '|' + cas(r.at).den)).size, navstev: nav.length,
+    stranek_na_navstevu: nav.length ? Math.round(rows.length / nav.length * 100) / 100 : 0,
+    mira_odchodu: nav.length ? Math.round(nav.filter((n) => n.hits.length === 1).length / nav.length * 1000) / 10 : 0,
+    prumerna_doba_s: delsi.length ? Math.round(delsi.reduce((a, n) => a + (n.konec - n.start) / 1000, 0) / delsi.length) : 0 };
+}
+
+adminRouter.get('/statistiky', async (req, res, next) => {
+  try {
+    const { prisma } = require('../config/database');
+    const dnu = [7, 30, 90, 365].includes(parseInt(req.query.dnu, 10)) ? parseInt(req.query.dnu, 10) : 30;
+    const ted = new Date(), od = new Date(ted.getTime() - dnu * 86400e3), odPred = new Date(od.getTime() - dnu * 86400e3);
+    const vse = await prisma.elviosPageview.findMany({ where: { at: { gte: odPred } }, orderBy: { at: 'asc' }, take: 400000 });
+    const lide = vse.filter((r) => !r.is_bot), boti = vse.filter((r) => r.is_bot && r.at >= od);
+    const ted_ = lide.filter((r) => r.at >= od), pred = lide.filter((r) => r.at < od);
+    const nav = slozNavstevy(ted_);
+    // časová řada po dnech (Praha)
+    const dny = new Map();
+    for (let i = dnu - 1; i >= 0; i--) dny.set(cas(new Date(ted.getTime() - i * 86400e3)).den, { zobrazeni: 0, navstevniku: new Set(), navstev: 0 });
+    ted_.forEach((r) => { const c = cas(r.at); const d = dny.get(c.den); if (d) { d.zobrazeni++; d.navstevniku.add(r.visitor); } });
+    nav.forEach((n) => { const d = dny.get(cas(n.start).den); if (d) d.navstev++; });
+    const rada = Array.from(dny.entries()).map(([den, d]) => ({ den, zobrazeni: d.zobrazeni, navstevniku: d.navstevniku.size, navstev: d.navstev }));
+    // stránky
+    const stranky = new Map(), vstupni = new Map(), vystupni = new Map();
+    ted_.forEach((r) => pridej(stranky, r.path, (x) => { x.zobrazeni = (x.zobrazeni || 0) + 1; (x.v = x.v || new Set()).add(r.visitor); }));
+    nav.forEach((n) => {
+      pridej(vstupni, n.hits[0].path, (x) => { x.pocet = (x.pocet || 0) + 1; if (n.hits.length === 1) x.odchody = (x.odchody || 0) + 1; });
+      pridej(vystupni, n.hits[n.hits.length - 1].path, (x) => { x.pocet = (x.pocet || 0) + 1; });
+    });
+    const topStranky = top(stranky, 25, 'cesta').map((x) => ({ cesta: x.cesta, zobrazeni: x.zobrazeni, navstevniku: x.v.size }));
+    // zdroje
+    const kan = new Map(), ref = new Map(), camp = new Map();
+    nav.forEach((n) => {
+      const f = n.prvni; pridej(kan, kanal(f), (x) => { x.pocet = (x.pocet || 0) + 1; });
+      if (f.ref_host) pridej(ref, f.ref_host, (x) => { x.pocet = (x.pocet || 0) + 1; });
+      if (f.utm_source || f.utm_campaign) pridej(camp, [f.utm_source || '—', f.utm_medium || '—', f.utm_campaign || '—'].join(' / '), (x) => { x.pocet = (x.pocet || 0) + 1; });
+    });
+    // rozdělení (podle návštěv)
+    const roz = (fn) => { const m = new Map(); nav.forEach((n) => pridej(m, fn(n.prvni), (x) => { x.pocet = (x.pocet || 0) + 1; })); return top(m, 12); };
+    // kdy chodí (den v týdnu × hodina)
+    const mapa = Array.from({ length: 7 }, () => Array(24).fill(0));
+    ted_.forEach((r) => { const c = cas(r.at); if (c.dow >= 0) mapa[c.dow][c.hod]++; });
+    // konverze: kolik návštěv došlo na klíčové stránky + skutečné počty z evidence
+    const cil = [['/registrace', 'Otevřeli registraci'], ['/investor', 'Otevřeli přihlášení investora'], ['/zona', 'Dostali se do čekárny (/zona)'], ['/akcionar', 'Akcionářský účet'], ['/kontakt', 'Kontakt / nabídka lokality'], ['/investori', 'Stránka Pro investory']];
+    const konverze = cil.map(([c, n]) => ({ nazev: n, cesta: c, navstev: nav.filter((v) => v.hits.some((h) => h.path === c || h.path === '/en' + c || h.path.startsWith(c + '/'))).length }));
+    const zaj = (await nactiZaj()).filter((z) => z.vytvoreno && new Date(z.vytvoreno) >= od).length;
+    const lok = (await nactiLok()).filter((x) => x.kdy && new Date(x.kdy) >= od).length;
+    res.set('Cache-Control', 'no-store').json({
+      dnu, od: od.toISOString(), souhrn: souhrn(ted_), predchozi: souhrn(pred), boti: boti.length,
+      rada, stranky: topStranky, vstupni: top(vstupni, 12, 'cesta'), vystupni: top(vystupni, 12, 'cesta'),
+      kanaly: top(kan, 10), reference: top(ref, 15, 'web'), kampane: top(camp, 15), zarizeni: roz((f) => f.device), prohlizece: roz((f) => f.browser), systemy: roz((f) => f.os),
+      jazyky: roz((f) => (f.lang === 'en' ? 'Angličtina (/en)' : 'Čeština')), role: roz((f) => ({ anonym: 'Anonymní návštěvník', zajemce: 'Registrovaný zájemce', akcionar: 'Akcionář' }[f.role] || f.role)),
+      mapa, konverze, nove_registrace: zaj, nove_lokality: lok,
+      od_zaznamu: vse.length ? vse[0].at : null,
+    });
+  } catch (e) { next(e); }
 });
 
 module.exports = { adminRouter, serviceRouter, nacti, VYCHOZI };

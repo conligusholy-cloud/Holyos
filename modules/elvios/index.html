@@ -29,6 +29,17 @@
     .k { font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; margin-bottom:3px; display:block; }
     .radek { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:8px; }
     .smaz { background:none; border:1px solid rgba(239,68,68,.4); color:#ef4444; border-radius:8px; padding:5px 10px; font:inherit; font-size:12px; cursor:pointer; }
+    .st-kpi { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-bottom:14px; }
+    .st-k { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+    .st-k .v { font-size:22px; font-weight:700; } .st-k .l { font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; }
+    .st-k .d { font-size:12px; margin-top:2px; } .up { color:#22c55e; } .dn { color:#ef4444; } .eq { color:var(--text2); }
+    .st-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:12px; margin-bottom:12px; }
+    .st-bar { display:flex; align-items:center; gap:8px; font-size:12.5px; margin:5px 0; }
+    .st-bar .n { flex:0 0 38%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .st-bar .b { flex:1; background:var(--surface2); border-radius:4px; height:12px; overflow:hidden; } .st-bar .b i { display:block; height:100%; background:#c9a227; border-radius:4px; }
+    .st-bar .c { flex:0 0 auto; min-width:34px; text-align:right; color:var(--text2); }
+    .st-heat { display:grid; grid-template-columns:34px repeat(24,1fr); gap:2px; font-size:10px; color:var(--text2); }
+    .st-heat div.h { aspect-ratio:1.6; border-radius:3px; background:rgba(201,162,39,var(--a,0)); }
     .muted { color:var(--text2); font-size:12px; }
     .stav { font-size:12px; color:var(--text2); } .stav.ok { color:#22c55e; } .stav.err { color:#ef4444; }
     table.t { width:100%; border-collapse:collapse; font-size:13px; } table.t th, table.t td { text-align:left; padding:6px 6px; border-bottom:1px solid var(--border); vertical-align:middle; }
@@ -56,6 +67,7 @@
       <button class="tab-btn" data-t="zaj" type="button">🧑‍💼 Zájemci</button>
       <button class="tab-btn" data-t="lok" type="button">📍 Nabídky lokalit</button>
       <button class="tab-btn" data-t="fot" type="button">🖼️ Fotky webu</button>
+      <button class="tab-btn" data-t="stat" type="button">📊 Statistiky</button>
     </div>
 
     <div class="content" id="t-spol">
@@ -179,6 +191,15 @@
     <div class="content" id="t-fot" style="display:none">
       <p class="muted">Výchozí fotky webu jsou výřezy z grafických předloh (nižší rozlišení). Nahrajte sem originály v plném rozlišení (JPG/PNG/WEBP, ideálně 2000 px na šířku) — na webu se projeví do minuty. „Vrátit výchozí" obnoví původní výřez.</p>
       <div id="fotky" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px"></div>
+    </div>
+
+    <div class="content" id="t-stat" style="display:none">
+      <div class="bar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+        <span class="muted">Období:</span>
+        <button class="g st-obd" data-d="7" type="button">7 dní</button><button class="g st-obd" data-d="30" type="button">30 dní</button><button class="g st-obd" data-d="90" type="button">90 dní</button><button class="g st-obd" data-d="365" type="button">Rok</button>
+        <span class="muted" id="st-info" style="margin-left:auto"></span>
+      </div>
+      <div id="stat"><p class="muted">Načítám…</p></div>
     </div>
 
     <div class="content" id="t-lok" style="display:none">
@@ -334,9 +355,75 @@
     function kresliVse() { kresliSpol(); kresliOzn(); kresliDok(); Object.keys(SEZ).forEach(kresliSez); }
     document.querySelectorAll('.tab-btn').forEach(function (b) { b.addEventListener('click', function () {
       document.querySelectorAll('.tab-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
-      ['spol', 'ozn', 'dok', 'ucet', 'akc', 'zaj', 'lok', 'fot'].forEach(function (t) { $('t-' + t).style.display = t === b.dataset.t ? '' : 'none'; });
-      if (b.dataset.t === 'zaj') nactiZaj(); if (b.dataset.t === 'lok') nactiLok(); if (b.dataset.t === 'fot') nactiFotky();
+      ['spol', 'ozn', 'dok', 'ucet', 'akc', 'zaj', 'lok', 'fot', 'stat'].forEach(function (t) { $('t-' + t).style.display = t === b.dataset.t ? '' : 'none'; });
+      if (b.dataset.t === 'zaj') nactiZaj(); if (b.dataset.t === 'lok') nactiLok(); if (b.dataset.t === 'fot') nactiFotky(); if (b.dataset.t === 'stat') nactiStat();
     }); });
+
+    // ── Statistiky webu ──
+    var STAT_D = 30;
+    function fN(n) { return Number(n || 0).toLocaleString('cs-CZ'); }
+    function fDoba(sec) { sec = Math.round(sec || 0); return sec >= 60 ? Math.floor(sec / 60) + ' min ' + (sec % 60) + ' s' : sec + ' s'; }
+    function delta(a, b, opak) {
+      if (!b) return '<span class="eq">' + (a ? 'nové' : '—') + '</span>';
+      var p = Math.round((a - b) / b * 100); if (!p) return '<span class="eq">beze změny</span>';
+      var dobre = opak ? p < 0 : p > 0;
+      return '<span class="' + (dobre ? 'up' : 'dn') + '">' + (p > 0 ? '▲ +' : '▼ ') + p + ' %</span> <span class="muted">oproti předchozímu období</span>';
+    }
+    function bary(seznam, klic, bezCtvrt) {
+      if (!seznam || !seznam.length) return '<p class="muted">Zatím žádná data.</p>';
+      var mx = Math.max.apply(null, seznam.map(function (x) { return x.pocet || x.zobrazeni || 0; })) || 1;
+      var suma = seznam.reduce(function (a, x) { return a + (x.pocet || x.zobrazeni || 0); }, 0) || 1;
+      return seznam.map(function (x) {
+        var v = x.pocet || x.zobrazeni || 0;
+        return '<div class="st-bar"><span class="n" title="' + esc(x[klic]) + '">' + esc(x[klic]) + '</span><span class="b"><i style="width:' + Math.round(v / mx * 100) + '%"></i></span><span class="c">' + fN(v) + (bezCtvrt ? '' : ' <span class="muted">(' + Math.round(v / suma * 100) + ' %)</span>') + '</span></div>';
+      }).join('');
+    }
+    function graf(rada) {
+      var W = 900, H = 200, L = 36, B = 22, T = 10, n = rada.length;
+      var mx = Math.max(1, Math.max.apply(null, rada.map(function (d) { return d.zobrazeni; })));
+      var x = function (i) { return L + (n > 1 ? i * (W - L - 8) / (n - 1) : 0); }, y = function (v) { return T + (H - T - B) * (1 - v / mx); };
+      var line = function (key, col) { return '<polyline fill="none" stroke="' + col + '" stroke-width="2" points="' + rada.map(function (d, i) { return x(i).toFixed(1) + ',' + y(d[key]).toFixed(1); }).join(' ') + '"/>'; };
+      var osy = [0, .5, 1].map(function (f) { var v = Math.round(mx * f); return '<line x1="' + L + '" x2="' + W + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="rgba(255,255,255,.08)"/><text x="4" y="' + (y(v) + 4) + '" fill="#8b93a7" font-size="10">' + fN(v) + '</text>'; }).join('');
+      var krok = Math.max(1, Math.ceil(n / 8));
+      var popis = rada.map(function (d, i) { return i % krok === 0 ? '<text x="' + x(i) + '" y="' + (H - 6) + '" fill="#8b93a7" font-size="10" text-anchor="middle">' + d.den.slice(8) + '.' + d.den.slice(5, 7) + '.</text>' : ''; }).join('');
+      var body = rada.map(function (d, i) { return '<circle cx="' + x(i) + '" cy="' + y(d.zobrazeni) + '" r="7" fill="transparent"><title>' + d.den + ' · ' + d.zobrazeni + ' zobrazení · ' + d.navstevniku + ' návštěvníků · ' + d.navstev + ' návštěv</title></circle>'; }).join('');
+      return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto">' + osy + line('zobrazeni', '#c9a227') + line('navstevniku', '#38bdf8') + popis + body + '</svg>'
+        + '<div class="muted" style="font-size:12px"><span style="color:#c9a227">●</span> Zobrazení stránek &nbsp; <span style="color:#38bdf8">●</span> Návštěvníci</div>';
+    }
+    async function nactiStat() {
+      var box = $('stat'); box.innerHTML = '<p class="muted">Načítám…</p>';
+      [].forEach.call(document.querySelectorAll('.st-obd'), function (b) { b.classList.toggle('p', Number(b.dataset.d) === STAT_D); b.classList.toggle('g', Number(b.dataset.d) !== STAT_D); });
+      try {
+        var r = await api('GET', '/statistiky?dnu=' + STAT_D), a = r.souhrn, p = r.predchozi;
+        $('st-info').textContent = 'Měříme od ' + (r.od_zaznamu ? new Date(r.od_zaznamu).toLocaleDateString('cs-CZ') : 'nasazení měření') + ' · boti mimo statistiku: ' + fN(r.boti);
+        var kpi = function (v, l, d) { return '<div class="st-k"><div class="v">' + v + '</div><div class="l">' + l + '</div><div class="d">' + d + '</div></div>'; };
+        var h = '<div class="st-kpi">'
+          + kpi(fN(a.zobrazeni), 'Zobrazení stránek', delta(a.zobrazeni, p.zobrazeni))
+          + kpi(fN(a.navstevniku), 'Návštěvníci (unikátní/den)', delta(a.navstevniku, p.navstevniku))
+          + kpi(fN(a.navstev), 'Návštěvy', delta(a.navstev, p.navstev))
+          + kpi(String(a.stranek_na_navstevu).replace('.', ','), 'Stránek na návštěvu', delta(a.stranek_na_navstevu, p.stranek_na_navstevu))
+          + kpi(String(a.mira_odchodu).replace('.', ',') + ' %', 'Míra odchodů (1 stránka)', delta(a.mira_odchodu, p.mira_odchodu, true))
+          + kpi(fDoba(a.prumerna_doba_s), 'Prům. doba návštěvy*', delta(a.prumerna_doba_s, p.prumerna_doba_s))
+          + kpi(fN(r.nove_registrace), 'Nové registrace zájemců', '<span class="muted">za zvolené období</span>')
+          + kpi(fN(r.nove_lokality), 'Nabídky lokalit', '<span class="muted">za zvolené období</span>') + '</div>';
+        h += '<div class="karta"><h3>Vývoj po dnech</h3>' + graf(r.rada) + '</div>';
+        h += '<div class="st-2"><div class="karta"><h3>Nejnavštěvovanější stránky</h3>' + bary(r.stranky.map(function (x) { return { cesta: x.cesta, zobrazeni: x.zobrazeni }; }), 'cesta', true) + '</div>'
+          + '<div class="karta"><h3>Odkud přicházejí</h3>' + bary(r.kanaly, 'nazev') + '<h3 style="margin-top:14px">Konkrétní weby</h3>' + bary(r.reference, 'web') + '</div></div>';
+        h += '<div class="st-2"><div class="karta"><h3>Vstupní stránky (kde návštěva začíná)</h3>' + bary(r.vstupni, 'cesta', true) + '</div>'
+          + '<div class="karta"><h3>Výstupní stránky (kde končí)</h3>' + bary(r.vystupni, 'cesta', true) + '</div></div>';
+        h += '<div class="st-2"><div class="karta"><h3>Cesta k registraci a kontaktu</h3>' + bary(r.konverze.map(function (x) { return { nazev: x.nazev, pocet: x.navstev }; }), 'nazev') + '<p class="muted" style="margin:6px 0 0">Počet návštěv, během kterých se otevřela daná stránka.</p></div>'
+          + '<div class="karta"><h3>Kampaně (UTM)</h3>' + (r.kampane.length ? bary(r.kampane, 'nazev') : '<p class="muted">Žádná kampaň. Odkazy do kampaní označte např. <code>?utm_source=facebook&amp;utm_medium=social&amp;utm_campaign=leden</code>.</p>') + '</div></div>';
+        h += '<div class="st-2"><div class="karta"><h3>Zařízení</h3>' + bary(r.zarizeni, 'nazev') + '<h3 style="margin-top:14px">Operační systém</h3>' + bary(r.systemy, 'nazev') + '</div>'
+          + '<div class="karta"><h3>Prohlížeče</h3>' + bary(r.prohlizece, 'nazev') + '<h3 style="margin-top:14px">Jazyk webu</h3>' + bary(r.jazyky, 'nazev') + '<h3 style="margin-top:14px">Kdo je návštěvník</h3>' + bary(r.role, 'nazev') + '</div></div>';
+        var dny = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'], mxm = Math.max(1, Math.max.apply(null, r.mapa.map(function (rr) { return Math.max.apply(null, rr); })));
+        var hh = '<div class="st-heat"><div></div>' + Array.from({ length: 24 }, function (_, i) { return '<div style="text-align:center">' + i + '</div>'; }).join('');
+        r.mapa.forEach(function (rr, di) { hh += '<div style="align-self:center">' + dny[di] + '</div>' + rr.map(function (v, hod) { return '<div class="h" style="--a:' + (v ? (0.12 + 0.88 * v / mxm).toFixed(2) : 0) + '" title="' + dny[di] + ' ' + hod + ':00 — ' + v + ' zobrazení"></div>'; }).join(''); });
+        h += '<div class="karta"><h3>Kdy web navštěvují (den × hodina, čas Praha)</h3>' + hh + '</div></div>';
+        h += '<p class="muted">* Doba se počítá jen u návštěv s víc než jednou stránkou (poslední zobrazení − první). Návštěva = zobrazení jednoho návštěvníka s mezerou do 30 minut. Měření je bez cookies a bez IP adres: návštěvník je anonymní denní otisk, takže se nedá sledovat mezi dny. Boti a roboti se do čísel nepočítají.</p>';
+        box.innerHTML = h;
+      } catch (e) { box.innerHTML = '<p class="muted" style="color:#ef4444">' + esc(e.message) + '</p>'; }
+    }
+    [].forEach.call(document.querySelectorAll('.st-obd'), function (b) { b.onclick = function () { STAT_D = Number(b.dataset.d); nactiStat(); }; });
     // ── Zájemci ──
     var ZS = { registrovan: 'Registrován', rezervace: 'Rezervace', overen: 'Ověřená totožnost', potvrzeno: 'Potvrzená rezervace', akcionar: 'Akcionář' };
     var dt = function (d) { return d ? new Date(d).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; };

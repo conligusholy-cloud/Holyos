@@ -9379,3 +9379,30 @@ model LegalCase {
   @@index([stav, updated_at])
   @@map("legal_cases")
 }
+
+// ─── Statistiky webu Elvios Corp (elvios-corp.com) ───────────────────────────
+// Jedno zobrazení stránky = jeden řádek. Bez cookies a bez IP adresy: návštěvník
+// je jen krátký otisk (IP + prohlížeč + den + sůl), který se každý den mění,
+// takže se nedá dohledat ani propojit mezi dny.
+model ElviosPageview {
+  id         Int      @id @default(autoincrement())
+  at         DateTime @default(now())
+  path       String   @db.VarChar(200)
+  lang       String   @default("cs") @db.VarChar(4)
+  ref_host   String?  @db.VarChar(120)
+  utm_source String?  @db.VarChar(80)
+  utm_medium String?  @db.VarChar(80)
+  utm_campaign String? @db.VarChar(80)
+  device     String   @default("desktop") @db.VarChar(10)
+  browser    String   @default("jiný") @db.VarChar(20)
+  os         String   @default("jiný") @db.VarChar(20)
+  visitor    String   @db.VarChar(20)
+  // anonym | zajemce | akcionar
+  role       String   @default("anonym") @db.VarChar(10)
+  status     Int      @default(200)
+  is_bot     Boolean  @default(false)
+
+  @@index([at])
+  @@index([visitor, at])
+  @@map("elvios_pageviews")
+}
