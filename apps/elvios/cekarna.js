@@ -7,6 +7,10 @@ const kc = (n) => Math.round(Number(n) || 0).toLocaleString('cs-CZ').replace(/\s
 const ks = (n) => (Number(n) || 0).toLocaleString('cs-CZ').replace(/\s/g, ' ');
 
 const CSS2 = `
+.uvod .f{position:relative}.vizt{position:absolute;right:12px;bottom:12px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;padding:3px 9px;border-radius:6px;letter-spacing:.02em}
+.akt{display:grid;grid-template-columns:1.1fr 1fr;background:#fff;border-radius:var(--r);overflow:hidden;box-shadow:var(--sh);margin-top:20px;min-height:220px}.akt .f{position:relative;background:center/cover no-repeat}
+.akt .t{padding:24px 28px;display:flex;flex-direction:column;gap:6px;justify-content:center;border-left:3px solid var(--gold2)}.akt .t .ico{width:26px;height:26px;color:var(--gold)}.akt h3{font-family:Outfit,sans-serif;color:var(--g);font-size:22px;margin:4px 0}.akt p{margin:0;color:var(--ink2)}.akt a{color:var(--g);font-weight:700;margin-top:6px}
+@media(max-width:820px){.akt{grid-template-columns:1fr}.akt .f{min-height:200px}.akt .t{border-left:0;border-top:3px solid var(--gold2)}}
 body{background:#f6f2e8}.zl-app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
 .side{background:linear-gradient(180deg,#0d4532,#003D29 40%,#072a1e);color:#fff;padding:26px 16px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
 .side .logo{flex-direction:column;gap:8px;align-items:center;margin-bottom:28px}.side .mk{font-size:46px}.side .mk i{color:#fff}.side .wm{color:#fff;font-size:12.5px}
@@ -78,6 +82,14 @@ function layout(d, sekce, titulek, telo) {
 
 const emiseCekarny = (d) => (d.emise || []).find((x) => x.id === (d.cekarna || {}).emise_id) || (d.emise || [])[0] || null;
 
+// Poslední aktualita (veřejná nebo pro zájemce) s fotkou recepce
+function aktualitaKarta(d) {
+  const x = (d.oznameni || []).filter((o) => o.pro !== 'koncept').slice().sort((a, b) => String(b.datum).localeCompare(String(a.datum)))[0];
+  const t = x ? String(x.text || '').replace(/\s+/g, ' ').trim() : '';
+  return `<div class="akt"><div class="f" style="background-image:url(${F('cek-lobby')})"><span class="vizt">Vizualizace</span></div><div class="t"><div style="display:flex;gap:10px;align-items:center;color:var(--g)">${ic('mega')}<b style="font-family:Outfit,sans-serif;font-size:20px">Aktuality</b></div>
+${x ? `<small style="color:var(--ink2)">${datum(x.datum)}</small><h3>${esc(x.nadpis)}</h3><p>${esc(t.length > 260 ? t.slice(0, 260).replace(/\s\S*$/, '') + '…' : t)}</p><a href="/zona/aktuality">Všechny aktuality →</a>`
+    : `<h3>O dalším postupu vás budeme informovat</h3><p>O otevření emise, jejích parametrech a dalších krocích vás budeme včas informovat e-mailem a zde v investorské zóně.</p>`}</div></div>`;
+}
 function prehled(d) {
   const z = d.zajemce, c = d.cekarna || {}, st = ['registrovan', 'rezervace', 'overen', 'potvrzeno', 'akcionar'].indexOf(z.stav);
   const K = [['user', 'Vytvořte si účet', 'Registrace je zdarma a nezavazuje vás k investici.', 'Dokončeno', 'Nyní na řadě'],
@@ -99,11 +111,12 @@ function prehled(d) {
 <script>(function(){var e=document.getElementById('odp');var cil=new Date(e.dataset.cil.length>10?e.dataset.cil:e.dataset.cil+'T00:00');function t(){var x=cil-new Date();if(x<=0){e.textContent='Právě probíhá';return}var dd=Math.floor(x/864e5),h=Math.floor(x%864e5/36e5),m=Math.floor(x%36e5/6e4);e.textContent='za '+dd+' dní '+h+' hodin '+m+' minut'}t();setInterval(t,30000)})();</script>`
     : `<div class="c">${ic('clock')}<div><span>Otevření emise</span><br><b>Termín oznámíme e-mailem</b></div></div>`;
   return layout(d, '', 'Čekárna', `<div class="uvod"><div class="tx"><h1>Vítejte v čekárně pro spolumajitele <em>ELVIOS CORP a.s.</em></h1>
-<p style="font-size:17px">Jste mezi prvními, kdo mají možnost nezávazně si rezervovat akcie před otevřením emise a stát se spolumajitelem rostoucí evropské sítě samoobslužných prádelen.</p></div><div class="f" style="background-image:url(${F('cekarna')})"></div></div>
+<p style="font-size:17px">Jste mezi prvními, kdo mají možnost nezávazně si rezervovat akcie před otevřením emise a stát se spolumajitelem rostoucí evropské sítě samoobslužných prádelen.</p></div><div class="f" style="background-image:url(${F('cek-budova')});background-position:62% 45%"><span class="vizt">Vizualizace</span></div></div>
 <div class="ka" style="margin-top:20px"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:16px">${ic('rocket').replace('class="ico"', 'class="ico" style="width:40px;height:40px;color:var(--gold)"')}<h2 style="margin:0;font-family:Outfit,sans-serif">Váš onboarding</h2><span style="flex:1;height:1.5px;background:var(--gold2);min-width:40px"></span><span style="color:var(--ink2)">Postup k rezervaci akcií a vstupu do spolumajitelské zóny</span></div>
 <div class="krok">${kroky}</div></div>
 <div class="rez"><div class="b">${ic('layers')}<div style="flex:1"><h2>${z.rezervace ? 'Vaše rezervace: ' + ks(z.rezervace.pocet) + ' akcií' : 'Rezervujte si akcie ještě dnes'}</h2><p>${z.rezervace ? 'Rezervaci můžete kdykoli upravit.' : 'Zajistěte si přednostní zájem o akcie v ' + esc(em ? em.nazev : '1. emisi') + '.'}</p></div>${c.rezervace_zapnuta ? `<a class="btn zl" href="/zona/rezervace">${ic('clock')}${z.rezervace ? 'Upravit rezervaci' : 'Rezervovat akcie'}${ic('arrow')}</a>` : ''}</div>${odpocet}</div>
 ${souhrnRez(d)}${schodyEmisi(d)}
+${aktualitaKarta(d)}
 <div class="prin"><div>${ic('target')}<h3>Co vám přinese spolumajitelská zóna?</h3></div>${[['sign', 'Přehled vašich akcií'], ['coins', 'Výplata dividend<br><small>(podle dividendové politiky)</small>'], ['chartup', 'Vývoj hodnoty investice'], ['users', 'Účast na valných hromadách'], ['doc', 'Exkluzivní dokumenty a materiály']].map(([i, t]) => `<div>${ic(i)}${t}</div>`).join('')}</div>`);
 }
 
